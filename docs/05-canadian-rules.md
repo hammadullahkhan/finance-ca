@@ -117,9 +117,10 @@ Per beneficiary, the engine computes:
 |---|---|
 | `contributions_to_date_cents` | from facts + observed transactions |
 | `lifetime_contribution_room_cents` | lifetime cap minus contributions |
-| `cesg_received_to_date_cents` | from user-supplied statement figure |
+| `cesg_received_to_date_cents` | from user-supplied statement figure (basic + Additional) |
+| `additional_cesg_received_to_date_cents` | the Additional CESG part, if the statement shows it |
 | `cesg_lifetime_remaining_cents` | lifetime grant cap minus received |
-| `grant_room_this_year_cents` | current year entitlement + carry-forward |
+| `grant_room_this_year_cents` | current year entitlement + carry-forward. Carry-forward = room accrued − **basic** CESG received: Additional CESG never carries forward and uses no grant room, but basic + Additional share the lifetime cap (ESDC RESP provider user guide §1.1.1, §5.4, §5.5.3) |
 | `contribution_for_max_grant_this_year_cents` | **the actionable number** |
 | `years_of_eligibility_remaining` | based on birth year and age cutoffs |
 | `catch_up_years_available` | unused grant years carried forward |

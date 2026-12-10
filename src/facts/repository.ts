@@ -38,6 +38,8 @@ export interface Beneficiary {
   account_id: string | null;
   contributions_to_date_cents: number | null;
   cesg_received_to_date_cents: number | null;
+  /** The part of cesg_received_to_date_cents that was Additional CESG, when the statement shows it. */
+  additional_cesg_received_to_date_cents: number | null;
   facts_as_of: string | null;
   cesg_condition_met: number | null;
 }

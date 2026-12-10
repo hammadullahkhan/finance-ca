@@ -18,7 +18,13 @@ const beneficiaryInput = z
       .describe('A label such as "eldest". A name is not needed and is better left out.'),
     birth_year: z.number().int().min(1900).max(2999).optional().describe('Year only; a full date of birth is not needed.'), // not-a-figure: plausible birth-year bounds
     contributions_to_date_cents: z.number().int().nonnegative().optional().describe('From the RESP statement, as of as_of_date.'),
-    cesg_received_to_date_cents: z.number().int().nonnegative().optional().describe('From the RESP statement, as of as_of_date.'),
+    cesg_received_to_date_cents: z.number().int().nonnegative().optional().describe('Total CESG received (basic + Additional) from the RESP statement, as of as_of_date.'),
+    additional_cesg_received_to_date_cents: z
+      .number()
+      .int()
+      .nonnegative()
+      .optional()
+      .describe('The Additional CESG part of that total, if the statement shows it separately. Additional CESG does not build carry-forward room.'),
     cesg_age_16_17_condition_met: z
       .boolean()
       .optional()
@@ -133,6 +139,7 @@ export const upsertAccountFactsTool = defineTool({
             set('birth_year', b.birth_year);
             set('contributions_to_date_cents', b.contributions_to_date_cents);
             set('cesg_received_to_date_cents', b.cesg_received_to_date_cents);
+            set('additional_cesg_received_to_date_cents', b.additional_cesg_received_to_date_cents);
             set('cesg_condition_met', b.cesg_age_16_17_condition_met === undefined ? undefined : b.cesg_age_16_17_condition_met ? 1 : 0);
             if (b.contributions_to_date_cents !== undefined || b.cesg_received_to_date_cents !== undefined) set('facts_as_of', asOf);
             if (sets.length > 0) ctx.db.prepare(`UPDATE resp_beneficiaries SET ${sets.join(', ')} WHERE beneficiary_id = ?`).run(...vals, b.beneficiary_id);
@@ -145,7 +152,8 @@ export const upsertAccountFactsTool = defineTool({
             ctx.db
               .prepare(
                 `INSERT INTO resp_beneficiaries (beneficiary_id, label, birth_year, account_id, contributions_to_date_cents,
-                   cesg_received_to_date_cents, facts_as_of, cesg_condition_met) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+                   cesg_received_to_date_cents, additional_cesg_received_to_date_cents, facts_as_of, cesg_condition_met)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
               )
               .run(
                 id,
@@ -154,6 +162,7 @@ export const upsertAccountFactsTool = defineTool({
                 a.account_id,
                 b.contributions_to_date_cents ?? null,
                 b.cesg_received_to_date_cents ?? null,
+                b.additional_cesg_received_to_date_cents ?? null,
                 hasFigures ? asOf : null,
                 b.cesg_age_16_17_condition_met === undefined ? null : b.cesg_age_16_17_condition_met ? 1 : 0,
               );
@@ -186,6 +195,7 @@ export function shapeBeneficiary(b: ReturnType<typeof listBeneficiaries>[number]
     birth_year: b.birth_year,
     contributions_to_date_cents: b.contributions_to_date_cents,
     cesg_received_to_date_cents: b.cesg_received_to_date_cents,
+    additional_cesg_received_to_date_cents: b.additional_cesg_received_to_date_cents,
     facts_as_of: b.facts_as_of,
     cesg_age_16_17_condition_met: b.cesg_condition_met === null ? null : b.cesg_condition_met === 1,
   };

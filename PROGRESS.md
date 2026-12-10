@@ -41,7 +41,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 3.1 Rules schema (`src/rules/schema.ts`), loader (`src/rules/loader.ts`), `rules_data_*` meta incl. `missing`; build copies data files
 - [x] 3.2 `src/rules/data/2026.json` from canada.ca (10 sources, retrieved 2026-12-10), `test/rules-data-2026.test.ts` worked example — owner spot-check pending. Caveat: Ontario Health Premium bands come from the 2027 T4127 edition (no 2026-dated CRA table found)
 - [x] 3.3 `upsert_account_facts`, closed fact registry (`src/facts/keys.ts`), RESP beneficiaries; migration 2
-- [x] 3.4 RESP engine (`src/rules/resp.ts`), `get_resp_status` — worked examples on synthetic data; verify by hand against CRA once 3.2 is done
+- [x] 3.4 RESP engine (`src/rules/resp.ts`), `get_resp_status` — **exit check done 2026-12-10**: 8 hand-worked scenarios against CRA/ESDC rules and the real 2026 data match to the cent (`test/resp-cra-check.test.ts`). Finding fixed the same day (migration 4): `additional_cesg_received_to_date_cents` is stored, carry-forward counts basic CESG only, Additional CESG is capped by the shared $7,200 lifetime limit — per the ESDC RESP provider user guide §1.1.1, §5.4, §5.5.3. Note: CRA, ESDC and RC4092 pages disagree on the middle Additional CESG band (58,523 vs 59,523; 117,045 vs 114,750); the data file uses ESDC's, which match the 2026 federal bracket thresholds
 - [x] 3.5 RRSP/TFSA/FHSA room (`src/rules/registered.ts`), `get_registered_room`
 - [x] 3.6 Mortgage engine (`src/mortgage/engine.ts`), `get_mortgage_summary`, `project_mortgage`, `get_bills` — **exit check: match a real lender schedule to the cent (user)**
 - [x] 3.7 `estimate_tax` (`src/rules/tax.ts`), `list_potential_deductions`, `get_net_worth` — synthetic brackets until 3.2

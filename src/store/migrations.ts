@@ -222,4 +222,12 @@ ALTER TABLE ingest_batches_v3 RENAME TO ingest_batches;
 CREATE INDEX IF NOT EXISTS idx_batches_account ON ingest_batches(account_id);
 `,
   },
+  {
+    version: 4,
+    description: 'resp_beneficiaries.additional_cesg_received_to_date_cents: Additional CESG never carries forward, so carry-forward is computed on basic CESG only',
+    sql: `
+ALTER TABLE resp_beneficiaries ADD COLUMN additional_cesg_received_to_date_cents INTEGER
+  CHECK (additional_cesg_received_to_date_cents IS NULL OR additional_cesg_received_to_date_cents >= 0);
+`,
+  },
 ];

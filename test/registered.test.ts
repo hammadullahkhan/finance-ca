@@ -206,6 +206,14 @@ describe('get_resp_status', () => {
   }
   type Status = { beneficiaries: Record<string, unknown>[]; family_plans: Record<string, unknown>[]; provincial_programs: unknown };
 
+  it('stores the Additional CESG part and leaves it out of carry-forward room', async () => {
+    // Same as the worked example below, but 50,000 of the 250,000 received was Additional CESG:
+    // basic received 200,000 → carry-forward 400,000 − 200,000 = 200,000 (instead of 150,000).
+    const h = await resp([{ label: 'eldest', birth_year: 2018, contributions_to_date_cents: 1200000, cesg_received_to_date_cents: 250000, additional_cesg_received_to_date_cents: 50000 }]);
+    const r = (await h.call('get_resp_status')) as Status;
+    expect(r.beneficiaries[0]).toMatchObject({ additional_cesg_received_to_date_cents: 50000, carry_forward_grant_room_cents: 200000, cesg_lifetime_remaining_cents: 470000 });
+  });
+
   it('computes grant room, carry-forward and the contribution for the maximum grant (worked example)', async () => {
     const h = await resp([{ label: 'eldest', birth_year: 2018, contributions_to_date_cents: 1200000, cesg_received_to_date_cents: 250000 }]);
     txn(h, 'resp1', '2026-03-01', 100000, 'CONTRIBUTION');

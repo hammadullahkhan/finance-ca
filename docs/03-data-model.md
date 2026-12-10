@@ -130,7 +130,8 @@ CREATE TABLE resp_beneficiaries (
   birth_year        INTEGER NOT NULL,        -- year only; full DOB is not needed
   account_id        TEXT REFERENCES accounts(account_id),
   contributions_to_date_cents INTEGER,
-  cesg_received_to_date_cents INTEGER,
+  cesg_received_to_date_cents INTEGER,             -- total: basic + Additional CESG
+  additional_cesg_received_to_date_cents INTEGER,  -- the Additional part, when the statement shows it (migration 4)
   facts_as_of       TEXT,
   cesg_condition_met INTEGER               -- 0/1/NULL: CESG age 16–17 condition (migration 2)
 );

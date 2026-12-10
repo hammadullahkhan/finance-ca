@@ -28,6 +28,8 @@ export interface BeneficiaryStatus {
   contributions_this_year_complete: boolean;
   lifetime_contribution_room_cents: number | null;
   cesg_received_to_date_cents: number | null;
+  /** Additional CESG part of the total, when known. It counts toward the lifetime cap but builds no carry-forward room. */
+  additional_cesg_received_to_date_cents: number | null;
   cesg_lifetime_remaining_cents: number | null;
   annual_basic_grant_cents: number | null;
   carry_forward_grant_room_cents: number | null;
@@ -78,6 +80,7 @@ export function beneficiaryStatus(
     contributions_this_year_complete: b.facts_as_of === null || yearOf(b.facts_as_of) < year,
     lifetime_contribution_room_cents: null,
     cesg_received_to_date_cents: b.cesg_received_to_date_cents,
+    additional_cesg_received_to_date_cents: b.additional_cesg_received_to_date_cents,
     cesg_lifetime_remaining_cents: null,
     annual_basic_grant_cents: null,
     carry_forward_grant_room_cents: null,
@@ -134,8 +137,16 @@ export function beneficiaryStatus(
 
   if (b.cesg_received_to_date_cents === null) return s;
   const received = b.cesg_received_to_date_cents;
+  // Basic and Additional CESG share the lifetime cap; only basic CESG uses up grant room, because Additional CESG
+  // never carries forward (ESDC RESP provider user guide §1.1.1, §5.4, §5.5.3).
+  const additional = Math.min(b.additional_cesg_received_to_date_cents ?? 0, received);
   const lifetimeLeft = Math.max(0, r.cesg_lifetime_max_cents - received);
-  const carry = Math.max(0, accrued - received);
+  const carry = Math.max(0, accrued - (received - additional));
+  if (b.additional_cesg_received_to_date_cents === null && received > 0 && r.additional_cesg.length > 0) {
+    notes.push(
+      'If cesg_received_to_date includes Additional CESG, carry_forward_grant_room is understated by that amount: Additional CESG builds no grant room. Record additional_cesg_received_to_date_cents from the statement to correct it.',
+    );
+  }
   s.cesg_lifetime_remaining_cents = lifetimeLeft;
   s.carry_forward_grant_room_cents = carry;
   s.catch_up_years_available = grant > 0 ? Math.floor(carry / grant) : 0;
@@ -154,7 +165,11 @@ export function beneficiaryStatus(
       s.additional_cesg = {
         extra_rate_percent: tier.extra_rate_percent,
         on_first_contribution_cents: tier.on_first_contribution_cents,
-        expected_cents: applyPercent(Math.min(thisYear, tier.on_first_contribution_cents), tier.extra_rate_percent),
+        // Shares the lifetime cap with the basic grant paid this year.
+        expected_cents: Math.min(
+          applyPercent(Math.min(thisYear, tier.on_first_contribution_cents), tier.extra_rate_percent),
+          Math.max(0, lifetimeLeft - (s.grant_expected_on_contributions_this_year_cents ?? 0)),
+        ),
       };
     }
   } else if (eligible && r.additional_cesg.length > 0) {
