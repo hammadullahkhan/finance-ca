@@ -80,6 +80,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.16 CLI (`src/cli.ts`, node:util parseArgs, strict): `--help`, `--version`; unknown options exit 2 instead of silently using the current directory. SECURITY.md (private reporting; never attach real data), shipped in the package
 - [x] 5.17 `ConfigError` (`src/config.ts`): a bad settings.json names the file and each problem, no stack trace (same for a newer-schema database); `province` is one of the 13 codes
 - [x] 5.18 Month-end balances (`src/ingest/month-ends.ts`, migration 5): for a reconciled batch, each month end inside the period = closing − amounts dated after it; source `statement_month_end`, removed with its batch. Checked against the TD fixture's own running balance
+- [x] 5.19 Privacy sweep (`test/redaction-sweep.test.ts`): all 24 tools with default arguments over data where recurring, anomalies and rule previews all hold pharmacy rows — no health merchant anywhere; with `redact_merchants`, no merchant at all. Found: `get_uncategorized` ignored `redact_merchants` — fixed
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user

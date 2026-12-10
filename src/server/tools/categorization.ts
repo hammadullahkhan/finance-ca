@@ -130,7 +130,7 @@ export const getUncategorizedTool = defineTool({
   description:
     'Returns transactions with no category, grouped by normalized merchant (largest groups first) with counts, ' +
     'totals, date range and up to three sample bank descriptions per group — enough to propose rules in bulk with ' +
-    'set_category_rule.',
+    'set_category_rule. With the redact_merchants setting on, merchant and samples are withheld (redacted: true).',
   inputSchema: {
     limit: z.number().int().min(1).max(500).default(50).describe('Maximum number of merchant groups.'),
   },
@@ -148,17 +148,19 @@ export const getUncategorizedTool = defineTool({
       if (g.samples.size < 3) g.samples.add(r.raw_description);
       groups.set(key, g);
     }
+    const hide = ctx.config.settings.redact_merchants;
     const sorted = [...groups.values()].sort((x, y) => y.txn_count - x.txn_count || Math.abs(y.total_cents) - Math.abs(x.total_cents));
     return {
       uncategorized_transactions: rows.length,
       groups: sorted.slice(0, a.limit).map((g) => ({
-        merchant: g.merchant,
+        merchant: hide ? null : g.merchant,
         txn_count: g.txn_count,
         total_cents: g.total_cents,
         total_display: display(g.total_cents),
         first_date: g.first_date,
         last_date: g.last_date,
-        sample_descriptions: [...g.samples],
+        sample_descriptions: hide ? [] : [...g.samples],
+        redacted: hide,
       })),
       groups_truncated: sorted.length > a.limit,
     };

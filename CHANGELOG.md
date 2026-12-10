@@ -20,6 +20,7 @@ contract a major. Parser output changes also bump that parser's `version`.
 - End-to-end test of the built server over real stdio (`npm run test:e2e`, run in CI).
 - Parser robustness test: every parser against mutated copies of every fixture (`test/parsers/robustness.test.ts`).
 - Docs drift test: doc 02 and the README must match the registered tools and their parameters.
+- Privacy sweep: every tool, default arguments, no health merchant; with `redact_merchants`, no merchant at all.
 - Tool-input probe: every tool against boundary and adversarial arguments (`test/tool-inputs.test.ts`).
 
 ### Changed
@@ -28,6 +29,8 @@ contract a major. Parser output changes also bump that parser's `version`.
   response, same content.
 
 ### Fixed
+- With `redact_merchants` on, `get_uncategorized` still showed merchant names and sample bank
+  descriptions; they are now withheld (`redacted: true` on each group, a new field).
 - A malformed or misspelt `config/settings.json` failed startup with a stack trace; it now names
   the file and each problem. `province` must be one of the 13 province and territory codes.
 - A misspelt command-line option (e.g. `--hmoe`) was ignored and the server used the current

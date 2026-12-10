@@ -299,6 +299,10 @@ Returns the category tree with transaction counts.
 **Input:** `limit?`
 Returns transactions with no category, grouped by normalized merchant so the
 model can propose rules in bulk rather than one at a time.
+Each group: `merchant`, `txn_count`, `total_cents`, `first_date`, `last_date`,
+`sample_descriptions` (up to three), `redacted`. With the `redact_merchants`
+setting on, `merchant` is `null`, `sample_descriptions` is empty and `redacted`
+is `true`; counts and totals remain.
 
 ### `set_category_rule`
 **Input:**
