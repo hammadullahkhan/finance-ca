@@ -54,6 +54,15 @@ npm install -g mcp-canadian-finance
 Or run it without installing, using `npx mcp-canadian-finance` in the client
 config below.
 
+**Windows with Node 22:** npm 10 tries to compile the SQLite module from
+source, which needs Visual Studio build tools, even though a ready-made binary
+is bundled. Install with `--ignore-scripts` to use the bundled binary, or use
+Node 24:
+
+```sh
+npm install -g mcp-canadian-finance --ignore-scripts
+```
+
 ## Set up a data folder
 
 Pick a folder for your data, for example `~/finance`. The server keeps its
