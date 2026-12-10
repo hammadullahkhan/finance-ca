@@ -5,6 +5,9 @@ import type { AccountKind, DateRange, Institution, IsoDate, PeriodSource, Statem
 /** Bytes a parser's detect() reads from the start of a file. */
 export const SNIFF_BYTES = 4096; // not-a-figure: byte count, not money
 
+/** Largest file the server reads (50 MiB). Real statements are kilobytes; this keeps a stray huge file from exhausting memory. */
+export const MAX_STATEMENT_BYTES = 50 * 1024 * 1024; // not-a-figure: byte count, not money
+
 export interface ParserInput {
   bytes: Buffer;
   filename: string;

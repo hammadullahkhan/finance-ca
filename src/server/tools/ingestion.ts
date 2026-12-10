@@ -5,6 +5,7 @@ import { IngestError, ingestStatement } from '../../ingest/pipeline.js';
 import { sha256 } from '../../ingest/natural-key.js';
 import { PathError } from '../../ingest/paths.js';
 import { rankParsers } from '../../ingest/registry.js';
+import { MAX_STATEMENT_BYTES } from '../../ingest/types.js';
 import { findBatchBySha, getBatch } from '../../store/repositories/batches.js';
 import { INSTITUTIONS, STATEMENT_FORMATS } from '../../types.js';
 import { defineTool, ToolError } from '../tool.js';
@@ -84,12 +85,18 @@ export const listPendingStatementsTool = defineTool({
   name: 'list_pending_statements',
   description:
     'Lists files in the inbox directory that have not been ingested yet (compared by content hash, not name), with ' +
-    'the bank and format detection thinks each one is and how confident it is.',
+    'the bank and format detection thinks each one is and how confident it is. A file too large to be a statement is ' +
+    'listed with too_large: true and not read.',
   inputSchema: {},
   handler: (ctx) => {
     const files = walk(ctx.config.inboxDir);
     let already = 0;
     const pending = files.flatMap((full) => {
+      const size = statSync(full).size;
+      const path = relative(ctx.config.home, full).split(sep).join('/');
+      if (size > MAX_STATEMENT_BYTES) {
+        return [{ path, detected_bank: null, detected_type: null, detection_confidence: 0, size_bytes: size, too_large: true }];
+      }
       const bytes = readFileSync(full);
       if (findBatchBySha(ctx.db, sha256(bytes))) {
         already++;
@@ -98,11 +105,12 @@ export const listPendingStatementsTool = defineTool({
       const top = rankParsers({ bytes, filename: full.split(sep).pop() ?? full })[0];
       return [
         {
-          path: relative(ctx.config.home, full).split(sep).join('/'),
+          path,
           detected_bank: top?.parser.institution ?? null,
           detected_type: top?.parser.format ?? null,
           detection_confidence: top?.detection.confidence ?? 0,
-          size_bytes: statSync(full).size,
+          size_bytes: size,
+          too_large: false,
         },
       ];
     });

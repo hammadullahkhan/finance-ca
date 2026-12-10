@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, truncateSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ingestStatement, type IngestResult } from '../src/ingest/pipeline.js';
 import { normalizeDescription } from '../src/ingest/natural-key.js';
-import type { StatementParser } from '../src/ingest/types.js';
+import { MAX_STATEMENT_BYTES, type StatementParser } from '../src/ingest/types.js';
 import { countTransactions } from '../src/store/repositories/transactions.js';
 import { createHarness } from './helpers/harness.js';
 
@@ -237,6 +237,17 @@ describe('list_pending_statements', () => {
     await h.call('ingest_statement', { path });
     const after = (await h.call('list_pending_statements')) as { pending: unknown[]; already_ingested_count: number };
     expect(after).toEqual({ pending: [], already_ingested_count: 1 });
+  });
+
+  it('a file over the size cap is listed as too_large and refused by ingest, without being read', async () => {
+    const h = await createHarness();
+    const path = h.putStatement('inbox/huge.csv', '');
+    truncateSync(join(h.home, path), MAX_STATEMENT_BYTES + 1); // extends with zeros
+    const list = (await h.call('list_pending_statements')) as { pending: unknown[] };
+    expect(list.pending).toEqual([
+      { path: 'statements/inbox/huge.csv', detected_bank: null, detected_type: null, detection_confidence: 0, size_bytes: MAX_STATEMENT_BYTES + 1, too_large: true },
+    ]);
+    expect(await h.callError('ingest_statement', { path })).toMatch(/huge\.csv is \d+ bytes; files over \d+ bytes are not read/);
   });
 });
 

@@ -12,7 +12,7 @@ and 2027 is in. What is left is blocked on the user: a spot-check of the rules
 figures, the Phase 3 exit checks, real (altered) export lines to confirm the
 PROVISIONAL parsers, the Claude Desktop check, README screenshots, and the OK
 to `npm publish`. Meanwhile: unblocked hardening (done: end-to-end stdio
-test, tax-year handling, scale, parser robustness, tool inputs, parallel ingest, DB upgrade safety, response size).
+test, tax-year handling, scale, parser robustness, tool inputs, parallel ingest, DB upgrade safety, response size, file size cap).
 
 Commits: local commits without asking (user, 2026-12-10); pushes need the
 user's OK, at most once a day.
@@ -73,6 +73,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.10 Parallel ingest: the PDF read is the only await in the server; a second duplicate check after it makes parallel calls with the same PDF answer `already_ingested` (was `period_overlap`; never double-counted). Tests in `test/parsers/td-credit-card-pdf.test.ts`
 - [x] 5.11 Database safety (`src/store/db.ts`): a schema newer than the build is refused at startup (`NewerSchemaError`, DB untouched); an existing DB is copied to `<db>.pre-v<N>.bak` with `VACUUM INTO` before migrating. `ingest_statement` on a folder: "not a file"
 - [x] 5.12 Response size at 60,000 rows: every tool under 25 KB except `query_transactions` (~350 B/row, so its 1,000-row cap is ~350 KB; the model picks the limit). Tool results are now compact JSON (−26%, same content)
+- [x] 5.13 File size cap `MAX_STATEMENT_BYTES` (50 MiB, `src/ingest/types.ts`): ingest refuses before reading; `list_pending_statements` marks `too_large` without reading or hashing. Doc 02 updated
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user

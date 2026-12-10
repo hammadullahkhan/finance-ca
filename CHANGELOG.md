@@ -19,6 +19,8 @@ contract a major. Parser output changes also bump that parser's `version`.
 - A database written by a newer version was opened and written to by an older one; it is now
   refused at startup with a message to upgrade, and left unchanged.
 - `ingest_statement` with a folder path failed with a raw file-system error; it now says "not a file".
+- A file over 50 MiB is no longer read into memory: `ingest_statement` refuses it and
+  `list_pending_statements` lists it with `too_large: true` (a new field, `false` for other files).
 
 ### Changed
 - Tool results are compact JSON instead of indented: about 26% less of the model's context per

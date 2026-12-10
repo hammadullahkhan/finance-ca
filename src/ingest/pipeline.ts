@@ -4,7 +4,7 @@
  * file → path check → hash (idempotency) → detect → parse → overlap guard
  * → store in ONE SQLite transaction → reconcile flag.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { basename } from 'node:path';
 import { Categorizer, NO_ENRICHMENT, type Enrichment } from '../categorize/engine.js';
 import { refreshRecurring } from '../analysis/recurring.js';
@@ -21,7 +21,7 @@ import { naturalKeys, sha256 } from './natural-key.js';
 import { resolveStatementPath } from './paths.js';
 import { FORMATS_FOR_KIND, PARSERS, resolveParser } from './registry.js';
 import { extractPdfLayout, isPdf } from './pdf/layout.js';
-import type { ParseResult, ParserInput, ParserWarning, StatementParser } from './types.js';
+import { MAX_STATEMENT_BYTES, type ParseResult, type ParserInput, type ParserWarning, type StatementParser } from './types.js';
 
 export interface IngestRequest {
   path: string;
@@ -89,6 +89,10 @@ export async function ingestStatement(
   parsers: readonly StatementParser[] = PARSERS,
 ): Promise<IngestResult> {
   const { abs, display } = resolveStatementPath(req.path, ctx.config.home, ctx.config.statementsDir);
+  const size = statSync(abs).size;
+  if (size > MAX_STATEMENT_BYTES) {
+    throw new IngestError(`${basename(abs)} is ${size} bytes; files over ${MAX_STATEMENT_BYTES} bytes are not read (a statement export is far smaller)`);
+  }
   const bytes = readFileSync(abs);
   const hash = sha256(bytes);
 

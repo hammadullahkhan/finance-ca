@@ -63,11 +63,15 @@ Lists files in the configured inbox directory that have not yet been ingested.
       "detected_bank": "TD",
       "detected_type": "credit_card_pdf",
       "detection_confidence": 0.94,
-      "size_bytes": 184203 }
+      "size_bytes": 184203,
+      "too_large": false }
   ],
   "already_ingested_count": 37
 }
 ```
+
+A file over 50 MiB is listed with `too_large: true` and not read (nor hashed);
+`ingest_statement` refuses it. Real statement exports are kilobytes.
 
 ### `ingest_statement`
 Parses one statement file and stores its transactions. Idempotent: re-ingesting
