@@ -12,7 +12,7 @@ and 2027 is in. What is left is blocked on the user: a spot-check of the rules
 figures, the Phase 3 exit checks, real (altered) export lines to confirm the
 PROVISIONAL parsers, the Claude Desktop check, README screenshots, and the OK
 to `npm publish`. Meanwhile: unblocked hardening (done: end-to-end stdio
-test, tax-year handling, scale, parser robustness, tool inputs, parallel ingest).
+test, tax-year handling, scale, parser robustness, tool inputs, parallel ingest, DB upgrade safety).
 
 Commits: local commits without asking (user, 2026-12-10); pushes need the
 user's OK, at most once a day.
@@ -71,6 +71,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.8 Parser robustness (`test/parsers/robustness.test.ts`): all 11 parsers × 60 seeded mutants of each text fixture, 120 mutated PDF text layers, degenerate inputs. Contract: a well-formed result (integer cents, real dates, last-4 mask) or a plain `Error`. Found one bug: the four mapped-CSV parsers leaked csv-parse's `CsvError` on an unclosed quote — fixed
 - [x] 5.9 Tool-input probe (`test/tool-inputs.test.ts`): every tool × boundary/adversarial values built from its own input schema (>200 calls); fails on any internal error. Found: huge cents overflowed in `estimate_tax`, date facts accepted impossible dates — fixed with `MAX_INPUT_CENTS` (`src/money.ts`, shared `centsInput` schema) and `isIsoDate` for date facts
 - [x] 5.10 Parallel ingest: the PDF read is the only await in the server; a second duplicate check after it makes parallel calls with the same PDF answer `already_ingested` (was `period_overlap`; never double-counted). Tests in `test/parsers/td-credit-card-pdf.test.ts`
+- [x] 5.11 Database safety (`src/store/db.ts`): a schema newer than the build is refused at startup (`NewerSchemaError`, DB untouched); an existing DB is copied to `<db>.pre-v<N>.bak` with `VACUUM INTO` before migrating. `ingest_statement` on a folder: "not a file"
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user

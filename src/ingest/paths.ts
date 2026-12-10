@@ -1,4 +1,4 @@
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, realpathSync, statSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 
 export class PathError extends Error {
@@ -21,6 +21,7 @@ export function resolveStatementPath(input: string, home: string, statementsDir:
   if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) {
     throw new PathError(`path is outside the statements directory: ${input}`);
   }
+  if (!statSync(real).isFile()) throw new PathError(`not a file: ${input}`);
   // Display path relative to home, with forward slashes, for stable output.
   return { abs: real, display: relative(realpathSync(home), real).split(sep).join('/') };
 }

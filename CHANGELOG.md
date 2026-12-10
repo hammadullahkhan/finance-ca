@@ -12,7 +12,13 @@ contract a major. Parser output changes also bump that parser's `version`.
 - End-to-end test of the built server over real stdio (`npm run test:e2e`, run in CI).
 - Parser robustness test: every parser against mutated copies of every fixture (`test/parsers/robustness.test.ts`).
 
+- Before migrating an existing database, the server writes a consistent copy to
+  `data/finance.db.pre-v<N>.bak`.
+
 ### Fixed
+- A database written by a newer version was opened and written to by an older one; it is now
+  refused at startup with a message to upgrade, and left unchanged.
+- `ingest_statement` with a folder path failed with a raw file-system error; it now says "not a file".
 - RESP carry-forward room counted Additional CESG as used grant room; it now counts basic CESG only,
   and this year's Additional CESG is capped by the shared $7,200 lifetime limit.
 - The server reported version 0.0.0 to clients; it now reports the package version.

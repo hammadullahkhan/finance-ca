@@ -1,5 +1,9 @@
+import Database from 'better-sqlite3';
+import { existsSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { migrate, openDatabase, schemaVersion, type DB } from '../src/store/db.js';
+import { LATEST_SCHEMA_VERSION, migrate, NewerSchemaError, openDatabase, schemaVersion, type DB } from '../src/store/db.js';
 import { MIGRATIONS } from '../src/store/migrations.js';
 import { ensureAccount, makeAccountId } from '../src/store/repositories/accounts.js';
 import { applySensitiveCategories, listCategories, seedDefaultCategories } from '../src/store/repositories/categories.js';
@@ -60,6 +64,49 @@ describe('schema', () => {
     expect(schemaVersion(db)).toBe(latest);
     migrate(db);
     expect(schemaVersion(db)).toBe(latest);
+  });
+
+  it('refuses a database from a newer version and leaves it unchanged', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'mcf-db-')), 'finance.db');
+    openDatabase(file).close();
+    const raw = new Database(file);
+    raw.prepare(`UPDATE schema_meta SET value = ? WHERE key = 'schema_version'`).run(String(LATEST_SCHEMA_VERSION + 1));
+    raw.close();
+    expect(() => openDatabase(file)).toThrow(NewerSchemaError);
+    expect(() => openDatabase(file)).toThrow(/Upgrade mcp-canadian-finance/);
+    const check = new Database(file);
+    expect(schemaVersion(check)).toBe(LATEST_SCHEMA_VERSION + 1);
+    check.close();
+  });
+
+  it('backs up an older database before migrating it, once', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'mcf-db-')), 'finance.db');
+    const old = LATEST_SCHEMA_VERSION - 1;
+    const raw = new Database(file);
+    raw.pragma('foreign_keys = ON');
+    raw.exec(`CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT`);
+    for (const m of MIGRATIONS) if (m.version <= old) raw.exec(m.sql);
+    raw.prepare(`INSERT INTO schema_meta (key, value) VALUES ('schema_version', ?)`).run(String(old));
+    raw.close();
+
+    openDatabase(file).close();
+    const backup = `${file}.pre-v${old}.bak`;
+    expect(existsSync(backup)).toBe(true);
+    const copy = new Database(backup, { readonly: true });
+    expect(schemaVersion(copy)).toBe(old);
+    copy.close();
+    const now = new Database(file, { readonly: true });
+    expect(schemaVersion(now)).toBe(LATEST_SCHEMA_VERSION);
+    now.close();
+    // Already current: no new backup, and reopening works.
+    openDatabase(file).close();
+    expect(existsSync(`${file}.pre-v${LATEST_SCHEMA_VERSION}.bak`)).toBe(false);
+  });
+
+  it('a new database gets no backup', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'mcf-db-')), 'finance.db');
+    openDatabase(file).close();
+    expect(existsSync(`${file}.pre-v0.bak`)).toBe(false);
   });
 
   it('has no REAL column anywhere (CLAUDE.md rule 2)', () => {

@@ -217,6 +217,12 @@ describe('ingest_statement', () => {
       h.putStatement('chequing-a.csv', typical);
       expect(await h.callError('ingest_statement', { path: p })).toMatch(/outside the statements directory|not found/);
     });
+
+    it('refuses a folder with a plain message', async () => {
+      const h = await createHarness();
+      h.putStatement('inbox/chequing-a.csv', typical);
+      expect(await h.callError('ingest_statement', { path: 'statements/inbox' })).toMatch(/not a file: statements\/inbox/);
+    });
   });
 });
 

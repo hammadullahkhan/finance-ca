@@ -78,6 +78,11 @@ finance/
 The folder is chosen with `--home <dir>`, or the `CANADIAN_FINANCE_HOME`
 environment variable, or else the current directory.
 
+When an upgrade changes the database layout, the server first copies the old
+database to `data/finance.db.pre-v<N>.bak` (same privacy as the database
+itself; delete it once you are happy with the upgrade). A database written by a
+newer version is refused rather than changed: upgrade instead of downgrading.
+
 `config/settings.json` (all keys optional):
 
 | Key | Default | Meaning |

@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { MIGRATIONS } from './migrations.js';
 
@@ -11,15 +11,41 @@ export const systemClock: Clock = () => new Date().toISOString();
 
 /**
  * Opens (creating if needed) the database and brings the schema up to date.
- * `:memory:` is accepted for tests.
+ * `:memory:` is accepted for tests. Before migrating a database that already
+ * holds data, a consistent copy is written next to it
+ * (`<name>.pre-v<old version>.bak`), so a failed or unwanted upgrade can be undone.
  */
 export function openDatabase(path: string): DB {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new Database(path);
   db.pragma('foreign_keys = ON');
   if (path !== ':memory:') db.pragma('journal_mode = WAL');
-  migrate(db);
+  try {
+    const current = existingSchemaVersion(db);
+    if (path !== ':memory:' && current > 0 && current < LATEST_SCHEMA_VERSION) {
+      const backup = `${path}.pre-v${current}.bak`;
+      // VACUUM INTO refuses to overwrite; an existing copy is from the same version, so keep it.
+      if (!existsSync(backup)) db.prepare('VACUUM INTO ?').run(backup);
+    }
+    migrate(db);
+  } catch (err) {
+    db.close();
+    throw err;
+  }
   return db;
+}
+
+/** The newest schema this build knows. */
+export const LATEST_SCHEMA_VERSION = Math.max(...MIGRATIONS.map((m) => m.version));
+
+export class NewerSchemaError extends Error {
+  override name = 'NewerSchemaError';
+}
+
+/** schema_version of a database that may not have schema_meta yet (0 = new). */
+function existingSchemaVersion(db: DB): number {
+  const t = db.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_meta'`).get();
+  return t ? schemaVersion(db) : 0;
 }
 
 export function schemaVersion(db: DB): number {
@@ -32,6 +58,13 @@ export function schemaVersion(db: DB): number {
 export function migrate(db: DB): void {
   db.exec(`CREATE TABLE IF NOT EXISTS schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT`);
   const current = schemaVersion(db);
+  if (current > LATEST_SCHEMA_VERSION) {
+    // An older build must not write to a schema it does not know (columns it would ignore, constraints it would break).
+    throw new NewerSchemaError(
+      `the database is at schema version ${current}, but this version of mcp-canadian-finance knows only up to ${LATEST_SCHEMA_VERSION}; ` +
+        'it was opened by a newer version. Upgrade mcp-canadian-finance; the database was not changed.',
+    );
+  }
   for (const m of MIGRATIONS) {
     if (m.version <= current) continue;
     // A table rebuild must run with foreign keys off (the pragma is a no-op inside a transaction),
