@@ -15,6 +15,7 @@ contract a major. Parser output changes also bump that parser's `version`.
 - `too_large` on each `list_pending_statements` entry (see Fixed).
 - End-to-end test of the built server over real stdio (`npm run test:e2e`, run in CI).
 - Parser robustness test: every parser against mutated copies of every fixture (`test/parsers/robustness.test.ts`).
+- Docs drift test: doc 02 and the README must match the registered tools and their parameters.
 - Tool-input probe: every tool against boundary and adversarial arguments (`test/tool-inputs.test.ts`).
 
 ### Changed

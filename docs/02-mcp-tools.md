@@ -19,8 +19,8 @@ implementation detail.
   should do with it.
 - **Transfers are excluded from spending by default.** Every aggregate tool
   (`get_spending_summary`, `get_cash_flow`, `get_recurring_charges`,
-  `find_anomalies`, `list_potential_deductions`) ignores rows with
-  `is_transfer = 1` unless called with `include_transfers: true`.
+  `find_anomalies`) ignores rows with `is_transfer = 1` unless called with
+  `include_transfers: true`; `list_potential_deductions` always ignores them.
   `query_transactions` returns them, marked. See doc 03 §"Transfers".
 - **Sensitive categories are redacted by default.** Any tool that returns a
   `merchant` or `raw_description` accepts `include_sensitive_detail` (bool,
@@ -170,6 +170,8 @@ Full detail for a past batch, including every row that failed to parse.
 Reports months with no ingested statement per account. Prevents the model from
 reporting a misleadingly low "annual total" when three months are missing.
 
+**Input:** `from`, `to`, `account_ids?` (omit for all accounts).
+
 **Returns:**
 ```json
 { "gaps": [ { "account_id": "td-visa-4417", "missing_months": ["2026-03","2026-04"] } ] }
@@ -265,7 +267,7 @@ is stored after every write and drives `is_recurring` on transactions.
 Purely statistical, no judgement. Flags transactions that are unusual against
 the user's own history.
 
-**Input:** `from`, `to`, `sensitivity` ∈ `low`|`medium`|`high`
+**Input:** `from`, `to`, `sensitivity` ∈ `low`|`medium`|`high`, `include_transfers` (default `false`), `include_sensitive_detail` (default `false`)
 
 **Returns:** transactions with `{ reason, z_score, category_median_cents }`
 where `reason` ∈ `amount_outlier_for_category` | `new_merchant_large_amount` |
@@ -277,7 +279,7 @@ statistic needs at least 5 past rows. Duplicates: same account, merchant and
 amount within one day.
 
 ### `get_cash_flow`
-**Input:** `from`, `to`, `granularity` ∈ `month`|`quarter`|`year`
+**Input:** `from`, `to`, `granularity` ∈ `month`|`quarter`|`year`, `account_ids?` (omit for all accounts), `include_transfers` (default `false`)
 **Returns:** per period `{ inflow_cents, outflow_cents, net_cents, savings_rate }`
 where `savings_rate` is `net / inflow` — a computed ratio, not an opinion.
 
@@ -300,12 +302,15 @@ model can propose rules in bulk rather than one at a time.
 | `match_type` | `merchant_exact`\|`merchant_contains`\|`description_regex` | |
 | `pattern` | string | |
 | `category` | string | must exist, or `create_category: true` |
+| `create_category` | bool | default `false` |
+| `parent` | string | parent when creating a category; omit for a new top-level one |
 | `apply_to_existing` | bool | default `true` |
+| `include_sensitive_detail` | bool | default `false`; un-redacts the preview |
 
 **Returns:** `{ rule_id, transactions_affected, preview: [...] }`
 
 ### `recategorize`
-Re-runs the full rule set. **Input:** `dry_run` (default `true`).
+Re-runs the full rule set. **Input:** `dry_run` (default `true`), `include_sensitive_detail` (default `false`; un-redacts the preview).
 A dry run returns the diff without writing.
 
 ---
@@ -314,6 +319,8 @@ A dry run returns the diff without writing.
 
 ### `get_mortgage_summary`
 Reads stored mortgage facts (entered via `upsert_account_facts`, not parsed).
+
+**Input:** `account_id?` (needed only when there is more than one mortgage).
 
 **Returns:**
 ```json
@@ -444,6 +451,9 @@ to the relevant CRA line number.
 
 It returns *data and line numbers*, not "you should claim this." Eligibility
 is a question for the model and ultimately for an accountant.
+
+**Input:** `tax_year?` (defaults to the previous calendar year). Transfers are
+always excluded.
 
 ---
 
