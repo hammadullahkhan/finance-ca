@@ -132,4 +132,25 @@ describe('PDF through ingest_statement', () => {
     const path = h.putStatement('broken.pdf', '%PDF-1.4\ngarbage');
     expect(await h.callError('ingest_statement', { path })).toMatch(/could not read the text of broken\.pdf/);
   });
+
+  it('the same PDF ingested twice at once (parallel tool calls) lands once; the other call says already_ingested', async () => {
+    const h = await createHarness();
+    const a = h.putStatement('a/td-visa.pdf', pdfOf('typical.txt'));
+    const b = h.putStatement('b/td-visa.pdf', pdfOf('typical.txt')); // same bytes, other path
+    const results = (await Promise.all([a, b, a].map((path) => h.call('ingest_statement', { path })))) as IngestResult[];
+    expect(results.map((r) => r.status).sort()).toEqual(['already_ingested', 'already_ingested', 'ok']);
+    const ok = results.find((r) => r.status === 'ok') as Extract<IngestResult, { status: 'ok' }>;
+    for (const r of results) if (r.status === 'already_ingested') expect(r.batch_id).toBe(ok.batch_id);
+    expect(h.ctx.db.prepare('SELECT COUNT(*) AS n FROM transactions').get()).toEqual({ n: 5 });
+  });
+
+  it('two different PDFs for the same period at once: the second is held by the overlap guard, not double-counted', async () => {
+    const h = await createHarness();
+    const original = readFileSync(join(FIXTURES, 'typical.txt'), 'utf8');
+    const a = h.putStatement('a.pdf', makePdf(original));
+    const b = h.putStatement('b.pdf', makePdf(`${original}\n`)); // different bytes, same statement
+    const results = (await Promise.all([a, b].map((path) => h.call('ingest_statement', { path })))) as IngestResult[];
+    expect(results.map((r) => r.status).sort()).not.toEqual(['ok', 'ok']);
+    expect(h.ctx.db.prepare('SELECT COUNT(*) AS n FROM transactions').get()).toEqual({ n: 5 });
+  });
 });

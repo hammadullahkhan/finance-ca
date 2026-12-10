@@ -88,24 +88,25 @@ export async function ingestStatement(
   enricher?: Enricher,
   parsers: readonly StatementParser[] = PARSERS,
 ): Promise<IngestResult> {
-  const enrich: Enricher =
-    enricher ??
-    ((categorizer) => (raw: string) => categorizer.categorize(raw))(Categorizer.load(ctx.db));
   const { abs, display } = resolveStatementPath(req.path, ctx.config.home, ctx.config.statementsDir);
   const bytes = readFileSync(abs);
   const hash = sha256(bytes);
 
   // 1. Idempotency: the same bytes were ingested before.
-  const existing = findBatchBySha(ctx.db, hash);
-  if (existing) {
-    return {
-      status: 'already_ingested',
-      batch_id: existing.batch_id,
-      account_id: existing.account_id,
-      source_path: existing.source_path,
-      ingested_at: existing.ingested_at,
-    };
-  }
+  const alreadyIngested = (): IngestResult | null => {
+    const existing = findBatchBySha(ctx.db, hash);
+    return existing
+      ? {
+          status: 'already_ingested',
+          batch_id: existing.batch_id,
+          account_id: existing.account_id,
+          source_path: existing.source_path,
+          ingested_at: existing.ingested_at,
+        }
+      : null;
+  };
+  const before = alreadyIngested();
+  if (before) return before;
 
   // 2. Pick a parser; below the confidence bar, ask rather than guess.
   const input: ParserInput = { bytes, filename: basename(abs) };
@@ -116,6 +117,15 @@ export async function ingestStatement(
       throw new IngestError(`could not read the text of ${basename(abs)}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
+  // Reading a PDF yields to the event loop, so a parallel call with the same
+  // bytes may have finished meanwhile. Everything after this point runs without
+  // yielding, so this second check cannot race.
+  const during = alreadyIngested();
+  if (during) return during;
+  // Category rules are read here, after the only await, so a rule set meanwhile is used.
+  const enrich: Enricher =
+    enricher ??
+    ((categorizer) => (raw: string) => categorizer.categorize(raw))(Categorizer.load(ctx.db));
   // An existing account narrows the candidates to formats for its kind (and
   // its bank), which settles ties between same-shaped chequing and card CSVs.
   const givenAccount = req.accountId !== undefined ? getAccount(ctx.db, req.accountId) : undefined;

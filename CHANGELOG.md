@@ -23,6 +23,9 @@ contract a major. Parser output changes also bump that parser's `version`.
 - Money inputs (tool arguments and `int_cents` facts) are capped at 10,000,000,000,000 cents in
   magnitude. A near-`MAX_SAFE_INTEGER` value made `estimate_tax` fail with an internal error; it is
   now refused as invalid input. Date facts must be real calendar dates (`2026-02-30` was accepted).
+- The same PDF ingested by parallel tool calls: one landed, the others answered `period_overlap`
+  (inviting a needless `replace_batch_id`). They now answer `already_ingested`. Nothing was ever
+  double-counted. Category rules are now read after the PDF is read, not before.
 
 ## [0.1.0] — not yet published
 
