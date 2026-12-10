@@ -12,7 +12,7 @@ and 2027 is in. What is left is blocked on the user: a spot-check of the rules
 figures, the Phase 3 exit checks, real (altered) export lines to confirm the
 PROVISIONAL parsers, the Claude Desktop check, README screenshots, and the OK
 to `npm publish`. Meanwhile: unblocked hardening (done: end-to-end stdio
-test, tax-year handling, scale, parser robustness).
+test, tax-year handling, scale, parser robustness, tool inputs).
 
 Commits: local commits without asking (user, 2026-12-10); pushes need the
 user's OK, at most once a day.
@@ -69,6 +69,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.6 `test/e2e/stdio.test.ts` (`npm run test:e2e`, also in CI after build): the built `dist/index.js` as a real stdio process — ingest, spending summary, `estimate_tax` for 2026 and 2027 (and `missing` for 2030), database persisted across a restart, re-ingest is `already_ingested`. Not a substitute for the Claude Desktop check
 - [x] 5.7 Scale check (60,000 synthetic rows, 5 years): every tool under 1 s except ingest (6 s, one-off). `find_anomalies` was 124 s (three quadratic passes) → 0.36 s, output identical to the old version across 24 range/sensitivity/transfer combinations; `test/scale.test.ts` guards it
 - [x] 5.8 Parser robustness (`test/parsers/robustness.test.ts`): all 11 parsers × 60 seeded mutants of each text fixture, 120 mutated PDF text layers, degenerate inputs. Contract: a well-formed result (integer cents, real dates, last-4 mask) or a plain `Error`. Found one bug: the four mapped-CSV parsers leaked csv-parse's `CsvError` on an unclosed quote — fixed
+- [x] 5.9 Tool-input probe (`test/tool-inputs.test.ts`): every tool × boundary/adversarial values built from its own input schema (>200 calls); fails on any internal error. Found: huge cents overflowed in `estimate_tax`, date facts accepted impossible dates — fixed with `MAX_INPUT_CENTS` (`src/money.ts`, shared `centsInput` schema) and `isIsoDate` for date facts
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user

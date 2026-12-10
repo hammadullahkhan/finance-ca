@@ -9,6 +9,13 @@
 
 export type Cents = number;
 
+/**
+ * Largest magnitude accepted for a money input or fact (a hundred billion dollars). Far
+ * beyond any household figure, and small enough that sums and rate products of
+ * many inputs stay safe integers (Number.MAX_SAFE_INTEGER is ~9e15).
+ */
+export const MAX_INPUT_CENTS = 10_000_000_000_000; // not-a-figure: input sanity bound, not a policy figure
+
 export class MoneyError extends Error {
   override name = 'MoneyError';
 }

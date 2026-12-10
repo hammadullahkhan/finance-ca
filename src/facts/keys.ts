@@ -3,6 +3,8 @@
  * A closed registry: an unknown key is rejected rather than stored, so a typo
  * never silently becomes a fact nothing reads.
  */
+import { isIsoDate } from '../ingest/dates.js';
+import { MAX_INPUT_CENTS } from '../money.js';
 import type { AccountKind } from '../types.js';
 
 export type FactType = 'int_cents' | 'int' | 'percent' | 'date' | 'string' | 'enum' | 'bool';
@@ -79,12 +81,13 @@ export function encodeFact(key: string, value: unknown, kind: AccountKind): { st
     case 'int':
       if (typeof value !== 'number' || !Number.isSafeInteger(value)) bad(spec.type === 'int_cents' ? 'an integer number of cents' : 'an integer');
       if (spec.type === 'int' && (value as number) < 0) bad('a non-negative integer');
+      if (spec.type === 'int_cents' && Math.abs(value as number) > MAX_INPUT_CENTS) bad(`at most ${MAX_INPUT_CENTS} cents in magnitude`);
       return { stored: String(value), type: spec.type };
     case 'percent':
       if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 100) bad('a percentage between 0 and 100');
       return { stored: String(value), type: 'percent' };
     case 'date':
-      if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) bad('a date as YYYY-MM-DD');
+      if (typeof value !== 'string' || !isIsoDate(value)) bad('a real date as YYYY-MM-DD');
       return { stored: value as string, type: 'date' };
     case 'enum':
       if (typeof value !== 'string' || !spec.values?.includes(value)) bad(`one of ${spec.values?.join(', ') ?? ''}`);

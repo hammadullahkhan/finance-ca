@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { defineTool } from '../tool.js';
-import { addRange, coverageWarning, display, expandCategories, rangeInput, sensitiveInput, SENSITIVE_SQL, TXN_FROM, Where } from './shared.js';
+import { addRange, centsInput, coverageWarning, display, expandCategories, rangeInput, sensitiveInput, SENSITIVE_SQL, TXN_FROM, Where } from './shared.js';
 
 interface Row {
   id: string;
@@ -31,8 +31,8 @@ export const queryTransactionsTool = defineTool({
     account_ids: z.array(z.string()).optional().describe('Omit for all accounts.'),
     categories: z.array(z.string()).optional().describe('Category or parent-category names. Omit for all.'),
     merchant_contains: z.string().optional().describe('Case-insensitive substring of the merchant (or bank description while uncategorized).'),
-    min_amount_cents: z.number().int().nonnegative().optional().describe('On the absolute amount.'),
-    max_amount_cents: z.number().int().nonnegative().optional().describe('On the absolute amount.'),
+    min_amount_cents: centsInput.optional().describe('On the absolute amount.'),
+    max_amount_cents: centsInput.optional().describe('On the absolute amount.'),
     direction: z.enum(['in', 'out', 'both']).default('both'),
     include_transfers: z.boolean().default(true).describe('Transfers between your own accounts; marked with is_transfer.'),
     ...sensitiveInput,

@@ -5,7 +5,7 @@ import { sha256 } from '../../ingest/natural-key.js';
 import { ensureAccount, getAccount } from '../../store/repositories/accounts.js';
 import { ACCOUNT_KINDS, INSTITUTIONS } from '../../types.js';
 import { defineTool, ToolError } from '../tool.js';
-import { isoDateSchema } from './shared.js';
+import { centsInput, isoDateSchema } from './shared.js';
 
 const beneficiaryInput = z
   .object({
@@ -17,12 +17,9 @@ const beneficiaryInput = z
       .optional()
       .describe('A label such as "eldest". A name is not needed and is better left out.'),
     birth_year: z.number().int().min(1900).max(2999).optional().describe('Year only; a full date of birth is not needed.'), // not-a-figure: plausible birth-year bounds
-    contributions_to_date_cents: z.number().int().nonnegative().optional().describe('From the RESP statement, as of as_of_date.'),
-    cesg_received_to_date_cents: z.number().int().nonnegative().optional().describe('Total CESG received (basic + Additional) from the RESP statement, as of as_of_date.'),
-    additional_cesg_received_to_date_cents: z
-      .number()
-      .int()
-      .nonnegative()
+    contributions_to_date_cents: centsInput.optional().describe('From the RESP statement, as of as_of_date.'),
+    cesg_received_to_date_cents: centsInput.optional().describe('Total CESG received (basic + Additional) from the RESP statement, as of as_of_date.'),
+    additional_cesg_received_to_date_cents: centsInput
       .optional()
       .describe('The Additional CESG part of that total, if the statement shows it separately. Additional CESG does not build carry-forward room.'),
     cesg_age_16_17_condition_met: z

@@ -5,12 +5,14 @@
  */
 import { z } from 'zod';
 import { isIsoDate } from '../../ingest/dates.js';
-import { formatCents } from '../../money.js';
+import { formatCents, MAX_INPUT_CENTS } from '../../money.js';
 import { findCoverageGaps } from '../../analysis/coverage.js';
 import { findUnreconciledBatches } from '../../store/repositories/batches.js';
 import type { AppContext } from '../context.js';
 
 export const isoDateSchema = z.string().refine(isIsoDate, { message: 'expected a real date as YYYY-MM-DD' });
+/** A non-negative money input in integer cents, bounded so sums stay exact. */
+export const centsInput = z.number().int().nonnegative().max(MAX_INPUT_CENTS);
 
 export const rangeInput = {
   from: isoDateSchema.optional().describe('First date, inclusive (YYYY-MM-DD). Omit for open-ended.'),

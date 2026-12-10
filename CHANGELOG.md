@@ -20,6 +20,9 @@ contract a major. Parser output changes also bump that parser's `version`.
 - `find_anomalies` was quadratic in the history size (124 s at 60,000 rows); now 0.4 s, same output.
 - The RBC, Scotiabank, BMO and CIBC CSV parsers let the CSV library's own error escape on a file
   with an unclosed quote; they now refuse it as "file is not valid CSV", like the TD parsers.
+- Money inputs (tool arguments and `int_cents` facts) are capped at 10,000,000,000,000 cents in
+  magnitude. A near-`MAX_SAFE_INTEGER` value made `estimate_tax` fail with an internal error; it is
+  now refused as invalid input. Date facts must be real calendar dates (`2026-02-30` was accepted).
 
 ## [0.1.0] — not yet published
 

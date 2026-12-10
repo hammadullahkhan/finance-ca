@@ -5,7 +5,7 @@ import { applyPercent } from '../../money.js';
 import { latestBalance } from '../../store/repositories/balances.js';
 import type { AppContext } from '../context.js';
 import { defineTool, ToolError } from '../tool.js';
-import { display, isoDateSchema } from './shared.js';
+import { centsInput, display, isoDateSchema } from './shared.js';
 
 interface Loaded {
   account_id: string;
@@ -148,8 +148,8 @@ export const projectMortgageTool = defineTool({
     'schedule (yearly by default; full per-payment on request). Amounts owed are positive in this tool’s schedule.',
   inputSchema: {
     account_id: z.string().optional(),
-    extra_monthly_cents: z.number().int().nonnegative().optional(),
-    lump_sum_cents: z.number().int().positive().optional(),
+    extra_monthly_cents: centsInput.optional(),
+    lump_sum_cents: centsInput.positive().optional(),
     lump_sum_date: isoDateSchema.optional(),
     rate_at_renewal_percent: z.number().min(0).max(100).optional(),
     schedule: z.enum(['none', 'yearly', 'full']).default('yearly'),

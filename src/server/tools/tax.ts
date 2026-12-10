@@ -3,13 +3,13 @@ import { roundRatio } from '../../money.js';
 import { rulesMeta } from '../../rules/loader.js';
 import { estimate, type TaxInput } from '../../rules/tax.js';
 import { defineTool } from '../tool.js';
-import { coverageWarning, display } from './shared.js';
+import { centsInput, coverageWarning, display } from './shared.js';
 
 /** The probe behind marginal_savings_per_1000_rrsp_cents: one thousand dollars, in cents. */
 const RRSP_PROBE_CENTS = 100000; // not-a-figure: the unit the output field is named for, not a policy figure
 
 const taxYearInput = z.number().int().min(2000).max(2999); // not-a-figure: plausible tax-year bounds
-const cents = z.number().int().nonnegative();
+const cents = centsInput;
 
 const UNSUPPORTED = ['capital_gains_cents', 'dividend_income_cents', 'self_employment_income_cents', 'foreign_income_cents', 'pension_income_cents'] as const;
 
