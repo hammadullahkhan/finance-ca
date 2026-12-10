@@ -28,6 +28,8 @@ const files = (all
 
 const FIXTURES = 'test/fixtures/';
 const BLOCKED_DIRS = /(^|\/)(data|statements|inbox)\//;
+// Public rules data (CLAUDE.md rule 6): JSON and the README only, in exactly this folder.
+const RULES_DATA = /^src\/rules\/data\/([^/]+\.json|README\.md)$/;
 const BLOCKED_EXT = /\.(db|sqlite|sqlite3|pdf|csv|ofx|qfx)$/i;
 const ENV_FILE = /(^|\/)\.env(\.[^/]+)?$/;
 const ENV_EXAMPLE = /(^|\/)\.env\.example$/;
@@ -49,7 +51,7 @@ for (const f of files) {
   const inFixtures = f.startsWith(FIXTURES);
 
   if (!inFixtures) {
-    if (BLOCKED_DIRS.test(f)) problems.push(`${f}: private data directory`);
+    if (BLOCKED_DIRS.test(f) && !RULES_DATA.test(f)) problems.push(`${f}: private data directory`);
     else if (BLOCKED_EXT.test(f)) problems.push(`${f}: statement/database file outside ${FIXTURES}`);
     else if (ENV_FILE.test(f) && !ENV_EXAMPLE.test(f)) problems.push(`${f}: env file`);
     else if (CONFIG.test(f) && !CONFIG_EXAMPLE.test(f)) problems.push(`${f}: user config (only config/*.example.json may be committed)`);

@@ -2,6 +2,8 @@
 # PRIVATE DATA — never commit anything below this line
 # ---------------------------------------------------------------
 data/
+# The one exception: versioned public rules data (CLAUDE.md rule 6) — figures from canada.ca, not personal data.
+!src/rules/data/
 *.db
 *.sqlite
 *.sqlite3

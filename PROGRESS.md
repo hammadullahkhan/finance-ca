@@ -8,7 +8,7 @@ Target: all phases code-complete by **2026-12-31**.
 ## Next up
 
 All five phases are code-complete (0.1.0, not published). What is left is
-blocked on the user: 3.2 CRA figures, the Phase 3 exit checks, real (altered)
+blocked on the user: a spot-check of the 3.2 figures, the Phase 3 exit checks, real (altered)
 export lines to confirm the PROVISIONAL parsers, the Claude Desktop check,
 README screenshots, and the OK to push and later to `npm publish`.
 Uncommitted: all Phase 5 work.
@@ -39,7 +39,7 @@ Run `npm run check` first after any break: it must be green.
 
 ### Phase 3 — Canadian rules (in progress)
 - [x] 3.1 Rules schema (`src/rules/schema.ts`), loader (`src/rules/loader.ts`), `rules_data_*` meta incl. `missing`; build copies data files
-- [ ] 3.2 Real figures in `src/rules/data/2026.json` — **needs CRA pages + user confirmation**
+- [x] 3.2 `src/rules/data/2026.json` from canada.ca (10 sources, retrieved 2026-12-10), `test/rules-data-2026.test.ts` worked example — owner spot-check pending. Caveat: Ontario Health Premium bands come from the 2027 T4127 edition (no 2026-dated CRA table found)
 - [x] 3.3 `upsert_account_facts`, closed fact registry (`src/facts/keys.ts`), RESP beneficiaries; migration 2
 - [x] 3.4 RESP engine (`src/rules/resp.ts`), `get_resp_status` — worked examples on synthetic data; verify by hand against CRA once 3.2 is done
 - [x] 3.5 RRSP/TFSA/FHSA room (`src/rules/registered.ts`), `get_registered_room`
@@ -69,7 +69,7 @@ Run `npm run check` first after any break: it must be green.
 | 1.5 | 2–3 lines of a TD chequing CSV export, amounts and merchant names changed |
 | 1 exit | Connect the server to Claude Desktop and ask "what did I spend in November?" |
 | 2.1 | Same as 1.5 for a TD Visa CSV export |
-| 3.2 | Confirm the CRA figures fetched for `2026.json` / `2027.json` |
+| 3.2 | Spot-check `src/rules/data/2026.json` against its sources (done by fetch, 2026-12-10). A `2027.json` can follow once CRA publishes the 2027 figures that are still missing |
 | 3.6 | A page of your lender's amortization schedule (balance, rate, payment) |
 | 4.2–4.5 | 2–3 altered lines of each bank export you use (RBC/Scotia/BMO/CIBC CSV, a TD Visa PDF page's transaction lines) |
 | 5.2 | README screenshots (Claude Desktop with synthetic data) |
@@ -77,6 +77,8 @@ Run `npm run check` first after any break: it must be green.
 | all | OK to commit Phase 5 (last commit: 7f3d710, Phase 4); OK to push (3e84e07, 82bebfe, 7f3d710 unpushed) |
 
 ## Decisions made during the build
+
+- 2026-12-10 (3.2): `.gitignore` `data/` and the pre-commit hook also matched `src/rules/data/`, so rules data (and its README) could never be committed. Exception added for exactly that folder (`*.json` + README); every other `data/` stays blocked (verified).
 
 - 2026-12-10 (Phase 5): flagged literals fixed rather than opted out where a helper was cleaner (`SNIFF_BYTES`, `roundRatio`, `yearOf` moved out of src/rules); opt-outs remain for zod bounds (years, page cap).
 
