@@ -1,0 +1,35 @@
+{
+  "accountHint": {
+    "institution": "Scotiabank",
+    "kind": "credit_card"
+  },
+  "period": {
+    "from": "2026-11-20",
+    "to": "2026-11-20"
+  },
+  "periodSource": "derived_from_rows",
+  "openingBalanceCents": null,
+  "closingBalanceCents": null,
+  "rows": [
+    {
+      "txnDate": "2026-11-20",
+      "amountCents": -1699,
+      "rawDescription": "EXAMPLE STREAMING SVC",
+      "line": 1
+    }
+  ],
+  "failedRows": [
+    {
+      "line": 2,
+      "raw": "2026-11-21,\"WRONG DATE FORMAT\",-1.00",
+      "reason": "invalid date \"2026-11-21\""
+    },
+    {
+      "line": 3,
+      "raw": "11/22/2026,\"NO AMOUNT\",",
+      "reason": "blank amount"
+    }
+  ],
+  "warnings": [],
+  "reconciliation": "not_possible"
+}

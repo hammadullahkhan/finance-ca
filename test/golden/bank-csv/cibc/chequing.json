@@ -1,0 +1,36 @@
+{
+  "accountHint": {
+    "institution": "CIBC",
+    "kind": "chequing"
+  },
+  "period": {
+    "from": "2026-11-01",
+    "to": "2026-11-10"
+  },
+  "periodSource": "derived_from_rows",
+  "openingBalanceCents": null,
+  "closingBalanceCents": null,
+  "rows": [
+    {
+      "txnDate": "2026-11-01",
+      "amountCents": 215000,
+      "rawDescription": "PAYROLL SAMPLE EMPLOYER",
+      "line": 1
+    },
+    {
+      "txnDate": "2026-11-03",
+      "amountCents": -8745,
+      "rawDescription": "Point of Sale - Interac RETAIL PURCHASE FAKE GROCER #12",
+      "line": 2
+    },
+    {
+      "txnDate": "2026-11-10",
+      "amountCents": -64025,
+      "rawDescription": "Internet Banking INTERNET BILL PAY CIBC VISA",
+      "line": 3
+    }
+  ],
+  "failedRows": [],
+  "warnings": [],
+  "reconciliation": "not_possible"
+}

@@ -1,0 +1,44 @@
+{
+  "accountHint": {
+    "institution": "RBC",
+    "kind": "credit_card",
+    "mask": "0000"
+  },
+  "period": {
+    "from": "2026-11-15",
+    "to": "2026-12-14"
+  },
+  "periodSource": "derived_from_rows",
+  "openingBalanceCents": null,
+  "closingBalanceCents": -123456,
+  "rows": [
+    {
+      "txnDate": "2026-11-20",
+      "amountCents": -1699,
+      "rawDescription": "EXAMPLE STREAMING SVC",
+      "line": 16
+    },
+    {
+      "txnDate": "2026-11-25",
+      "amountCents": 50000,
+      "rawDescription": "PAYMENT - THANK YOU",
+      "line": 17
+    },
+    {
+      "txnDate": "2026-11-30",
+      "amountCents": -2375,
+      "rawDescription": "SAMPLE BISTRO & BAR",
+      "line": 15,
+      "postedDate": "2026-12-02"
+    },
+    {
+      "txnDate": "2026-12-01",
+      "amountCents": -1240,
+      "rawDescription": "CAFÉ EXEMPLE",
+      "line": 18
+    }
+  ],
+  "failedRows": [],
+  "warnings": [],
+  "reconciliation": "not_possible"
+}

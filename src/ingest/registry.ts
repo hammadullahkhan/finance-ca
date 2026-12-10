@@ -1,10 +1,13 @@
 import type { Institution, StatementFormat } from '../types.js';
+import { BANK_CSV_PARSERS } from './parsers/banks.js';
+import { ofx } from './parsers/ofx.js';
 import { tdChequingCsv } from './parsers/td-chequing-csv.js';
+import { tdCreditCardPdf } from './parsers/td-credit-card-pdf.js';
 import { tdCreditCardCsv } from './parsers/td-credit-card-csv.js';
 import type { DetectionResult, ParserInput, StatementParser } from './types.js';
 
 /** Every parser, in no particular order. Doc 04 §3 lists which task adds each. */
-export const PARSERS: readonly StatementParser[] = [tdChequingCsv, tdCreditCardCsv];
+export const PARSERS: readonly StatementParser[] = [tdChequingCsv, tdCreditCardCsv, tdCreditCardPdf, ...BANK_CSV_PARSERS, ofx];
 
 /** Statement formats that can hold each account kind; used to break detection ties. */
 export const FORMATS_FOR_KIND: Partial<Record<string, readonly StatementFormat[]>> = {
@@ -41,7 +44,7 @@ export function resolveParser(
   parsers: readonly StatementParser[] = PARSERS,
 ): Resolution {
   const pool = parsers.filter(
-    (p) => (explicit.bank === undefined || p.institution === explicit.bank) && (explicit.format === undefined || p.format === explicit.format),
+    (p) => (explicit.bank === undefined || p.institution === explicit.bank || p.generic === true) && (explicit.format === undefined || p.format === explicit.format),
   );
   const ranked = rankParsers(input, pool);
   const candidates = ranked.map((r) => ({

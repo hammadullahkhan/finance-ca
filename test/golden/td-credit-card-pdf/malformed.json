@@ -1,0 +1,45 @@
+{
+  "accountHint": {
+    "institution": "TD",
+    "kind": "credit_card"
+  },
+  "period": {
+    "from": "2026-10-16",
+    "to": "2026-11-15"
+  },
+  "periodSource": "statement",
+  "openingBalanceCents": -10000,
+  "closingBalanceCents": null,
+  "rows": [
+    {
+      "txnDate": "2026-10-17",
+      "amountCents": -1699,
+      "rawDescription": "EXAMPLE STREAMING SVC",
+      "line": 4,
+      "postedDate": "2026-10-18"
+    }
+  ],
+  "failedRows": [
+    {
+      "line": 5,
+      "raw": "OCT 32 NOV 1 IMPOSSIBLE DATE $1.00",
+      "reason": "invalid transaction date \"OCT 32\""
+    },
+    {
+      "line": 6,
+      "raw": "OCT 20 OCT 21 GARBLED AMOUNT $1x.00",
+      "reason": "invalid amount \"$1x.00\""
+    },
+    {
+      "line": 7,
+      "raw": "OCT 21 MISSING POSTING DATE $2.00",
+      "reason": "expected transaction date, posting date, description, amount"
+    }
+  ],
+  "warnings": [
+    {
+      "code": "missing_closing_balance",
+      "message": "No NEW BALANCE line was found."
+    }
+  ]
+}

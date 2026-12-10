@@ -123,6 +123,10 @@ confidence < 0.6; nothing written, call again with `bank` and `format`).
 > **`balance_reconciles` is the single most important field in this response.**
 > It asserts `opening + sum(transactions) == closing`. If false, the parse is
 > untrustworthy and the model must say so rather than reporting totals.
+> It is `null` when the format carries no opening balance (OFX, and the
+> RBC/Scotiabank/BMO/CIBC CSVs): the check is not possible, a
+> `reconciliation_not_possible` warning says so, and the batch is **not**
+> flagged — a missed or duplicated row in such a file would go undetected.
 
 ### `get_ingest_report`
 Full detail for a past batch, including every row that failed to parse.

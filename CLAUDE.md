@@ -17,7 +17,7 @@ between. Push to GitHub once a day, not per commit.
 
 ## Stack
 
-TypeScript (Node 20+) · `@modelcontextprotocol/sdk` (stdio) · SQLite via
+TypeScript (Node 22.13+) · `@modelcontextprotocol/sdk` (stdio) · SQLite via
 `better-sqlite3` · Zod · vitest. Strict TS, no `any`.
 
 ## Non-negotiable rules

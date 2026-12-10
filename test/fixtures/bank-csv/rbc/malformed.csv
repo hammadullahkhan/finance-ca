@@ -1,0 +1,5 @@
+"Account Type","Account Number","Transaction Date","Cheque Number","Description 1","Description 2","CAD$","USD$"
+Savings,00000-0002,11/30/2026,,"INTEREST","",1.23,
+Savings,00000-0002,13/45/2026,,"BAD DATE","",-5.00,
+Savings,00000-0002,11/15/2026,,"NO AMOUNT","",,
+Savings,00000-0002,11/16/2026,,"BAD AMOUNT","",ten,

@@ -20,7 +20,8 @@ import type { DateRange, Institution, StatementFormat } from '../types.js';
 import { naturalKeys, sha256 } from './natural-key.js';
 import { resolveStatementPath } from './paths.js';
 import { FORMATS_FOR_KIND, PARSERS, resolveParser } from './registry.js';
-import type { ParseResult, ParserWarning, StatementParser } from './types.js';
+import { extractPdfLayout, isPdf } from './pdf/layout.js';
+import type { ParseResult, ParserInput, ParserWarning, StatementParser } from './types.js';
 
 export interface IngestRequest {
   path: string;
@@ -57,7 +58,8 @@ export type IngestResult =
       transactions_failed: number;
       opening_balance_cents: number | null;
       closing_balance_cents: number | null;
-      balance_reconciles: boolean;
+      /** null: the format has no opening balance, so reconciliation is not possible. */
+      balance_reconciles: boolean | null;
       uncategorized_count: number;
       /** Transfer pairs found across all accounts after this ingest (doc 03 "Transfers"). */
       transfers_paired: number;
@@ -80,12 +82,12 @@ export type IngestResult =
       comparison?: { overlap: DateRange; rows_only_in_file: number; rows_only_stored: number };
     };
 
-export function ingestStatement(
+export async function ingestStatement(
   ctx: AppContext,
   req: IngestRequest,
   enricher?: Enricher,
   parsers: readonly StatementParser[] = PARSERS,
-): IngestResult {
+): Promise<IngestResult> {
   const enrich: Enricher =
     enricher ??
     ((categorizer) => (raw: string) => categorizer.categorize(raw))(Categorizer.load(ctx.db));
@@ -106,7 +108,14 @@ export function ingestStatement(
   }
 
   // 2. Pick a parser; below the confidence bar, ask rather than guess.
-  const input = { bytes, filename: basename(abs) };
+  const input: ParserInput = { bytes, filename: basename(abs) };
+  if (isPdf(bytes)) {
+    try {
+      input.pdf = await extractPdfLayout(bytes);
+    } catch (err) {
+      throw new IngestError(`could not read the text of ${basename(abs)}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
   // An existing account narrows the candidates to formats for its kind (and
   // its bank), which settles ties between same-shaped chequing and card CSVs.
   const givenAccount = req.accountId !== undefined ? getAccount(ctx.db, req.accountId) : undefined;
@@ -117,7 +126,7 @@ export function ingestStatement(
   const pool = parsers.filter(
     (p) =>
       (!kindFormats || kindFormats.includes(p.format)) &&
-      (!givenAccount || req.bank !== undefined || p.institution === givenAccount.institution),
+      (!givenAccount || req.bank !== undefined || p.generic === true || p.institution === givenAccount.institution),
   );
   const resolution = resolveParser(input, { bank: req.bank, format: req.format }, pool);
   if (resolution.kind === 'needs_bank') {
@@ -131,7 +140,13 @@ export function ingestStatement(
     };
   }
   const parser = resolution.parser;
-  const parsed = parser.parse(input);
+  let parsed: ParseResult;
+  try {
+    parsed = parser.parse(input);
+  } catch (err) {
+    // A parser refuses a whole file only for a structural reason; say which.
+    throw new IngestError(`${parser.id} could not read ${basename(input.filename)}: ${err instanceof Error ? err.message : String(err)}`);
+  }
 
   // 3. Account.
   const accountId = req.accountId ?? makeAccountId(parsed.accountHint.institution, parsed.accountHint.kind, parsed.accountHint.mask);
@@ -204,9 +219,17 @@ export function ingestStatement(
 
   // 5. Reconciliation: opening + Σ amounts === closing (doc 04 §2).
   const total = sumCents(parsed.rows.map((r) => r.amountCents));
-  const reconciles =
-    parsed.openingBalanceCents !== null && parsed.closingBalanceCents !== null && parsed.openingBalanceCents + total === parsed.closingBalanceCents;
-  if (!reconciles) {
+  // null = the format carries no opening balance (OFX), so the check is not possible: reported, not flagged.
+  const reconciles: boolean | null =
+    parsed.reconciliation === 'not_possible'
+      ? null
+      : parsed.openingBalanceCents !== null && parsed.closingBalanceCents !== null && parsed.openingBalanceCents + total === parsed.closingBalanceCents;
+  if (reconciles === null) {
+    warnings.push({
+      code: 'reconciliation_not_possible',
+      message: 'This format gives a closing balance but no opening balance, so opening + transactions = closing cannot be checked. A missed or duplicated row would not be detected.',
+    });
+  } else if (!reconciles) {
     warnings.push({
       code: 'balance_does_not_reconcile',
       message: 'opening balance + sum of transactions does not equal the closing balance. Totals that include this batch are unreliable.',
@@ -236,7 +259,7 @@ export function ingestStatement(
       period_source: parsed.periodSource,
       opening_balance_cents: parsed.openingBalanceCents,
       closing_balance_cents: parsed.closingBalanceCents,
-      balance_reconciles: reconciles ? 1 : 0,
+      balance_reconciles: reconciles === null ? null : reconciles ? 1 : 0,
       rows_parsed: parsed.rows.length,
       rows_inserted: 0,
       rows_failed: parsed.failedRows.length,

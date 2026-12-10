@@ -1,0 +1,49 @@
+{
+  "accountHint": {
+    "institution": "Other",
+    "kind": "savings"
+  },
+  "period": {
+    "from": "2026-11-30",
+    "to": "2026-11-30"
+  },
+  "periodSource": "derived_from_rows",
+  "openingBalanceCents": null,
+  "closingBalanceCents": null,
+  "rows": [
+    {
+      "txnDate": "2026-11-30",
+      "amountCents": 123,
+      "rawDescription": "INTEREST",
+      "line": 14
+    }
+  ],
+  "failedRows": [
+    {
+      "line": 20,
+      "raw": "<TRNTYPE>DEBIT <TRNAMT>-10.00 <NAME>NO DATE HERE",
+      "reason": "missing or invalid DTPOSTED"
+    },
+    {
+      "line": 25,
+      "raw": "<TRNTYPE>DEBIT <DTPOSTED>20261131 <TRNAMT>-5.00 <NAME>IMPOSSIBLE DATE",
+      "reason": "missing or invalid DTPOSTED"
+    },
+    {
+      "line": 31,
+      "raw": "<TRNTYPE>DEBIT <DTPOSTED>20261115 <TRNAMT>ten dollars <NAME>BAD AMOUNT",
+      "reason": "invalid TRNAMT \"ten dollars\""
+    }
+  ],
+  "warnings": [
+    {
+      "code": "institution_unknown",
+      "message": "The OFX file does not name a known bank (FI/ORG); the account is recorded as \"Other\"."
+    },
+    {
+      "code": "invalid_ledger_balance",
+      "message": "LEDGERBAL \"oops\" is not an amount; no closing balance stored."
+    }
+  ],
+  "reconciliation": "not_possible"
+}

@@ -1,0 +1,40 @@
+{
+  "accountHint": {
+    "institution": "CIBC",
+    "kind": "chequing"
+  },
+  "period": {
+    "from": "2026-11-03",
+    "to": "2026-11-03"
+  },
+  "periodSource": "derived_from_rows",
+  "openingBalanceCents": null,
+  "closingBalanceCents": null,
+  "rows": [
+    {
+      "txnDate": "2026-11-03",
+      "amountCents": -8745,
+      "rawDescription": "FAKE GROCER #12",
+      "line": 1
+    }
+  ],
+  "failedRows": [
+    {
+      "line": 2,
+      "raw": "2026-11-04,BOTH FILLED,1.00,1.00",
+      "reason": "exactly one of debit and credit must be filled"
+    },
+    {
+      "line": 3,
+      "raw": "2026-11-05,NEITHER FILLED,,",
+      "reason": "exactly one of debit and credit must be filled"
+    },
+    {
+      "line": 4,
+      "raw": "11/06/2026,WRONG DATE FORMAT,1.00,",
+      "reason": "invalid date \"11/06/2026\""
+    }
+  ],
+  "warnings": [],
+  "reconciliation": "not_possible"
+}

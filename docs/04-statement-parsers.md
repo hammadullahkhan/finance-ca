@@ -106,6 +106,21 @@ contribution. "—" means not planned.
 | Tangerine | post-v1 | — | — | — |
 | Generic OFX/QFX | 4.4 (all account kinds) | — | — | — |
 
+Status (2026-12-10): all of the above through 4.5 are implemented. Every bank
+layout except OFX is **PROVISIONAL** (from memory): RBC/Scotiabank/BMO/CIBC
+layouts live in `src/ingest/parsers/banks.ts` on a shared column-mapped reader
+(`shared/mapped-csv.ts`), so correcting one after seeing a real export is a
+layout edit plus a version bump. Those CSVs and OFX carry no opening balance:
+`reconciliation: 'not_possible'` (see doc 02, `balance_reconciles = null`).
+OFX is generic (`generic: true`): naming a bank does not exclude it. A file
+holding several accounts is refused, never merged.
+
+PDF (4.1): `src/ingest/pdf/layout.ts` (pdfjs-dist 6.x, pinned ≥ 6.2.108 for
+GHSA-hq66-cqwq-w95j, which raised the Node floor to 22.13) groups the text
+layer into lines and column cells; the pipeline extracts it before detection
+and passes it as `ParserInput.pdf`. PDF fixtures are text specs rendered by
+`test/helpers/make-pdf.ts` at test time, so no binary fixture is committed.
+
 TD card CSV is in Phase 2 because subscriptions mostly bill to the credit card:
 the Phase 2 exit criteria ("list your subscriptions") cannot be met from
 chequing alone. TD chequing PDF is post-v1 because the CSV covers the same

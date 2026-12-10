@@ -1,11 +1,12 @@
+import type { PdfLayout } from './pdf/layout.js';
 /** The parser contract (doc 04 §1). Every parser implements StatementParser. */
 import type { AccountKind, DateRange, Institution, IsoDate, PeriodSource, StatementFormat } from '../types.js';
 
 export interface ParserInput {
   bytes: Buffer;
   filename: string;
-  /** Pre-extracted text layer, for PDFs. */
-  text?: string;
+  /** Text layer of a PDF, grouped into lines (src/ingest/pdf/layout.ts); set by the pipeline before detection. */
+  pdf?: PdfLayout;
 }
 
 export interface DetectionResult {
@@ -52,6 +53,8 @@ export interface ParseResult {
   rows: ParsedRow[];
   failedRows: FailedRow[];
   warnings: ParserWarning[];
+  /** 'not_possible' when the format has no opening balance (OFX): the pipeline reports it instead of flagging a failure. */
+  reconciliation?: 'not_possible';
 }
 
 export interface StatementParser {
@@ -60,6 +63,8 @@ export interface StatementParser {
   readonly version: number;
   readonly institution: Institution;
   readonly format: StatementFormat;
+  /** True for a format any institution can produce (OFX): a named bank does not rule it out. */
+  readonly generic?: boolean;
   /** Cheap check; must not do a full parse. */
   detect(input: ParserInput): DetectionResult;
   /** Pure: same bytes in, same result out. Never touches the database. */

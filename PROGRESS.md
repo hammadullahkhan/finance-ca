@@ -7,13 +7,10 @@ Target: all phases code-complete by **2026-12-31**.
 
 ## Next up
 
-Phase 3: only task 3.2 is left (real figures into `src/rules/data/2026.json`:
-registered limits, RESP/CESG, federal + ON tax, deduction lines, medical
-threshold). Then the Phase 3 exit checks (lender schedule, RESP by hand), then
-Phase 4. 3.2 needs current figures from
-canada.ca / CRA pages (URL + retrieval date per figure) — the user may paste
-them with their URLs to save tokens — and the user's confirmation. Never from
-memory. Engines are tested against synthetic data in `test/fixtures/rules/`.
+Phase 4 is code-complete (all parsers PROVISIONAL except OFX — they need real,
+altered export lines from the user). Phase 3 task 3.2 is still blocked on the
+user (CRA figures). Next: Phase 5 (release polish), then 3.2 and the exit
+checks when the user supplies the inputs. Uncommitted: all Phase 4 work.
 
 Run `npm run check` first after any break: it must be green.
 
@@ -49,8 +46,13 @@ Run `npm run check` first after any break: it must be green.
 - [x] 3.7 `estimate_tax` (`src/rules/tax.ts`), `list_potential_deductions`, `get_net_worth` — synthetic brackets until 3.2
 - Tool count: 24 (the v1 number in doc 02).
 
-### Phase 4 — Other banks
-- [ ] 4.1 – 4.5
+### Phase 4 — Other banks ✅ (code complete 2026-12-10; 325 tests)
+- [x] 4.1 PDF text layer → lines/cells (`src/ingest/pdf/layout.ts`, pdfjs-dist 6.5.438 pinned); `ingest_statement` is now async
+- [x] 4.2 TD credit card PDF (`td-credit-card-pdf`) — PROVISIONAL; reconciles; year-end dating
+- [x] 4.3 RBC + Scotiabank CSV (chequing + card) — PROVISIONAL
+- [x] 4.4 Generic OFX/QFX (1.x SGML + 2.x XML, all kinds, last-4 mask only)
+- [x] 4.5 BMO + CIBC CSV (chequing + card) — PROVISIONAL
+- Migration 3: `ingest_batches.balance_reconciles` nullable (not checkable ≠ failed)
 
 ### Phase 5 — Release polish
 - [ ] 5.1 – 5.5
@@ -64,9 +66,14 @@ Run `npm run check` first after any break: it must be green.
 | 2.1 | Same as 1.5 for a TD Visa CSV export |
 | 3.2 | Confirm the CRA figures fetched for `2026.json` / `2027.json` |
 | 3.6 | A page of your lender's amortization schedule (balance, rate, payment) |
-| all | OK to commit (last commit: cf0b584, Phase 1) |
+| 4.2–4.5 | 2–3 altered lines of each bank export you use (RBC/Scotia/BMO/CIBC CSV, a TD Visa PDF page's transaction lines) |
+| all | OK to commit Phase 4 (last commit: 82bebfe, Phase 3); OK to push (3e84e07, 82bebfe unpushed) |
 
 ## Decisions made during the build
+
+- 2026-12-10 (Phase 4): OFX and balance-less CSVs store `balance_reconciles = NULL` with a `reconciliation_not_possible` warning instead of a failed check, so they don't raise `coverage_warning` on every aggregate.
+- 2026-12-10: pdfjs-dist 6.x (not 5.x): 5.6.83–6.2.107 has a code-execution advisory on opening a PDF. Node floor raised 20 → 22.13 (Node 20 is end-of-life since 2026-04).
+- 2026-12-10: Multi-account OFX/CSV files are refused with a reason rather than split.
 
 - **Hooks:** plain git hook via `core.hooksPath` (no husky — one fewer dependency). `npm install` sets it through the `prepare` script.
 - **Migrations as TS strings**, not `schema.sql`, so the build needs no asset copying.

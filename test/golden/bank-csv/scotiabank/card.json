@@ -1,0 +1,36 @@
+{
+  "accountHint": {
+    "institution": "Scotiabank",
+    "kind": "credit_card"
+  },
+  "period": {
+    "from": "2026-11-20",
+    "to": "2026-12-01"
+  },
+  "periodSource": "derived_from_rows",
+  "openingBalanceCents": null,
+  "closingBalanceCents": null,
+  "rows": [
+    {
+      "txnDate": "2026-11-20",
+      "amountCents": -1699,
+      "rawDescription": "EXAMPLE STREAMING SVC",
+      "line": 1
+    },
+    {
+      "txnDate": "2026-11-25",
+      "amountCents": 64025,
+      "rawDescription": "PAYMENT FROM - THANK YOU",
+      "line": 2
+    },
+    {
+      "txnDate": "2026-12-01",
+      "amountCents": -1240,
+      "rawDescription": "CAFE EXEMPLE, MONTREAL",
+      "line": 3
+    }
+  ],
+  "failedRows": [],
+  "warnings": [],
+  "reconciliation": "not_possible"
+}

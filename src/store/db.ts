@@ -34,12 +34,23 @@ export function migrate(db: DB): void {
   const current = schemaVersion(db);
   for (const m of MIGRATIONS) {
     if (m.version <= current) continue;
-    db.transaction(() => {
-      db.exec(m.sql);
-      db.prepare(
-        `INSERT INTO schema_meta (key, value) VALUES ('schema_version', ?)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-      ).run(String(m.version));
-    })();
+    // A table rebuild must run with foreign keys off (the pragma is a no-op inside a transaction),
+    // then prove nothing dangles before switching them back on.
+    if (m.rebuildsTables) db.pragma('foreign_keys = OFF');
+    try {
+      db.transaction(() => {
+        db.exec(m.sql);
+        if (m.rebuildsTables) {
+          const broken = db.pragma('foreign_key_check') as unknown[];
+          if (broken.length > 0) throw new Error(`migration ${m.version} left ${broken.length} dangling foreign keys`);
+        }
+        db.prepare(
+          `INSERT INTO schema_meta (key, value) VALUES ('schema_version', ?)
+           ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+        ).run(String(m.version));
+      })();
+    } finally {
+      if (m.rebuildsTables) db.pragma('foreign_keys = ON');
+    }
   }
 }

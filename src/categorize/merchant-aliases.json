@@ -1,7 +1,7 @@
 {
   "_about": "Canadian merchant alias table (doc 04 §5). Plain JSON so contributors can add merchants without touching code. `match` is compared against the cleaned, upper-cased bank description with startsWith; the longest match wins. `category` (optional) becomes a default categorization rule; user rules always win.",
   "version": 1,
-  "processor_prefixes": ["SQ *", "SQ*", "PAYPAL *", "PAYPAL*", "PP*", "TST* ", "TST*", "SP * ", "POS ", "FPOS ", "APOS ", "IDP PURCHASE ", "INTERAC PURCHASE ", "VISA DEBIT PURCHASE ", "VISA DEBIT ", "PURCHASE "],
+  "processor_prefixes": ["DEBIT CARD PURCHASE ", "POINT OF SALE PURCHASE ", "[DN]", "[CW]", "[PR]", "SQ *", "SQ*", "PAYPAL *", "PAYPAL*", "PP*", "TST* ", "TST*", "SP * ", "POS ", "FPOS ", "APOS ", "IDP PURCHASE ", "INTERAC PURCHASE ", "VISA DEBIT PURCHASE ", "VISA DEBIT ", "PURCHASE "],
   "cities": [
     "TORONTO", "NORTH YORK", "SCARBOROUGH", "ETOBICOKE", "MISSISSAUGA", "BRAMPTON", "MARKHAM", "VAUGHAN", "RICHMOND HILL", "OAKVILLE",
     "BURLINGTON", "MILTON", "HAMILTON", "OSHAWA", "WHITBY", "AJAX", "PICKERING", "NEWMARKET", "AURORA", "BARRIE", "GUELPH", "KITCHENER",

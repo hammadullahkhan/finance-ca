@@ -1,0 +1,41 @@
+{
+  "accountHint": {
+    "institution": "BMO",
+    "kind": "chequing",
+    "mask": "0000"
+  },
+  "period": {
+    "from": "2026-11-03",
+    "to": "2026-11-03"
+  },
+  "periodSource": "derived_from_rows",
+  "openingBalanceCents": null,
+  "closingBalanceCents": null,
+  "rows": [
+    {
+      "txnDate": "2026-11-03",
+      "amountCents": -8745,
+      "rawDescription": "[PR]FAKE GROCER #12",
+      "line": 2
+    }
+  ],
+  "failedRows": [
+    {
+      "line": 3,
+      "raw": "'5191XXXXXXXX0000',DEBIT,202611,-1.00,SHORT DATE",
+      "reason": "invalid date \"202611\""
+    },
+    {
+      "line": 4,
+      "raw": "'5191XXXXXXXX0000',DEBIT,…1131,-1.00,IMPOSSIBLE DATE",
+      "reason": "invalid date \"20261131\""
+    },
+    {
+      "line": 5,
+      "raw": "'5191XXXXXXXX0000',DEBIT,…1115,,NO AMOUNT",
+      "reason": "blank amount"
+    }
+  ],
+  "warnings": [],
+  "reconciliation": "not_possible"
+}

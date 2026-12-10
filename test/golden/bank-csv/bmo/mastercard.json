@@ -1,0 +1,39 @@
+{
+  "accountHint": {
+    "institution": "BMO",
+    "kind": "credit_card",
+    "mask": "0000"
+  },
+  "period": {
+    "from": "2026-11-20",
+    "to": "2026-11-30"
+  },
+  "periodSource": "derived_from_rows",
+  "openingBalanceCents": null,
+  "closingBalanceCents": null,
+  "rows": [
+    {
+      "txnDate": "2026-11-20",
+      "amountCents": -1699,
+      "rawDescription": "EXAMPLE STREAMING SVC",
+      "line": 2,
+      "postedDate": "2026-11-21"
+    },
+    {
+      "txnDate": "2026-11-25",
+      "amountCents": 50000,
+      "rawDescription": "PAYMENT RECEIVED - THANK YOU",
+      "line": 3
+    },
+    {
+      "txnDate": "2026-11-30",
+      "amountCents": -2375,
+      "rawDescription": "SAMPLE BISTRO",
+      "line": 4,
+      "postedDate": "2026-12-02"
+    }
+  ],
+  "failedRows": [],
+  "warnings": [],
+  "reconciliation": "not_possible"
+}

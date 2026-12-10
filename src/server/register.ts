@@ -23,9 +23,9 @@ export function createServer(ctx: AppContext, tools: readonly ToolDef[] = ALL_TO
         inputSchema: tool.inputSchema,
         annotations: { readOnlyHint: !tool.writes, openWorldHint: false },
       },
-      (args: unknown) => {
+      async (args: unknown) => {
         try {
-          const result = tool.handler(ctx, args as never);
+          const result = await tool.handler(ctx, args as never);
           return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] };
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);

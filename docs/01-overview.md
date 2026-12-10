@@ -89,7 +89,7 @@ This matters for three reasons:
 
 | Concern | Choice | Rationale |
 |---|---|---|
-| Language | **TypeScript (Node 20+)** | Matches existing stack in this codebase; official MCP SDK is TypeScript-first. |
+| Language | **TypeScript (Node 22.13+)** | Matches existing stack in this codebase; official MCP SDK is TypeScript-first. |
 | MCP framework | `@modelcontextprotocol/sdk` | Official SDK, stdio transport. |
 | Storage | **SQLite** (`better-sqlite3`) | Single file, zero-config, synchronous — ideal for a local single-user server. |
 | Schema/validation | **Zod** | MCP tool input schemas; runtime validation of parsed statement rows. |

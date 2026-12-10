@@ -1,0 +1,42 @@
+{
+  "accountHint": {
+    "institution": "Scotiabank",
+    "kind": "chequing"
+  },
+  "period": {
+    "from": "2026-11-01",
+    "to": "2026-11-30"
+  },
+  "periodSource": "derived_from_rows",
+  "openingBalanceCents": null,
+  "closingBalanceCents": null,
+  "rows": [
+    {
+      "txnDate": "2026-11-01",
+      "amountCents": 215000,
+      "rawDescription": "Deposit PAYROLL SAMPLE EMPLOYER",
+      "line": 1
+    },
+    {
+      "txnDate": "2026-11-03",
+      "amountCents": -8745,
+      "rawDescription": "POS Purchase FAKE GROCER #12",
+      "line": 2
+    },
+    {
+      "txnDate": "2026-11-10",
+      "amountCents": -64025,
+      "rawDescription": "Bill Payment SCOTIA VISA",
+      "line": 3
+    },
+    {
+      "txnDate": "2026-11-30",
+      "amountCents": -1695,
+      "rawDescription": "Service Charge MONTHLY FEE",
+      "line": 4
+    }
+  ],
+  "failedRows": [],
+  "warnings": [],
+  "reconciliation": "not_possible"
+}

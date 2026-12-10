@@ -17,6 +17,8 @@ export interface Migration {
   version: number;
   description: string;
   sql: string;
+  /** Rebuilds a table other tables reference: run with foreign keys off, then checked. */
+  rebuildsTables?: boolean;
 }
 
 export const MIGRATIONS: readonly Migration[] = [
@@ -185,6 +187,39 @@ DROP TABLE account_facts;
 ALTER TABLE account_facts_v2 RENAME TO account_facts;
 
 ALTER TABLE resp_beneficiaries ADD COLUMN cesg_condition_met INTEGER CHECK (cesg_condition_met IS NULL OR cesg_condition_met IN (0,1));
+`,
+  },
+  {
+    version: 3,
+    description: 'ingest_batches.balance_reconciles may be NULL: the format carries no opening balance, so it cannot be checked (OFX)',
+    rebuildsTables: true,
+    sql: `
+CREATE TABLE ingest_batches_v3 (
+  batch_id               TEXT PRIMARY KEY,
+  account_id             TEXT NOT NULL REFERENCES accounts(account_id),
+  source_path            TEXT NOT NULL,
+  source_sha256          TEXT NOT NULL UNIQUE,
+  parser_id              TEXT NOT NULL,
+  parser_version         INTEGER NOT NULL,
+  period_from            TEXT,
+  period_to              TEXT,
+  period_source          TEXT NOT NULL CHECK (period_source IN ('statement','derived_from_rows')),
+  opening_balance_cents  INTEGER,
+  closing_balance_cents  INTEGER,
+  balance_reconciles     INTEGER CHECK (balance_reconciles IS NULL OR balance_reconciles IN (0,1)),
+  rows_parsed            INTEGER NOT NULL,
+  rows_inserted          INTEGER NOT NULL,
+  rows_failed            INTEGER NOT NULL,
+  warnings_json          TEXT NOT NULL DEFAULT '[]',
+  failed_rows_json       TEXT NOT NULL DEFAULT '[]',
+  ingested_at            TEXT NOT NULL,
+  ${OPT_DATE('period_from')},
+  ${OPT_DATE('period_to')}
+) STRICT;
+INSERT INTO ingest_batches_v3 SELECT * FROM ingest_batches;
+DROP TABLE ingest_batches;
+ALTER TABLE ingest_batches_v3 RENAME TO ingest_batches;
+CREATE INDEX IF NOT EXISTS idx_batches_account ON ingest_batches(account_id);
 `,
   },
 ];

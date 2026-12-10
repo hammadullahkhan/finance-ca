@@ -1,0 +1,49 @@
+{
+  "accountHint": {
+    "institution": "TD",
+    "kind": "chequing",
+    "mask": "0000"
+  },
+  "period": {
+    "from": "2026-11-01",
+    "to": "2026-11-30"
+  },
+  "periodSource": "derived_from_rows",
+  "openingBalanceCents": null,
+  "closingBalanceCents": 432109,
+  "rows": [
+    {
+      "txnDate": "2026-11-01",
+      "amountCents": 21500000,
+      "rawDescription": "PAYROLL SAMPLE EMPLOYER",
+      "line": 43
+    },
+    {
+      "txnDate": "2026-11-03",
+      "amountCents": -8745,
+      "rawDescription": "FAKE GROCER #12 TORONTO ON",
+      "line": 50
+    },
+    {
+      "txnDate": "2026-11-03",
+      "amountCents": -450,
+      "rawDescription": "SAMPLE COFFEE CO",
+      "line": 58
+    },
+    {
+      "txnDate": "2026-11-10",
+      "amountCents": -64025,
+      "rawDescription": "TD VISA PAYMENT",
+      "line": 65
+    },
+    {
+      "txnDate": "2026-11-30",
+      "amountCents": -1695,
+      "rawDescription": "MONTHLY ACCOUNT FEE",
+      "line": 72
+    }
+  ],
+  "failedRows": [],
+  "warnings": [],
+  "reconciliation": "not_possible"
+}

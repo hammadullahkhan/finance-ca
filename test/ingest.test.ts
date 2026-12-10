@@ -147,9 +147,9 @@ describe('ingest_statement', () => {
     };
     const nov = h.putStatement('nov.pdf', 'a');
     const dec = h.putStatement('dec.pdf', 'b');
-    expect(ingestStatement(h.ctx, { path: nov }, undefined, [fake]).status).toBe('ok');
+    expect((await ingestStatement(h.ctx, { path: nov }, undefined, [fake])).status).toBe('ok');
     // Even though the overlapping row is identical, a printed period must not be silently merged.
-    expect(ingestStatement(h.ctx, { path: dec }, undefined, [fake]).status).toBe('period_overlap');
+    expect((await ingestStatement(h.ctx, { path: dec }, undefined, [fake])).status).toBe('period_overlap');
     expect(countTransactions(h.ctx.db)).toBe(1);
   });
 

@@ -47,7 +47,7 @@ CREATE TABLE ingest_batches (
   period_source     TEXT NOT NULL,           -- 'statement' (printed on it) | 'derived_from_rows'
   opening_balance_cents INTEGER,
   closing_balance_cents INTEGER,
-  balance_reconciles    INTEGER NOT NULL,    -- 0|1
+  balance_reconciles    INTEGER,             -- 0|1; NULL = not checkable (no opening balance: OFX, balance-less CSVs). Migration 3.
   rows_parsed       INTEGER NOT NULL,
   rows_inserted     INTEGER NOT NULL,
   rows_failed       INTEGER NOT NULL,

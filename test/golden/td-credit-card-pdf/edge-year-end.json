@@ -1,0 +1,44 @@
+{
+  "accountHint": {
+    "institution": "TD",
+    "kind": "credit_card"
+  },
+  "period": {
+    "from": "2026-12-16",
+    "to": "2027-01-15"
+  },
+  "periodSource": "statement",
+  "openingBalanceCents": 0,
+  "closingBalanceCents": -106159,
+  "rows": [
+    {
+      "txnDate": "2026-12-20",
+      "amountCents": -5000,
+      "rawDescription": "SAMPLE BISTRO (MONTREAL)",
+      "line": 6,
+      "postedDate": "2026-12-21"
+    },
+    {
+      "txnDate": "2026-12-31",
+      "amountCents": -100000,
+      "rawDescription": "FAKE AIRLINE BOOKING",
+      "line": 7,
+      "postedDate": "2027-01-02"
+    },
+    {
+      "txnDate": "2027-01-03",
+      "amountCents": -1659,
+      "rawDescription": "EXAMPLE APP STORE",
+      "line": 10,
+      "postedDate": "2027-01-04"
+    },
+    {
+      "txnDate": "2027-01-08",
+      "amountCents": 500,
+      "rawDescription": "SAMPLE COFFEE REFUND",
+      "line": 12
+    }
+  ],
+  "failedRows": [],
+  "warnings": []
+}

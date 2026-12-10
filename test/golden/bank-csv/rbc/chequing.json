@@ -1,0 +1,43 @@
+{
+  "accountHint": {
+    "institution": "RBC",
+    "kind": "chequing",
+    "mask": "0000"
+  },
+  "period": {
+    "from": "2026-11-01",
+    "to": "2026-11-12"
+  },
+  "periodSource": "derived_from_rows",
+  "openingBalanceCents": null,
+  "closingBalanceCents": null,
+  "rows": [
+    {
+      "txnDate": "2026-11-01",
+      "amountCents": 215000,
+      "rawDescription": "PAYROLL SAMPLE EMPLOYER",
+      "line": 2
+    },
+    {
+      "txnDate": "2026-11-03",
+      "amountCents": -8745,
+      "rawDescription": "FAKE GROCER #12 TORONTO ON",
+      "line": 3
+    },
+    {
+      "txnDate": "2026-11-10",
+      "amountCents": -64025,
+      "rawDescription": "ONLINE BANKING PAYMENT RBC VISA",
+      "line": 4
+    },
+    {
+      "txnDate": "2026-11-12",
+      "amountCents": -50000,
+      "rawDescription": "CHEQUE - 123",
+      "line": 5
+    }
+  ],
+  "failedRows": [],
+  "warnings": [],
+  "reconciliation": "not_possible"
+}

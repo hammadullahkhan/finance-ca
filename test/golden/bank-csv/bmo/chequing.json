@@ -1,0 +1,37 @@
+{
+  "accountHint": {
+    "institution": "BMO",
+    "kind": "chequing",
+    "mask": "0000"
+  },
+  "period": {
+    "from": "2026-11-01",
+    "to": "2026-11-10"
+  },
+  "periodSource": "derived_from_rows",
+  "openingBalanceCents": null,
+  "closingBalanceCents": null,
+  "rows": [
+    {
+      "txnDate": "2026-11-01",
+      "amountCents": 215000,
+      "rawDescription": "[DN]PAYROLL SAMPLE EMPLOYER",
+      "line": 4
+    },
+    {
+      "txnDate": "2026-11-03",
+      "amountCents": -8745,
+      "rawDescription": "[PR]FAKE GROCER #12",
+      "line": 5
+    },
+    {
+      "txnDate": "2026-11-10",
+      "amountCents": -64025,
+      "rawDescription": "[CW]BMO MASTERCARD PAYMENT",
+      "line": 6
+    }
+  ],
+  "failedRows": [],
+  "warnings": [],
+  "reconciliation": "not_possible"
+}

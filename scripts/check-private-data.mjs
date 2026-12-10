@@ -64,7 +64,11 @@ for (const f of files) {
 
   // Staged mode reads the index (what will be committed), not the working tree.
   const content = all ? readFileSync(f, 'utf8') : git('show', `:${f}`);
-  content.split(/\r?\n/).forEach((line, i) => {
+  // OFX dates (<DTPOSTED>20261101120000[-5:EST]) are long digit runs by design: blank them before scanning.
+  const scanned = /\.(ofx|qfx)$/i.test(f) ? content.replace(/(<DT[A-Z]*>)\d{8,14}(\.\d+)?(\[[^\]]*\])?/gi, '$1') : content;
+  // Compact YYYYMMDD dates (BMO CSV) are 8 digits by design; a valid 20xx/19xx date is not an account number.
+  const dated = scanned.replace(/\b(19|20)\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\b/g, 'DATE');
+  dated.split(/\r?\n/).forEach((line, i) => {
     for (const { name, re } of CONTENT_PATTERNS) {
       if (re.test(line)) {
         problems.push(`${f}:${i + 1}: looks like: ${name}`);

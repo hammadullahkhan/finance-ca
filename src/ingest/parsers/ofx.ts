@@ -1,0 +1,194 @@
+/**
+ * Generic OFX / QFX parser (doc 04 §3, task 4.4), any institution, any
+ * account kind. Handles OFX 1.x (SGML: closing tags optional) and 2.x (XML).
+ *
+ * OFX is a published standard, so unlike the bank CSVs this is not from
+ * memory. Conventions taken from it:
+ *   - TRNAMT is signed from the account holder's side: money out is negative,
+ *     which is already our convention (card purchases negative too);
+ *   - LEDGERBAL is the closing balance, also signed (a card balance owed is
+ *     negative);
+ *   - there is no opening balance, so reconciliation is reported as not
+ *     possible rather than failed;
+ *   - a download is a date-range export: overlapping downloads are
+ *     de-duplicated by natural key (period_source derived_from_rows).
+ *
+ * The account number (ACCTID) is never stored: only its last 4 digits.
+ */
+import { parseCents } from '../../money.js';
+import type { AccountKind, Institution } from '../../types.js';
+import { isoDate } from '../dates.js';
+import type { FailedRow, ParsedRow, ParserWarning, StatementParser } from '../types.js';
+
+/** Value of the first <TAG> in `s`: up to the next tag (SGML) or its closing tag (XML). */
+function tag(s: string, name: string): string | undefined {
+  const m = new RegExp(`<${name}>([^<]*)`, 'i').exec(s);
+  const v = m?.[1]?.trim();
+  return v === undefined || v === '' ? undefined : decodeEntities(v);
+}
+
+function decodeEntities(v: string): string {
+  return v
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&');
+}
+
+/** Every <NAME>…</NAME> block; in SGML the closing tag of an aggregate is still required by the spec. */
+function blocks(s: string, name: string): { body: string; index: number; bodyStart: number }[] {
+  const re = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`, 'gi');
+  const out: { body: string; index: number; bodyStart: number }[] = [];
+  for (let m = re.exec(s); m; m = re.exec(s)) out.push({ body: m[1] ?? '', index: m.index, bodyStart: m.index + name.length + 2 });
+  return out;
+}
+
+/** OFX datetime "YYYYMMDD[HHMMSS[.XXX]][[±H:TZ]]" → YYYY-MM-DD (the date part only; no timezone shifting). */
+export function ofxDate(v: string | undefined): string | null {
+  const m = v === undefined ? null : /^(\d{4})(\d{2})(\d{2})/.exec(v);
+  return m ? isoDate(Number(m[1]), Number(m[2]), Number(m[3])) : null;
+}
+
+const INSTITUTIONS: readonly [RegExp, Institution][] = [
+  [/\bTD\b|TORONTO[- ]DOMINION|CANADA TRUST/i, 'TD'],
+  [/\bRBC\b|ROYAL BANK/i, 'RBC'],
+  [/SCOTIA|\bBNS\b/i, 'Scotiabank'],
+  [/\bBMO\b|BANK OF MONTREAL/i, 'BMO'],
+  [/\bCIBC\b|IMPERIAL BANK/i, 'CIBC'],
+  [/TANGERINE/i, 'Tangerine'],
+];
+
+function institutionOf(org: string | undefined): Institution {
+  if (org === undefined) return 'Other';
+  return INSTITUTIONS.find(([re]) => re.test(org))?.[1] ?? 'Other';
+}
+
+function kindOf(acctType: string | undefined, isCard: boolean): AccountKind {
+  if (isCard) return 'credit_card';
+  switch ((acctType ?? '').toUpperCase()) {
+    case 'SAVINGS':
+    case 'MONEYMRKT':
+      return 'savings';
+    case 'CREDITLINE':
+      return 'line_of_credit';
+    default:
+      return 'chequing';
+  }
+}
+
+/** Integer cents from an OFX amount; tolerates a leading "+" and a decimal comma. */
+function amount(v: string): number {
+  const s = v.trim().replace(/^\+/, '');
+  return parseCents(/^-?\d+,\d{1,2}$/.test(s) ? s.replace(',', '.') : s);
+}
+
+const looksLikeOfx = (head: string): boolean => /OFXHEADER\s*:|<\?OFX\b|<OFX>/i.test(head);
+
+export const ofx: StatementParser = {
+  id: 'ofx',
+  version: 1,
+  institution: 'Other',
+  format: 'ofx',
+  generic: true,
+
+  detect(input) {
+    const head = input.bytes.subarray(0, 4096).toString('latin1');
+    if (looksLikeOfx(head)) return { confidence: 0.95, reason: 'OFX header' };
+    if (/\.(ofx|qfx)$/i.test(input.filename) && /<STMTTRN>/i.test(input.bytes.toString('latin1'))) return { confidence: 0.85, reason: 'OFX transactions in a .ofx/.qfx file' };
+    return { confidence: 0, reason: 'not OFX' };
+  },
+
+  parse(input) {
+    // OFX 1.x declares CHARSET:1252; 2.x is UTF-8. latin1 keeps every byte for ASCII-range tags.
+    const raw = input.bytes.toString(/ENCODING:\s*UTF-?8|encoding="utf-8"/i.test(input.bytes.subarray(0, 512).toString('latin1')) ? 'utf8' : 'latin1');
+    const warnings: ParserWarning[] = [];
+    const failedRows: FailedRow[] = [];
+    const lineAt = (index: number): number => raw.slice(0, index).split('\n').length;
+
+    const bank = blocks(raw, 'STMTRS');
+    const card = blocks(raw, 'CCSTMTRS');
+    const statements = [...bank.map((b) => ({ ...b, isCard: false })), ...card.map((b) => ({ ...b, isCard: true }))];
+    const stmt = statements[0];
+    if (!stmt) throw new Error('no bank or credit card statement (STMTRS / CCSTMTRS) in this OFX file');
+    if (statements.length > 1) {
+      throw new Error(`this OFX file holds ${statements.length} accounts; export one account per file so each is ingested into its own account`);
+    }
+
+    const acctBlock = blocks(stmt.body, stmt.isCard ? 'CCACCTFROM' : 'BANKACCTFROM')[0]?.body ?? stmt.body;
+    const acctId = tag(acctBlock, 'ACCTID');
+    const digits = acctId?.replace(/\D/g, '') ?? '';
+    const mask = digits.length >= 4 ? digits.slice(-4) : undefined;
+    const institution = institutionOf(tag(raw, 'ORG') ?? tag(raw, 'FID'));
+    const kind = kindOf(tag(acctBlock, 'ACCTTYPE'), stmt.isCard);
+    if (institution === 'Other') warnings.push({ code: 'institution_unknown', message: 'The OFX file does not name a known bank (FI/ORG); the account is recorded as "Other".' });
+
+    const rows: ParsedRow[] = [];
+    for (const t of blocks(stmt.body, 'STMTTRN')) {
+      const line = lineAt(stmt.bodyStart + t.index);
+      const posted = ofxDate(tag(t.body, 'DTPOSTED'));
+      const user = ofxDate(tag(t.body, 'DTUSER'));
+      const amt = tag(t.body, 'TRNAMT');
+      const name = tag(t.body, 'NAME');
+      const memo = tag(t.body, 'MEMO');
+      const desc = [name, memo && memo !== name ? memo : undefined].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+      const fail = (reason: string): void => {
+        failedRows.push({ line, raw: t.body.replace(/\s+/g, ' ').trim().slice(0, 200), reason });
+      };
+      if (!posted) {
+        fail('missing or invalid DTPOSTED');
+        continue;
+      }
+      if (amt === undefined) {
+        fail('missing TRNAMT');
+        continue;
+      }
+      let cents: number;
+      try {
+        cents = amount(amt);
+      } catch {
+        fail(`invalid TRNAMT ${JSON.stringify(amt)}`);
+        continue;
+      }
+      const row: ParsedRow = { txnDate: user ?? posted, amountCents: cents, rawDescription: desc === '' ? (tag(t.body, 'TRNTYPE') ?? 'UNKNOWN') : desc, line };
+      if (user && user !== posted) row.postedDate = posted;
+      rows.push(row);
+    }
+    rows.sort((a, b) => a.txnDate.localeCompare(b.txnDate) || (a.line ?? 0) - (b.line ?? 0));
+
+    const list = blocks(stmt.body, 'BANKTRANLIST')[0]?.body ?? '';
+    const from = ofxDate(tag(list, 'DTSTART'));
+    const to = ofxDate(tag(list, 'DTEND'));
+    const firstRow = rows[0]?.txnDate;
+    const lastRow = rows[rows.length - 1]?.txnDate;
+    const period = from && to && from <= to ? { from, to } : firstRow && lastRow ? { from: firstRow, to: lastRow } : null;
+
+    const ledger = blocks(stmt.body, 'LEDGERBAL')[0]?.body;
+    let closing: number | null = null;
+    const balAmt = ledger === undefined ? undefined : tag(ledger, 'BALAMT');
+    if (balAmt !== undefined) {
+      try {
+        closing = amount(balAmt);
+      } catch {
+        warnings.push({ code: 'invalid_ledger_balance', message: `LEDGERBAL ${JSON.stringify(balAmt)} is not an amount; no closing balance stored.` });
+      }
+    }
+    const balDate = ledger === undefined ? null : ofxDate(tag(ledger, 'DTASOF'));
+    if (closing !== null && period && balDate && balDate !== period.to) {
+      warnings.push({ code: 'balance_date_differs', message: `LEDGERBAL is dated ${balDate}, the export ends ${period.to}; the balance is stored at the end of the export.` });
+    }
+
+    return {
+      accountHint: { institution, kind, ...(mask ? { mask } : {}) },
+      period,
+      periodSource: 'derived_from_rows',
+      openingBalanceCents: null,
+      closingBalanceCents: closing,
+      rows,
+      failedRows,
+      warnings,
+      reconciliation: 'not_possible',
+    };
+  },
+};

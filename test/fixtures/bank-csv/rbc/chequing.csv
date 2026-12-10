@@ -1,0 +1,5 @@
+"Account Type","Account Number","Transaction Date","Cheque Number","Description 1","Description 2","CAD$","USD$"
+Chequing,00000-0000,11/1/2026,,"PAYROLL","SAMPLE EMPLOYER",2150.00,
+Chequing,00000-0000,11/3/2026,,"FAKE GROCER #12","TORONTO ON",-87.45,
+Chequing,00000-0000,11/10/2026,,"ONLINE BANKING PAYMENT","RBC VISA",-640.25,
+Chequing,00000-0000,11/12/2026,123,"CHEQUE - 123","",-500.00,

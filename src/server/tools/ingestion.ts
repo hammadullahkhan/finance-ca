@@ -26,9 +26,9 @@ export const ingestStatementTool = defineTool({
     account_id: z.string().optional().describe('Existing account to attach the transactions to. Created if new.'),
     replace_batch_id: z.string().optional().describe('After a "period_overlap" result: the stored batch to delete and replace with this file.'),
   },
-  handler: (ctx, args) => {
+  handler: async (ctx, args) => {
     try {
-      return ingestStatement(ctx, {
+      return await ingestStatement(ctx, {
         path: args.path,
         bank: args.bank,
         format: args.format,
@@ -60,7 +60,7 @@ export const getIngestReportTool = defineTool({
       period_source: b.period_source,
       opening_balance_cents: b.opening_balance_cents,
       closing_balance_cents: b.closing_balance_cents,
-      balance_reconciles: b.balance_reconciles === 1,
+      balance_reconciles: b.balance_reconciles === null ? null : b.balance_reconciles === 1,
       rows_parsed: b.rows_parsed,
       rows_inserted: b.rows_inserted,
       rows_failed: b.rows_failed,

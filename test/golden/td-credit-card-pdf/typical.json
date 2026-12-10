@@ -1,0 +1,52 @@
+{
+  "accountHint": {
+    "institution": "TD",
+    "kind": "credit_card",
+    "mask": "0000"
+  },
+  "period": {
+    "from": "2026-10-16",
+    "to": "2026-11-15"
+  },
+  "periodSource": "statement",
+  "openingBalanceCents": -64025,
+  "closingBalanceCents": -33682,
+  "rows": [
+    {
+      "txnDate": "2026-10-17",
+      "amountCents": -1699,
+      "rawDescription": "EXAMPLE STREAMING SVC",
+      "line": 10,
+      "postedDate": "2026-10-18"
+    },
+    {
+      "txnDate": "2026-10-22",
+      "amountCents": -3450,
+      "rawDescription": "SAMPLE BOOKSTORE TORONTO ON",
+      "line": 11,
+      "postedDate": "2026-10-23"
+    },
+    {
+      "txnDate": "2026-10-25",
+      "amountCents": 64025,
+      "rawDescription": "PAYMENT - THANK YOU",
+      "line": 12
+    },
+    {
+      "txnDate": "2026-10-28",
+      "amountCents": 3450,
+      "rawDescription": "SAMPLE BOOKSTORE TORONTO ON",
+      "line": 13,
+      "postedDate": "2026-10-29"
+    },
+    {
+      "txnDate": "2026-11-09",
+      "amountCents": -31983,
+      "rawDescription": "FAKE HARDWARE STORE",
+      "line": 14,
+      "postedDate": "2026-11-10"
+    }
+  ],
+  "failedRows": [],
+  "warnings": []
+}

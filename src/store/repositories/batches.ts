@@ -13,7 +13,7 @@ export interface BatchRow {
   period_source: PeriodSource;
   opening_balance_cents: number | null;
   closing_balance_cents: number | null;
-  balance_reconciles: 0 | 1;
+  balance_reconciles: 0 | 1 | null;
   rows_parsed: number;
   rows_inserted: number;
   rows_failed: number;
