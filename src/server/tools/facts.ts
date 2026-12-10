@@ -16,8 +16,7 @@ const beneficiaryInput = z
       .max(40)
       .optional()
       .describe('A label such as "eldest". A name is not needed and is better left out.'),
-    // not-a-figure: plausible birth-year bounds
-    birth_year: z.number().int().min(1900).max(2999).optional().describe('Year only; a full date of birth is not needed.'),
+    birth_year: z.number().int().min(1900).max(2999).optional().describe('Year only; a full date of birth is not needed.'), // not-a-figure: plausible birth-year bounds
     contributions_to_date_cents: z.number().int().nonnegative().optional().describe('From the RESP statement, as of as_of_date.'),
     cesg_received_to_date_cents: z.number().int().nonnegative().optional().describe('From the RESP statement, as of as_of_date.'),
     cesg_age_16_17_condition_met: z

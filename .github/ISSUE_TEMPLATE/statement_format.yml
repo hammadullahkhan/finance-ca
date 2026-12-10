@@ -1,0 +1,42 @@
+name: Statement format (new bank or a layout fix)
+description: A bank export this server can't read, or reads wrongly.
+labels: [parser]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Alter before you paste.** Change every amount and merchant name, replace account and card numbers with `XXXX` plus at most the last 4 digits, and remove names and addresses.
+        Keep the exact column order, header text, date format, signs and quoting — that is what the parser needs.
+  - type: dropdown
+    id: bank
+    attributes:
+      label: Institution
+      options: [TD, RBC, Scotiabank, BMO, CIBC, Tangerine, Other]
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: Format
+      options: [Chequing CSV, Card CSV, Chequing PDF, Card PDF, OFX / QFX, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Altered sample (header plus 3–5 lines)
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything unusual
+      description: Debit and credit columns, preamble lines, positive purchases on a card, multiple accounts per file…
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Privacy
+      options:
+        - label: I changed every amount, merchant and number in this sample.
+          required: true

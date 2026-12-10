@@ -2,6 +2,9 @@ import type { PdfLayout } from './pdf/layout.js';
 /** The parser contract (doc 04 §1). Every parser implements StatementParser. */
 import type { AccountKind, DateRange, Institution, IsoDate, PeriodSource, StatementFormat } from '../types.js';
 
+/** Bytes a parser's detect() reads from the start of a file. */
+export const SNIFF_BYTES = 4096; // not-a-figure: byte count, not money
+
 export interface ParserInput {
   bytes: Buffer;
   filename: string;

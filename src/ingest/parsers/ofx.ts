@@ -18,7 +18,7 @@
 import { parseCents } from '../../money.js';
 import type { AccountKind, Institution } from '../../types.js';
 import { isoDate } from '../dates.js';
-import type { FailedRow, ParsedRow, ParserWarning, StatementParser } from '../types.js';
+import { SNIFF_BYTES, type FailedRow, type ParsedRow, type ParserWarning, type StatementParser } from '../types.js';
 
 /** Value of the first <TAG> in `s`: up to the next tag (SGML) or its closing tag (XML). */
 function tag(s: string, name: string): string | undefined {
@@ -94,7 +94,7 @@ export const ofx: StatementParser = {
   generic: true,
 
   detect(input) {
-    const head = input.bytes.subarray(0, 4096).toString('latin1');
+    const head = input.bytes.subarray(0, SNIFF_BYTES).toString('latin1');
     if (looksLikeOfx(head)) return { confidence: 0.95, reason: 'OFX header' };
     if (/\.(ofx|qfx)$/i.test(input.filename) && /<STMTTRN>/i.test(input.bytes.toString('latin1'))) return { confidence: 0.85, reason: 'OFX transactions in a .ofx/.qfx file' };
     return { confidence: 0, reason: 'not OFX' };

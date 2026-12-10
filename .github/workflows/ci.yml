@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      # Release gates: no-network and no-hardcoded-figures run inside the test suite.
+      - run: npm run check
+      - run: npm run build
+      # Same scan as the pre-commit hook, over the whole tree: a hook can be skipped, CI cannot.
+      - run: npm run check:private-data
+      - run: npm audit --omit=dev --audit-level=high

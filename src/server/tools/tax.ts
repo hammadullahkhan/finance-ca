@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { roundRatio } from '../../money.js';
 import { rulesMeta } from '../../rules/loader.js';
 import { estimate, type TaxInput } from '../../rules/tax.js';
 import { defineTool } from '../tool.js';
@@ -59,8 +60,8 @@ export const estimateTaxTool = defineTool({
       provincial: r.provincial,
       total_tax_cents: r.total,
       total_tax_display: display(r.total),
-      average_rate_percent: gross > 0 ? Math.round((r.total / gross) * 10000) / 100 : null,
-      marginal_rate_percent: Math.round(((more.total - r.total) / RRSP_PROBE_CENTS) * 10000) / 100,
+      average_rate_percent: gross > 0 ? roundRatio((r.total / gross) * 100, 2) : null,
+      marginal_rate_percent: roundRatio(((more.total - r.total) / RRSP_PROBE_CENTS) * 100, 2),
       marginal_savings_per_1000_rrsp_cents: r.total - less.total,
       requires_user_input: [],
     };

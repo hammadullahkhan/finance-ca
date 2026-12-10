@@ -1,9 +1,26 @@
 {
   "name": "mcp-canadian-finance",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "description": "MCP server giving an AI assistant structured, read-only access to your own Canadian financial data. Local only.",
   "license": "MIT",
+  "author": "HammadKhan",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hammadullahkhan/mcp-canadian-finance.git"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "canada",
+    "personal-finance",
+    "rrsp",
+    "tfsa",
+    "resp",
+    "fhsa",
+    "mortgage",
+    "bank-statements",
+    "ofx"
+  ],
   "type": "module",
   "engines": {
     "node": ">=22.13"
@@ -14,7 +31,8 @@
   "files": [
     "dist/",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "prepare": "git config core.hooksPath .githooks || true",
@@ -25,7 +43,8 @@
     "test:watch": "vitest",
     "check": "npm run typecheck && npm run lint && npm test",
     "check:private-data": "node scripts/check-private-data.mjs --all",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "prepublishOnly": "npm run check && npm run build"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
@@ -42,5 +61,9 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.75.0",
     "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

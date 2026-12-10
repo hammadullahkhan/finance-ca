@@ -76,3 +76,8 @@ export function monthsBetween(from: IsoDate, to: IsoDate): string[] {
   for (let d = `${monthOf(from)}-01`; monthOf(d) <= monthOf(to); d = addMonths(d, 1)) out.push(monthOf(d));
   return out;
 }
+
+/** Calendar year of a YYYY-MM-DD date. */
+export function yearOf(date: string): number {
+  return Number(date.slice(0, 4));
+}

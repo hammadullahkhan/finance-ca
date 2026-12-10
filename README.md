@@ -2,60 +2,185 @@
 
 An MCP (Model Context Protocol) server that gives an AI assistant structured,
 read-only access to **your own** Canadian financial data — bank and credit card
-statements, bills, mortgage terms, and tax room — so the assistant can reason
-over it and answer questions like *"where is my money actually going?"* or
-*"am I leaving RESP grant money on the table?"*
+statements, bills, mortgage terms, and registered-account room — so the
+assistant can answer questions like *"where is my money actually going?"* or
+*"how much RESP grant room is left this year?"*
 
-The server does **not** generate advice. It parses, normalizes, stores, and
-reports. The reasoning happens in the model.
+The server does **not** give advice. It parses, normalizes, stores and reports
+numbers. The reasoning happens in the model, and the decisions stay with you.
+
+Everything runs on your machine. The server makes no network requests at all,
+and a release-gating test enforces that.
 
 ---
 
 ## Why this exists
 
-Personal-finance tooling is overwhelmingly US-first. Canadians get second-class
-support for the things that actually matter here:
+Personal-finance tooling is mostly built for the US. Canadians get weak support for:
 
-- **Statement formats** — TD, RBC, Scotiabank, BMO and CIBC each export PDFs and
-  CSVs with their own layout quirks. None of them agree on anything.
-- **Registered accounts** — RRSP contribution room, TFSA limits, RESP with the
-  20% CESG match, FHSA. No US tool models these.
-- **Mortgage math** — Canadian mortgages use 5-year terms with renewal and
-  semi-annual compounding, not the US 30-year fixed model that every calculator
-  library assumes.
+- **Statement formats.** TD, RBC, Scotiabank, BMO and CIBC each export CSVs and
+  PDFs with their own layouts.
+- **Registered accounts.** RRSP, TFSA, FHSA and RESP rules, including the
+  TFSA January 1 re-contribution rule and CESG carry-forward.
+- **Mortgage math.** Canadian mortgages compound semi-annually, renew every few
+  years, and offer accelerated payments, which US calculators get wrong.
 
-This project fills that gap, as an open-source parsing and rules layer that
-anyone can install.
+## What it can read
 
-## What ships publicly vs. what stays private
+| Institution | Chequing CSV | Card CSV | Card PDF |
+|---|---|---|---|
+| TD | yes | yes | yes |
+| RBC | yes | yes | — |
+| Scotiabank | yes | yes | — |
+| BMO | yes | yes | — |
+| CIBC | yes | yes | — |
+| Any bank | OFX / QFX download (chequing, savings, card, line of credit) | | |
 
-| Layer | Contents | Shared? |
+> **Provisional layouts.** Every bank layout except OFX was written without a
+> real export to check against. If a file of yours is misread, open a
+> [statement format issue](../../issues/new/choose) with a few **altered** lines,
+> or download OFX/QFX from your bank, which is a published standard.
+
+Scanned PDFs (images with no text layer) are not supported: there is no OCR.
+
+## Install
+
+Requires Node.js 22.13 or later.
+
+```sh
+npm install -g mcp-canadian-finance
+```
+
+Or run it without installing, using `npx mcp-canadian-finance` in the client
+config below.
+
+## Set up a data folder
+
+Pick a folder for your data, for example `~/finance`. The server keeps its
+database there and, by default, reads statements only from its `statements` folder.
+
+```
+finance/
+  config/settings.json     optional, see config/settings.example.json
+  statements/inbox/        put downloaded statements here
+  data/finance.db          created by the server
+```
+
+The folder is chosen with `--home <dir>`, or the `CANADIAN_FINANCE_HOME`
+environment variable, or else the current directory.
+
+`config/settings.json` (all keys optional):
+
+| Key | Default | Meaning |
 |---|---|---|
-| **Parsers & rules** | Statement parsers, categorization engine, tax/mortgage calculators | Open source — this repo |
-| **Your data** | Parsed transactions, balances, account metadata | Local only. `.gitignore`d. Never committed, never uploaded. |
+| `statements_dir` | `./statements` | Where statements may be read from |
+| `inbox_dir` | `./statements/inbox` | Where `list_pending_statements` looks |
+| `province` | `ON` | Province for tax figures |
+| `sensitive_categories` | Pharmacy, Dental, Vision, Practitioners | Merchant names hidden in output unless asked for |
+| `redact_merchants` | `false` | Hide every merchant name in output |
+
+## Connect it to Claude Desktop
+
+Add to `claude_desktop_config.json` (on Windows: `%APPDATA%\Claude\`; on macOS:
+`~/Library/Application Support/Claude/`):
+
+```json
+{
+  "mcpServers": {
+    "canadian-finance": {
+      "command": "npx",
+      "args": ["-y", "mcp-canadian-finance", "--home", "/path/to/finance"]
+    }
+  }
+}
+```
+
+Restart Claude Desktop, put a statement in `statements/inbox/`, and ask:
+*"Ingest my new statements and summarize last month's spending."*
+
+## Tools
+
+| Area | Tools |
+|---|---|
+| Ingestion | `list_pending_statements`, `ingest_statement`, `get_ingest_report` |
+| Accounts | `list_accounts`, `get_balance_history`, `get_coverage_gaps` |
+| Spending | `query_transactions`, `get_spending_summary`, `get_recurring_charges`, `find_anomalies`, `get_cash_flow` |
+| Categories | `list_categories`, `get_uncategorized`, `set_category_rule`, `recategorize` |
+| Home | `get_mortgage_summary`, `project_mortgage`, `get_bills` |
+| Registered and tax | `get_registered_room`, `get_resp_status`, `estimate_tax`, `list_potential_deductions` |
+| Your figures | `upsert_account_facts` |
+| Overview | `get_net_worth` |
+
+The full contract is in [docs/02-mcp-tools.md](./docs/02-mcp-tools.md).
+
+## How it stays correct
+
+- **Reconciliation.** For every statement that prints balances, opening balance
+  plus transactions must equal closing balance. If it doesn't, the data is still
+  stored, but every total that uses it carries a `coverage_warning`. OFX and
+  CSV downloads have no opening balance, so for those the check isn't possible,
+  and the ingest report says so.
+- **No double counting.** Re-ingesting the same file does nothing. Overlapping
+  downloads are de-duplicated. A statement that overlaps another needs explicit
+  replacement. Transfers between your own accounts, such as paying your card
+  from chequing, are excluded from spending.
+- **Money is integer cents.** Values are never stored as floating-point numbers.
+- **Contribution room is never guessed.** Registered room starts from the
+  figure CRA gives you (My Account or your Notice of Assessment), entered with
+  `upsert_account_facts`. The server only does arithmetic forward from it.
+- **Tax figures come from CRA, with sources.** Limits, brackets and grant rates
+  live in versioned data files that record the canada.ca URL and the date each
+  figure was retrieved. Tools report which year's data they used and whether it
+  was verified.
+
+## Privacy — what this does and doesn't protect
+
+**What it does:**
+- Makes no network connections. There is no telemetry, update check or
+  exchange-rate lookup; `test/no-network.test.ts` blocks a release otherwise.
+- Stores only the last 4 digits of any account or card number, and no names or
+  addresses.
+- Hides merchant names for health categories (pharmacy, dental, vision,
+  practitioners) by default, since they can reveal a diagnosis.
+- Reads statements only from the configured statements folder; paths and links leading outside it are refused.
+
+**What it doesn't do:**
+- **It cannot stop the AI client from seeing what the tools return.** If you
+  use a cloud-hosted model (such as Claude Desktop with Anthropic's API), the
+  tool results — transaction descriptions, amounts, balances — are sent to that
+  provider as part of the conversation. Use `redact_merchants`, or a local
+  model, if that matters to you.
+- It does not encrypt the database. `data/finance.db` is protected only by your
+  operating system's file permissions; use disk encryption.
+- It cannot make a statement's own data more accurate than the bank's export.
+
+See [docs/06-privacy-security.md](./docs/06-privacy-security.md) for the full
+threat model.
 
 ## Status
 
-**Specification phase.** No code yet. See [`docs/`](./docs) for the full spec set:
+Version 0.1.0, pre-release. Phases 1–5 of [the roadmap](./docs/07-roadmap.md)
+are code-complete. Before 1.0:
 
-| Doc | Covers |
-|---|---|
-| [01-overview.md](./docs/01-overview.md) | Goals, non-goals, architecture, tech stack |
-| [02-mcp-tools.md](./docs/02-mcp-tools.md) | The MCP tool contract |
-| [03-data-model.md](./docs/03-data-model.md) | SQLite schema |
-| [04-statement-parsers.md](./docs/04-statement-parsers.md) | Parser architecture and bank format registry |
-| [05-canadian-rules.md](./docs/05-canadian-rules.md) | Tax and mortgage rules engine |
-| [06-privacy-security.md](./docs/06-privacy-security.md) | Local-first guarantees and threat model |
-| [07-roadmap.md](./docs/07-roadmap.md) | Phased delivery plan |
+- The rules data for the current tax year needs populating from canada.ca, with
+  sources. Until then, registered-room and tax tools report the data as missing.
+- The bank layouts need confirming against real exports.
 
-Project rules and build order for AI coding agents: [`CLAUDE.md`](./CLAUDE.md).
+Changes are listed in [CHANGELOG.md](./CHANGELOG.md).
+
+## Contributing
+
+New banks and layout fixes are the most useful contributions. See
+[CONTRIBUTING.md](./CONTRIBUTING.md) and the
+[parser guide](./docs/parser-guide.md). Never put real financial data in an
+issue, a fixture or a commit.
 
 ## Licence
 
-MIT (intended — not yet applied).
+[MIT](./LICENSE)
 
 ## Not financial advice
 
 This is a tool for viewing and querying your own financial records. It is not a
-financial advisor, it does not make recommendations on its own behalf, and
-nothing it reports should be treated as professional tax or investment advice.
+financial advisor and makes no recommendations. Nothing it reports is
+professional tax or investment advice.

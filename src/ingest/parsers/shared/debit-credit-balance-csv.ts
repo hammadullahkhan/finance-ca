@@ -11,7 +11,7 @@ import { parse } from 'csv-parse/sync';
 import { MoneyError, parseCents } from '../../../money.js';
 import type { AccountKind, Institution } from '../../../types.js';
 import { parseMdy } from '../../dates.js';
-import type { DetectionResult, FailedRow, ParseResult, ParsedRow, ParserInput, ParserWarning } from '../../types.js';
+import { SNIFF_BYTES, type DetectionResult, type FailedRow, type ParseResult, type ParsedRow, type ParserInput, type ParserWarning } from '../../types.js';
 
 export interface DebitCreditBalanceOptions {
   institution: Institution;
@@ -47,7 +47,7 @@ export function detectShape(input: ParserInput): DetectionResult {
   if (!input.filename.toLowerCase().endsWith('.csv')) return { confidence: 0, reason: 'not a .csv file' };
   let records: CsvRecord[];
   try {
-    records = readRecords({ ...input, bytes: input.bytes.subarray(0, 4096) }).slice(0, 8);
+    records = readRecords({ ...input, bytes: input.bytes.subarray(0, SNIFF_BYTES) }).slice(0, 8);
   } catch {
     return { confidence: 0, reason: 'not parseable as CSV' };
   }

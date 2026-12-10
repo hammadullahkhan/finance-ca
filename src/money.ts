@@ -1,7 +1,7 @@
 /**
  * Money helpers — the ONLY place money math lives (CLAUDE.md rule 2).
  *
- * All money is an integer number of cents. $45.30 is 4530.
+ * All money is an integer number of cents: 45 dollars 30 cents is 4530.
  * Outflow is negative, inflow positive (rule 3).
  * Rates are plain numbers, never money; rate × money is computed in floating
  * point here and rounded straight back to cents by roundCents() (doc 01 §5.1).
@@ -25,9 +25,10 @@ export function assertCents(n: number, what = 'amount'): Cents {
  * Parses a dollar amount as written on a statement into cents, without ever
  * going through a float.
  *
- * Accepts: "45.30", "45.3", "45", "1,234.56", "$1,234.56", "-12.30",
- * "$-12.30", "-$12.30", "(12.30)" (accounting negative), "12.30-" (trailing
- * minus, used by some card statements), surrounding whitespace.
+ * Accepts: "45.30", "45.3", "45", "1,234.56", "-12.30", any of these with a
+ * dollar sign before the number or before/after a leading minus,
+ * "(12.30)" (accounting negative), "12.30-" (trailing minus, used by some card
+ * statements), surrounding whitespace.
  * Rejects anything else, including more than two decimals and empty strings.
  */
 export function parseCents(text: string): Cents {
@@ -68,7 +69,7 @@ export function parseCents(text: string): Cents {
   return negative && cents !== 0 ? -cents : cents;
 }
 
-/** "$1,234.56" / "-$1,234.56". Presentation only — never parse this back. */
+/** Dollar-sign, thousands-separated, two decimals, minus first. Presentation only — never parse this back. */
 export function formatCents(cents: Cents): string {
   assertCents(cents);
   const abs = Math.abs(cents);
@@ -148,4 +149,10 @@ export function prorate(cents: Cents, numerator: number, denominator: number): C
   assertCents(cents);
   if (denominator === 0) throw new MoneyError('prorate by zero');
   return roundCents((cents * numerator) / denominator);
+}
+
+/** A ratio (not money) rounded to `places` decimals, for display: 0.123456 → 0.1235 at 4 places. */
+export function roundRatio(x: number, places: number): number {
+  const f = 10 ** places;
+  return Math.round(x * f) / f;
 }

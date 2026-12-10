@@ -3,6 +3,7 @@ import { findAnomalies } from '../../analysis/anomalies.js';
 import { findCoverageGaps, periodLabel } from '../../analysis/coverage.js';
 import { dataEndByAccount, detectRecurring, loadRecurringCandidates } from '../../analysis/recurring.js';
 import { addMonths } from '../../ingest/dates.js';
+import { roundRatio } from '../../money.js';
 import { getAccount } from '../../store/repositories/accounts.js';
 import { defineTool, ToolError } from '../tool.js';
 import { addRange, coverageWarning, display, rangeInput, redactor, sensitiveInput, Where } from './shared.js';
@@ -101,7 +102,7 @@ export const getCashFlowTool = defineTool({
       inflow_display: display(inflow),
       outflow_display: display(outflow),
       net_display: display(inflow + outflow),
-      savings_rate: inflow > 0 ? Math.round(((inflow + outflow) / inflow) * 10000) / 10000 : null,
+      savings_rate: inflow > 0 ? roundRatio((inflow + outflow) / inflow, 4) : null,
     });
     let tin = 0;
     let tout = 0;

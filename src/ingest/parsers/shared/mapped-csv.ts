@@ -16,7 +16,7 @@ import { parse } from 'csv-parse/sync';
 import { parseCents } from '../../../money.js';
 import type { AccountKind, Institution, StatementFormat } from '../../../types.js';
 import { isoDate, parseMdy } from '../../dates.js';
-import type { DetectionResult, FailedRow, ParseResult, ParsedRow, ParserInput, ParserWarning, StatementParser } from '../../types.js';
+import { SNIFF_BYTES, type DetectionResult, type FailedRow, type ParseResult, type ParsedRow, type ParserInput, type ParserWarning, type StatementParser } from '../../types.js';
 
 export type DateFormat = 'mdy' | 'iso' | 'compact';
 export type Field = 'date' | 'posted' | 'description' | 'amount' | 'debit' | 'credit' | 'account' | 'account_type' | 'type';
@@ -160,7 +160,7 @@ export function mappedCsvParser(o: MappedCsvParserOptions): StatementParser {
       if (!input.filename.toLowerCase().endsWith('.csv')) return { confidence: 0, reason: 'not a .csv file' };
       let t: Table;
       try {
-        t = readTable(input, layout, 8192);
+        t = readTable(input, layout, SNIFF_BYTES * 2); // a preamble (BMO) can push the first rows further in
       } catch {
         return { confidence: 0, reason: 'not parseable as CSV' };
       }

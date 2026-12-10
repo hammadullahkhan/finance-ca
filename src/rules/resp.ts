@@ -7,6 +7,7 @@
  * date, and the versioned rules data. Every rate, cap and age comes from the
  * data file.
  */
+import { yearOf } from '../ingest/dates.js';
 import { amountForPercentYield, applyPercent } from '../money.js';
 import { listBeneficiaries, type Beneficiary } from '../facts/repository.js';
 import type { DB } from '../store/db.js';
@@ -43,7 +44,6 @@ export interface BeneficiaryStatus {
   notes: string[];
 }
 
-const yearOf = (d: string): number => Number(d.slice(0, 4));
 
 function annualGrant(r: RespRules): number {
   return applyPercent(r.cesg_annual_eligible_contribution_cents, r.cesg_basic_rate_percent);

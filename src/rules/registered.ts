@@ -6,7 +6,7 @@
  * only contributions and withdrawals it can see. Without that figure every
  * room field is null and `requires_user_input` says what is missing.
  */
-import { daysBetween } from '../ingest/dates.js';
+import { daysBetween, yearOf } from '../ingest/dates.js';
 import type { DB } from '../store/db.js';
 import type { RulesRegistry } from './loader.js';
 import { observedFlows, sumOf, type Observed } from './observed.js';
@@ -38,7 +38,6 @@ export interface RoomResult {
   notes: string[];
 }
 
-const yearOf = (d: string): number => Number(d.slice(0, 4));
 const jan1 = (y: number): string => `${y}-01-01`;
 const dec31 = (y: number): string => `${y}-12-31`;
 

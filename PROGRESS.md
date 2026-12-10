@@ -7,10 +7,11 @@ Target: all phases code-complete by **2026-12-31**.
 
 ## Next up
 
-Phase 4 is code-complete (all parsers PROVISIONAL except OFX — they need real,
-altered export lines from the user). Phase 3 task 3.2 is still blocked on the
-user (CRA figures). Next: Phase 5 (release polish), then 3.2 and the exit
-checks when the user supplies the inputs. Uncommitted: all Phase 4 work.
+All five phases are code-complete (0.1.0, not published). What is left is
+blocked on the user: 3.2 CRA figures, the Phase 3 exit checks, real (altered)
+export lines to confirm the PROVISIONAL parsers, the Claude Desktop check,
+README screenshots, and the OK to push and later to `npm publish`.
+Uncommitted: all Phase 5 work.
 
 Run `npm run check` first after any break: it must be green.
 
@@ -54,8 +55,12 @@ Run `npm run check` first after any break: it must be green.
 - [x] 4.5 BMO + CIBC CSV (chequing + card) — PROVISIONAL
 - Migration 3: `ingest_batches.balance_reconciles` nullable (not checkable ≠ failed)
 
-### Phase 5 — Release polish
-- [ ] 5.1 – 5.5
+### Phase 5 — Release polish ✅ (code complete 2026-12-10; 330 tests)
+- [x] 5.1 `test/no-network.test.ts` (static scan + runtime socket/fetch/dns trap over every tool and CSV/OFX/PDF ingest) and `test/no-hardcoded-figures.test.ts` (TS scanner, template-aware, self-tested); CI gate. Written fresh here — the older `claude/reverent-faraday-8838c7` branch is superseded
+- [x] 5.2 README (install, data folder, Claude Desktop, tools, correctness, honest privacy section) — screenshots still to add
+- [x] 5.3 CONTRIBUTING.md + `docs/parser-guide.md`
+- [x] 5.4 package 0.1.0 (no longer private), `prepublishOnly` runs check + build, provenance, CHANGELOG.md — **publish needs the user's OK**
+- [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user
 
@@ -67,9 +72,13 @@ Run `npm run check` first after any break: it must be green.
 | 3.2 | Confirm the CRA figures fetched for `2026.json` / `2027.json` |
 | 3.6 | A page of your lender's amortization schedule (balance, rate, payment) |
 | 4.2–4.5 | 2–3 altered lines of each bank export you use (RBC/Scotia/BMO/CIBC CSV, a TD Visa PDF page's transaction lines) |
-| all | OK to commit Phase 4 (last commit: 82bebfe, Phase 3); OK to push (3e84e07, 82bebfe unpushed) |
+| 5.2 | README screenshots (Claude Desktop with synthetic data) |
+| 5.4 | OK to `npm publish` (after 3.2 and parser confirmations) |
+| all | OK to commit Phase 5 (last commit: 7f3d710, Phase 4); OK to push (3e84e07, 82bebfe, 7f3d710 unpushed) |
 
 ## Decisions made during the build
+
+- 2026-12-10 (Phase 5): flagged literals fixed rather than opted out where a helper was cleaner (`SNIFF_BYTES`, `roundRatio`, `yearOf` moved out of src/rules); opt-outs remain for zod bounds (years, page cap).
 
 - 2026-12-10 (Phase 4): OFX and balance-less CSVs store `balance_reconciles = NULL` with a `reconciliation_not_possible` warning instead of a failed check, so they don't raise `coverage_warning` on every aggregate.
 - 2026-12-10: pdfjs-dist 6.x (not 5.x): 5.6.83–6.2.107 has a code-execution advisory on opening a PDF. Node floor raised 20 → 22.13 (Node 20 is end-of-life since 2026-04).

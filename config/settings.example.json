@@ -1,0 +1,7 @@
+{
+  "statements_dir": "./statements",
+  "inbox_dir": "./statements/inbox",
+  "province": "ON",
+  "sensitive_categories": ["Pharmacy", "Dental", "Vision", "Practitioners"],
+  "redact_merchants": false
+}

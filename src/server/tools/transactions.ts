@@ -36,7 +36,7 @@ export const queryTransactionsTool = defineTool({
     direction: z.enum(['in', 'out', 'both']).default('both'),
     include_transfers: z.boolean().default(true).describe('Transfers between your own accounts; marked with is_transfer.'),
     ...sensitiveInput,
-    limit: z.number().int().min(1).max(1000).default(100),
+    limit: z.number().int().min(1).max(1000).default(100), // not-a-figure: row cap per page
     order_by: z.enum(['date', 'amount']).default('date').describe('date: newest first. amount: largest absolute amount first.'),
   },
   handler: (ctx, a) => {
