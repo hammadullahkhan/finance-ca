@@ -9,22 +9,18 @@ contract a major. Parser output changes also bump that parser's `version`.
 ### Added
 - Rules data for tax year 2027 (`src/rules/data/2027.json`), from canada.ca.
 - `additional_cesg_received_to_date_cents` on RESP beneficiaries (`upsert_account_facts`, `get_resp_status`).
-- End-to-end test of the built server over real stdio (`npm run test:e2e`, run in CI).
-- Parser robustness test: every parser against mutated copies of every fixture (`test/parsers/robustness.test.ts`).
-
 - Before migrating an existing database, the server writes a consistent copy to
   `data/finance.db.pre-v<N>.bak`.
-
-### Fixed
-- A database written by a newer version was opened and written to by an older one; it is now
-  refused at startup with a message to upgrade, and left unchanged.
-- `ingest_statement` with a folder path failed with a raw file-system error; it now says "not a file".
-- A file over 50 MiB is no longer read into memory: `ingest_statement` refuses it and
-  `list_pending_statements` lists it with `too_large: true` (a new field, `false` for other files).
+- `too_large` on each `list_pending_statements` entry (see Fixed).
+- End-to-end test of the built server over real stdio (`npm run test:e2e`, run in CI).
+- Parser robustness test: every parser against mutated copies of every fixture (`test/parsers/robustness.test.ts`).
+- Tool-input probe: every tool against boundary and adversarial arguments (`test/tool-inputs.test.ts`).
 
 ### Changed
 - Tool results are compact JSON instead of indented: about 26% less of the model's context per
   response, same content.
+
+### Fixed
 - RESP carry-forward room counted Additional CESG as used grant room; it now counts basic CESG only,
   and this year's Additional CESG is capped by the shared $7,200 lifetime limit.
 - The server reported version 0.0.0 to clients; it now reports the package version.
@@ -38,6 +34,11 @@ contract a major. Parser output changes also bump that parser's `version`.
 - The same PDF ingested by parallel tool calls: one landed, the others answered `period_overlap`
   (inviting a needless `replace_batch_id`). They now answer `already_ingested`. Nothing was ever
   double-counted. Category rules are now read after the PDF is read, not before.
+- A database written by a newer version was opened and written to by an older one; it is now
+  refused at startup with a message to upgrade, and left unchanged.
+- `ingest_statement` with a folder path failed with a raw file-system error; it now says "not a file".
+- A file over 50 MiB is no longer read into memory: `ingest_statement` refuses it and
+  `list_pending_statements` lists it with `too_large: true` (`false` for other files).
 
 ## [0.1.0] — not yet published
 
