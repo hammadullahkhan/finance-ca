@@ -54,6 +54,10 @@ provides:
   questions without seeing individual transactions. Tool descriptions should
   steer toward it over `query_transactions`.
 - Account masks are 4 digits; full numbers are never captured by any parser.
+  As a backstop, the pipeline masks any run of 7+ digits (spaces allowed
+  between them) to its last 4 in descriptions, failed-row text and warnings
+  before anything is stored (`src/ingest/mask.ts`), so a card number in a
+  description or an OFX `<BANKACCTTO>` block in a failed row is not kept.
 - A `redact_merchants` setting replaces merchant names with category labels in
   tool output, for users who want category-level analysis only.
 

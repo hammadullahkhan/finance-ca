@@ -18,6 +18,7 @@ import { insertTransaction, naturalKeysInRange } from '../store/repositories/tra
 import { sumCents } from '../money.js';
 import type { DateRange, Institution, StatementFormat } from '../types.js';
 import { naturalKeys, sha256 } from './natural-key.js';
+import { maskParseResult } from './mask.js';
 import { monthEndBalances } from './month-ends.js';
 import { resolveStatementPath } from './paths.js';
 import { FORMATS_FOR_KIND, PARSERS, resolveParser } from './registry.js';
@@ -157,7 +158,8 @@ export async function ingestStatement(
   const parser = resolution.parser;
   let parsed: ParseResult;
   try {
-    parsed = parser.parse(input);
+    // Rule 8: no full account/card number survives into storage, dedup keys or tool output.
+    parsed = maskParseResult(parser.parse(input));
   } catch (err) {
     // A parser refuses a whole file only for a structural reason; say which.
     throw new IngestError(`${parser.id} could not read ${basename(input.filename)}: ${err instanceof Error ? err.message : String(err)}`);

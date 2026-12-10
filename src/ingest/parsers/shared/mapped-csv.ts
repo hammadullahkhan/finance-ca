@@ -16,6 +16,7 @@ import { parse } from 'csv-parse/sync';
 import { parseCents } from '../../../money.js';
 import type { AccountKind, Institution, StatementFormat } from '../../../types.js';
 import { isoDate, parseMdy } from '../../dates.js';
+import { maskLongNumbers } from '../../mask.js';
 import { SNIFF_BYTES, type DetectionResult, type FailedRow, type ParseResult, type ParsedRow, type ParserInput, type ParserWarning, type StatementParser } from '../../types.js';
 
 export type DateFormat = 'mdy' | 'iso' | 'compact';
@@ -195,7 +196,7 @@ export function mappedCsvParser(o: MappedCsvParserOptions): StatementParser {
       for (const r of t.rows) {
         const cell = (f: Field): string => (cols[f] === undefined ? '' : (r.cells[cols[f]] ?? '').trim());
         const fail = (reason: string): void => {
-          failedRows.push({ line: r.line, raw: r.raw.replace(/\d{7,}/g, (d) => `…${d.slice(-4)}`), reason });
+          failedRows.push({ line: r.line, raw: maskLongNumbers(r.raw), reason });
         };
         if (r.cells.every((c) => c.trim() === '')) continue;
         const date = parseDate(cell('date'), layout.dateFormat);

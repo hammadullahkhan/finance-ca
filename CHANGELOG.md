@@ -29,6 +29,9 @@ contract a major. Parser output changes also bump that parser's `version`.
   response, same content.
 
 ### Fixed
+- A full account or card number could be stored and shown: in an OFX failed row holding a
+  `<BANKACCTTO>` block, or in a TD description or failed row with a space-separated card number.
+  The pipeline now masks any run of 7+ digits to its last 4 before storing.
 - With `redact_merchants` on, `get_uncategorized` still showed merchant names and sample bank
   descriptions; they are now withheld (`redacted: true` on each group, a new field).
 - A malformed or misspelt `config/settings.json` failed startup with a stack trace; it now names
