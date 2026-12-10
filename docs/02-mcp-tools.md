@@ -478,6 +478,10 @@ property assessed value.
 (`institution`, `kind`, `mask?` — last 4 digits only), `nickname?`,
 `beneficiaries?` (RESP only: `label`, `birth_year`, statement figures,
 `cesg_age_16_17_condition_met`; `beneficiary_id` to update, `remove`).
+Without `beneficiary_id`, `label` + `birth_year` name the beneficiary: an
+existing one with both is updated (or removed), otherwise one is added, so
+repeating a call never duplicates. Every write tool is safe to retry
+(`test/idempotency.test.ts`).
 Fact keys are a closed registry (`src/facts/keys.ts`) with a type and the
 account kinds each applies to; an unknown key is rejected.
 **Returns:** the stored record plus `fields_updated`.

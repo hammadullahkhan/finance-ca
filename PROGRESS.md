@@ -82,6 +82,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.18 Month-end balances (`src/ingest/month-ends.ts`, migration 5): for a reconciled batch, each month end inside the period = closing − amounts dated after it; source `statement_month_end`, removed with its batch. Checked against the TD fixture's own running balance
 - [x] 5.19 Privacy sweep (`test/redaction-sweep.test.ts`): all 24 tools with default arguments over data where recurring, anomalies and rule previews all hold pharmacy rows — no health merchant anywhere; with `redact_merchants`, no merchant at all. Found: `get_uncategorized` ignored `redact_merchants` — fixed
 - [x] 5.20 Account-number backstop (`src/ingest/mask.ts`): the pipeline masks 7+ digit runs (spaces allowed) in descriptions, failed rows and warnings for every parser. Found leaks: OFX failed rows kept `<BANKACCTTO><ACCTID>`; TD rows kept space-separated card numbers
+- [x] 5.21 Idempotency sweep (`test/idempotency.test.ts`): each write tool called twice leaves every table unchanged. Found: a beneficiary given by label + birth year failed on repeat — now updates it
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user

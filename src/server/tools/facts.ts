@@ -9,7 +9,10 @@ import { centsInput, isoDateSchema } from './shared.js';
 
 const beneficiaryInput = z
   .object({
-    beneficiary_id: z.string().optional().describe('Omit to add a new beneficiary; give it to update or remove one.'),
+    beneficiary_id: z
+      .string()
+      .optional()
+      .describe('Give it to update or remove a beneficiary. Omitted, label + birth_year name the beneficiary: an existing one with both is updated, otherwise one is added.'),
     label: z
       .string()
       .min(1)
@@ -115,14 +118,19 @@ export const upsertAccountFactsTool = defineTool({
           updated.push(key);
         }
         for (const b of a.beneficiaries ?? []) {
-          if (b.beneficiary_id !== undefined) {
-            const existing = ctx.db.prepare(`SELECT account_id FROM resp_beneficiaries WHERE beneficiary_id = ?`).get(b.beneficiary_id) as
+          // Without an id, label + birth_year identify the beneficiary, so repeating a call updates rather than fails.
+          const naturalId = b.label !== undefined && b.birth_year !== undefined ? `ben_${sha256(`${a.account_id}|${b.label}|${b.birth_year}`).slice(0, 10)}` : undefined;
+          const naturalExists =
+            b.beneficiary_id === undefined && naturalId !== undefined && ctx.db.prepare(`SELECT 1 FROM resp_beneficiaries WHERE beneficiary_id = ?`).get(naturalId) !== undefined;
+          const targetId = b.beneficiary_id ?? (naturalExists ? naturalId : undefined);
+          if (targetId !== undefined) {
+            const existing = ctx.db.prepare(`SELECT account_id FROM resp_beneficiaries WHERE beneficiary_id = ?`).get(targetId) as
               | { account_id: string | null }
               | undefined;
-            if (!existing || existing.account_id !== a.account_id) throw new FactError(`no beneficiary ${b.beneficiary_id} on account ${a.account_id}`);
+            if (!existing || existing.account_id !== a.account_id) throw new FactError(`no beneficiary ${targetId} on account ${a.account_id}`);
             if (b.remove) {
-              ctx.db.prepare(`DELETE FROM resp_beneficiaries WHERE beneficiary_id = ?`).run(b.beneficiary_id);
-              updated.push(`beneficiary:${b.beneficiary_id}:removed`);
+              ctx.db.prepare(`DELETE FROM resp_beneficiaries WHERE beneficiary_id = ?`).run(targetId);
+              updated.push(`beneficiary:${targetId}:removed`);
               continue;
             }
             const sets: string[] = [];
@@ -139,12 +147,12 @@ export const upsertAccountFactsTool = defineTool({
             set('additional_cesg_received_to_date_cents', b.additional_cesg_received_to_date_cents);
             set('cesg_condition_met', b.cesg_age_16_17_condition_met === undefined ? undefined : b.cesg_age_16_17_condition_met ? 1 : 0);
             if (b.contributions_to_date_cents !== undefined || b.cesg_received_to_date_cents !== undefined) set('facts_as_of', asOf);
-            if (sets.length > 0) ctx.db.prepare(`UPDATE resp_beneficiaries SET ${sets.join(', ')} WHERE beneficiary_id = ?`).run(...vals, b.beneficiary_id);
-            updated.push(`beneficiary:${b.beneficiary_id}`);
+            if (sets.length > 0) ctx.db.prepare(`UPDATE resp_beneficiaries SET ${sets.join(', ')} WHERE beneficiary_id = ?`).run(...vals, targetId);
+            updated.push(`beneficiary:${targetId}`);
           } else {
-            if (b.remove) throw new FactError('remove needs a beneficiary_id');
-            if (b.label === undefined || b.birth_year === undefined) throw new FactError('a new beneficiary needs label and birth_year');
-            const id = `ben_${sha256(`${a.account_id}|${b.label}|${b.birth_year}`).slice(0, 10)}`;
+            if (b.remove) throw new FactError('remove needs a beneficiary_id, or the label and birth_year of an existing beneficiary');
+            if (naturalId === undefined) throw new FactError('a new beneficiary needs label and birth_year');
+            const id = naturalId;
             const hasFigures = b.contributions_to_date_cents !== undefined || b.cesg_received_to_date_cents !== undefined;
             ctx.db
               .prepare(

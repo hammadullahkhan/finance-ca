@@ -29,6 +29,8 @@ contract a major. Parser output changes also bump that parser's `version`.
   response, same content.
 
 ### Fixed
+- Repeating `upsert_account_facts` with a beneficiary given by label and birth year failed
+  ("already exists"), although the tool is announced as idempotent; it now updates that beneficiary.
 - A full account or card number could be stored and shown: in an OFX failed row holding a
   `<BANKACCTTO>` block, or in a TD description or failed row with a space-separated card number.
   The pipeline now masks any run of 7+ digits to its last 4 before storing.

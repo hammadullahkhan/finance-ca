@@ -94,8 +94,12 @@ describe('upsert_account_facts', () => {
       beneficiaries: Record<string, unknown>[];
     };
     expect(upd.beneficiaries[0]).toMatchObject({ cesg_received_to_date_cents: 300000, facts_as_of: '2026-06-30', contributions_to_date_cents: 1200000 });
-    expect(await h.callError('upsert_account_facts', { account_id: 'resp1', beneficiaries: [{ label: 'eldest', birth_year: 2018 }] })).toMatch(/already exists/);
-    const rm = (await facts(h, 'resp1', {}, '2026-06-30', { beneficiaries: [{ beneficiary_id: id, remove: true }] })) as { beneficiaries: unknown[] };
+    // Without an id, the same label + birth year updates that beneficiary (a retried call cannot duplicate or fail).
+    const again = (await facts(h, 'resp1', {}, '2026-07-31', { beneficiaries: [{ label: 'eldest', birth_year: 2018, contributions_to_date_cents: 1300000 }] })) as {
+      beneficiaries: Record<string, unknown>[];
+    };
+    expect(again.beneficiaries).toEqual([expect.objectContaining({ beneficiary_id: id, contributions_to_date_cents: 1300000, cesg_received_to_date_cents: 300000, facts_as_of: '2026-07-31' })]);
+    const rm = (await facts(h, 'resp1', {}, '2026-06-30', { beneficiaries: [{ label: 'eldest', birth_year: 2018, remove: true }] })) as { beneficiaries: unknown[] };
     expect(rm.beneficiaries).toEqual([]);
   });
 });
