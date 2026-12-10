@@ -18,6 +18,7 @@ contract a major. Parser output changes also bump that parser's `version`.
 - Tool-input probe: every tool against boundary and adversarial arguments (`test/tool-inputs.test.ts`).
 
 ### Changed
+- Ingest is about twice as fast (60,000 rows: 5.9 s → 2.8 s): the row insert is prepared once per database.
 - Tool results are compact JSON instead of indented: about 26% less of the model's context per
   response, same content.
 

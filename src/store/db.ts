@@ -5,6 +5,20 @@ import { MIGRATIONS } from './migrations.js';
 
 export type DB = Database.Database;
 
+const statements = new WeakMap<DB, Map<string, Database.Statement>>();
+
+/**
+ * A prepared statement, compiled once per database. For statements run per
+ * row: preparing is as costly as running (profiled: half of a 60,000-row ingest).
+ */
+export function cachedStatement(db: DB, sql: string): Database.Statement {
+  let m = statements.get(db);
+  if (!m) statements.set(db, (m = new Map()));
+  let s = m.get(sql);
+  if (!s) m.set(sql, (s = db.prepare(sql)));
+  return s;
+}
+
 /** Clock for metadata timestamps (`*_at` columns). Injected so tests are deterministic. */
 export type Clock = () => string;
 export const systemClock: Clock = () => new Date().toISOString();

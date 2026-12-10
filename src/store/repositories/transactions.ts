@@ -1,4 +1,4 @@
-import type { DB } from '../db.js';
+import { cachedStatement, type DB } from '../db.js';
 import type { IsoDate } from '../../types.js';
 
 export interface TransactionRow {
@@ -26,17 +26,16 @@ export type NewTransaction = Pick<
 
 /** Returns true if inserted, false if (account_id, natural_key) already existed. */
 export function insertTransaction(db: DB, t: NewTransaction): boolean {
-  const r = db
-    .prepare(
-      `INSERT INTO transactions (
+  const r = cachedStatement(
+    db,
+    `INSERT INTO transactions (
          id, account_id, batch_id, txn_date, posted_date, amount_cents, raw_description,
          merchant, category, category_source, is_transfer, transfer_source, natural_key)
        VALUES (
          @id, @account_id, @batch_id, @txn_date, @posted_date, @amount_cents, @raw_description,
          @merchant, @category, @category_source, @is_transfer, @transfer_source, @natural_key)
        ON CONFLICT(account_id, natural_key) DO NOTHING`,
-    )
-    .run({ merchant: null, category: null, category_source: null, is_transfer: 0, transfer_source: null, ...t });
+  ).run({ merchant: null, category: null, category_source: null, is_transfer: 0, transfer_source: null, ...t });
   return r.changes === 1;
 }
 
