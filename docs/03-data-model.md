@@ -116,7 +116,7 @@ CREATE TABLE account_facts (
   account_id        TEXT NOT NULL REFERENCES accounts(account_id),
   fact_key          TEXT NOT NULL,           -- 'rate_percent', 'cra_rrsp_room_cents'
   fact_value        TEXT NOT NULL,           -- stringified; typed on read
-  value_type        TEXT NOT NULL,           -- int_cents|percent|date|string|enum
+  value_type        TEXT NOT NULL,           -- int_cents|int|percent|date|string|enum|bool (int, bool: migration 2)
   source            TEXT NOT NULL,           -- 'user_stated' | 'document'
   as_of_date        TEXT NOT NULL,
   updated_at        TEXT NOT NULL,
@@ -131,7 +131,8 @@ CREATE TABLE resp_beneficiaries (
   account_id        TEXT REFERENCES accounts(account_id),
   contributions_to_date_cents INTEGER,
   cesg_received_to_date_cents INTEGER,
-  facts_as_of       TEXT
+  facts_as_of       TEXT,
+  cesg_condition_met INTEGER               -- 0/1/NULL: CESG age 16–17 condition (migration 2)
 );
 
 -- ─── Recurring charge clusters (materialized by detector) ───────────────────
@@ -248,7 +249,8 @@ Two levels. Parent categories in bold.
 excluded from spending (see "Transfers" above).
 
 Every category that `list_potential_deductions` maps to a CRA line (doc 05 §4)
-exists in this set with `cra_line` populated: Childcare, the four Health
+exists in this set. The line numbers themselves live in the year's rules data
+file (`deductions`), not in `categories.cra_line`, which stays NULL: Childcare, the four Health
 leaves, Donations, Tuition, Union Dues, Home Office, Moving. A test asserts
 that every category named in doc 05 §4 exists here.
 

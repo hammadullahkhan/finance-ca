@@ -1,0 +1,193 @@
+import { z } from 'zod';
+import { encodeFact, FactError, FACT_KEYS } from '../../facts/keys.js';
+import { getFacts, listBeneficiaries } from '../../facts/repository.js';
+import { sha256 } from '../../ingest/natural-key.js';
+import { ensureAccount, getAccount } from '../../store/repositories/accounts.js';
+import { ACCOUNT_KINDS, INSTITUTIONS } from '../../types.js';
+import { defineTool, ToolError } from '../tool.js';
+import { isoDateSchema } from './shared.js';
+
+const beneficiaryInput = z
+  .object({
+    beneficiary_id: z.string().optional().describe('Omit to add a new beneficiary; give it to update or remove one.'),
+    label: z
+      .string()
+      .min(1)
+      .max(40)
+      .optional()
+      .describe('A label such as "eldest". A name is not needed and is better left out.'),
+    // not-a-figure: plausible birth-year bounds
+    birth_year: z.number().int().min(1900).max(2999).optional().describe('Year only; a full date of birth is not needed.'),
+    contributions_to_date_cents: z.number().int().nonnegative().optional().describe('From the RESP statement, as of as_of_date.'),
+    cesg_received_to_date_cents: z.number().int().nonnegative().optional().describe('From the RESP statement, as of as_of_date.'),
+    cesg_age_16_17_condition_met: z
+      .boolean()
+      .optional()
+      .describe('Whether the CESG contribution-history condition for ages 16–17 is met (see get_resp_status).'),
+    remove: z.boolean().default(false),
+  })
+  .strict();
+
+export const upsertAccountFactsTool = defineTool({
+  name: 'upsert_account_facts',
+  writes: true,
+  description:
+    'Stores facts no statement contains: CRA-reported contribution room, mortgage terms, RESP beneficiaries (a label ' +
+    'and birth year only), account nickname. Each fact is stored with its source and as_of_date (default today) so ' +
+    'its age is always reported. A null value deletes a fact. Accounts with no statements (RRSP, TFSA, RESP, FHSA, ' +
+    'mortgage) are created with create_account. Known fact keys: ' +
+    Object.entries(FACT_KEYS)
+      .map(([k, s]) => `${k} (${s.type}${s.kinds ? `; ${s.kinds.join('/')}` : ''})`)
+      .join(', ') +
+    '. Returns the stored record and fields_updated.',
+  inputSchema: {
+    account_id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/, 'lowercase letters, digits and dashes'),
+    create_account: z
+      .object({
+        institution: z.enum(INSTITUTIONS),
+        kind: z.enum(ACCOUNT_KINDS),
+        mask: z.string().regex(/^\d{4}$/, 'last 4 digits only').optional(),
+      })
+      .strict()
+      .optional()
+      .describe('Creates the account if it does not exist. Never give a full account number: last 4 digits at most.'),
+    nickname: z.string().min(1).max(60).optional(),
+    facts: z.record(z.string(), z.union([z.number(), z.string(), z.boolean(), z.null()])).default({}),
+    beneficiaries: z.array(beneficiaryInput).optional().describe('RESP accounts only.'),
+    as_of_date: isoDateSchema.optional().describe('Date the figures are true as of. Defaults to today.'),
+    source: z.enum(['user_stated', 'document']).default('user_stated'),
+  },
+  handler: (ctx, a) => {
+    const now = ctx.clock();
+    const today = now.slice(0, 10);
+    const asOf = a.as_of_date ?? today;
+    let account = getAccount(ctx.db, a.account_id);
+    if (!account) {
+      if (!a.create_account) throw new ToolError(`unknown account ${a.account_id}; pass create_account to create it, or list_accounts for existing ids`);
+      account = ensureAccount(ctx.db, ctx.clock, {
+        accountId: a.account_id,
+        institution: a.create_account.institution,
+        kind: a.create_account.kind,
+        mask: a.create_account.mask ?? null,
+      });
+    } else if (a.create_account && a.create_account.kind !== account.kind) {
+      throw new ToolError(`account ${a.account_id} already exists as a ${account.kind} account`);
+    }
+    const kind = account.kind;
+    if (a.beneficiaries && kind !== 'resp') throw new ToolError('beneficiaries apply to resp accounts only');
+
+    const updated: string[] = [];
+    const upsert = ctx.db.prepare(
+      `INSERT INTO account_facts (account_id, fact_key, fact_value, value_type, source, as_of_date, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(account_id, fact_key) DO UPDATE SET fact_value = excluded.fact_value, value_type = excluded.value_type,
+         source = excluded.source, as_of_date = excluded.as_of_date, updated_at = excluded.updated_at`,
+    );
+    const del = ctx.db.prepare(`DELETE FROM account_facts WHERE account_id = ? AND fact_key = ?`);
+
+    try {
+      ctx.db.transaction(() => {
+        if (a.nickname !== undefined) {
+          ctx.db.prepare(`UPDATE accounts SET nickname = ? WHERE account_id = ?`).run(a.nickname, a.account_id);
+          updated.push('nickname');
+        }
+        for (const [key, value] of Object.entries(a.facts)) {
+          if (value === null) {
+            if (!FACT_KEYS[key]) throw new FactError(`unknown fact ${key}`);
+            del.run(a.account_id, key);
+          } else {
+            const { stored, type } = encodeFact(key, value, kind);
+            upsert.run(a.account_id, key, stored, type, a.source, asOf, now);
+            if (key === 'opened_date') ctx.db.prepare(`UPDATE accounts SET opened_date = ? WHERE account_id = ?`).run(stored, a.account_id);
+            if (key === 'balance_cents') {
+              const owed = ['mortgage', 'credit_card', 'line_of_credit'].includes(kind);
+              if (owed && Number(stored) > 0) throw new FactError(`a ${kind} balance is an amount owed and must be negative (money owed is negative)`);
+              ctx.db
+                .prepare(
+                  `INSERT INTO balances (account_id, as_of_date, balance_cents, source, batch_id) VALUES (?, ?, ?, 'user_stated', NULL)
+                   ON CONFLICT(account_id, as_of_date, source) DO UPDATE SET balance_cents = excluded.balance_cents`,
+                )
+                .run(a.account_id, asOf, Number(stored));
+            }
+          }
+          updated.push(key);
+        }
+        for (const b of a.beneficiaries ?? []) {
+          if (b.beneficiary_id !== undefined) {
+            const existing = ctx.db.prepare(`SELECT account_id FROM resp_beneficiaries WHERE beneficiary_id = ?`).get(b.beneficiary_id) as
+              | { account_id: string | null }
+              | undefined;
+            if (!existing || existing.account_id !== a.account_id) throw new FactError(`no beneficiary ${b.beneficiary_id} on account ${a.account_id}`);
+            if (b.remove) {
+              ctx.db.prepare(`DELETE FROM resp_beneficiaries WHERE beneficiary_id = ?`).run(b.beneficiary_id);
+              updated.push(`beneficiary:${b.beneficiary_id}:removed`);
+              continue;
+            }
+            const sets: string[] = [];
+            const vals: (string | number | null)[] = [];
+            const set = (col: string, v: string | number | null | undefined): void => {
+              if (v === undefined) return;
+              sets.push(`${col} = ?`);
+              vals.push(v);
+            };
+            set('label', b.label);
+            set('birth_year', b.birth_year);
+            set('contributions_to_date_cents', b.contributions_to_date_cents);
+            set('cesg_received_to_date_cents', b.cesg_received_to_date_cents);
+            set('cesg_condition_met', b.cesg_age_16_17_condition_met === undefined ? undefined : b.cesg_age_16_17_condition_met ? 1 : 0);
+            if (b.contributions_to_date_cents !== undefined || b.cesg_received_to_date_cents !== undefined) set('facts_as_of', asOf);
+            if (sets.length > 0) ctx.db.prepare(`UPDATE resp_beneficiaries SET ${sets.join(', ')} WHERE beneficiary_id = ?`).run(...vals, b.beneficiary_id);
+            updated.push(`beneficiary:${b.beneficiary_id}`);
+          } else {
+            if (b.remove) throw new FactError('remove needs a beneficiary_id');
+            if (b.label === undefined || b.birth_year === undefined) throw new FactError('a new beneficiary needs label and birth_year');
+            const id = `ben_${sha256(`${a.account_id}|${b.label}|${b.birth_year}`).slice(0, 10)}`;
+            const hasFigures = b.contributions_to_date_cents !== undefined || b.cesg_received_to_date_cents !== undefined;
+            ctx.db
+              .prepare(
+                `INSERT INTO resp_beneficiaries (beneficiary_id, label, birth_year, account_id, contributions_to_date_cents,
+                   cesg_received_to_date_cents, facts_as_of, cesg_condition_met) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+              )
+              .run(
+                id,
+                b.label,
+                b.birth_year,
+                a.account_id,
+                b.contributions_to_date_cents ?? null,
+                b.cesg_received_to_date_cents ?? null,
+                hasFigures ? asOf : null,
+                b.cesg_age_16_17_condition_met === undefined ? null : b.cesg_age_16_17_condition_met ? 1 : 0,
+              );
+            updated.push(`beneficiary:${id}`);
+          }
+        }
+      })();
+    } catch (err) {
+      if (err instanceof FactError) throw new ToolError(err.message);
+      if (err instanceof Error && /UNIQUE constraint failed: resp_beneficiaries/.test(err.message)) {
+        throw new ToolError('a beneficiary with that label and birth year already exists; give its beneficiary_id to update it');
+      }
+      throw err;
+    }
+
+    const acct = getAccount(ctx.db, a.account_id);
+    return {
+      account: { account_id: a.account_id, institution: acct?.institution, kind, nickname: acct?.nickname ?? null, mask: acct?.mask ?? null },
+      facts: getFacts(ctx.db, a.account_id, today),
+      beneficiaries: kind === 'resp' ? listBeneficiaries(ctx.db, a.account_id).map(shapeBeneficiary) : undefined,
+      fields_updated: updated,
+    };
+  },
+});
+
+export function shapeBeneficiary(b: ReturnType<typeof listBeneficiaries>[number]): Record<string, unknown> {
+  return {
+    beneficiary_id: b.beneficiary_id,
+    label: b.label,
+    birth_year: b.birth_year,
+    contributions_to_date_cents: b.contributions_to_date_cents,
+    cesg_received_to_date_cents: b.cesg_received_to_date_cents,
+    facts_as_of: b.facts_as_of,
+    cesg_age_16_17_condition_met: b.cesg_condition_met === null ? null : b.cesg_condition_met === 1,
+  };
+}

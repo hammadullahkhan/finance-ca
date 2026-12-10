@@ -1,0 +1,112 @@
+/**
+ * Facts the server cannot parse from a statement (doc 02 `upsert_account_facts`).
+ * A closed registry: an unknown key is rejected rather than stored, so a typo
+ * never silently becomes a fact nothing reads.
+ */
+import type { AccountKind } from '../types.js';
+
+export type FactType = 'int_cents' | 'int' | 'percent' | 'date' | 'string' | 'enum' | 'bool';
+
+export interface FactSpec {
+  type: FactType;
+  /** Account kinds the fact applies to; omitted = any. */
+  kinds?: readonly AccountKind[];
+  values?: readonly string[];
+  description: string;
+}
+
+const REGISTERED: readonly AccountKind[] = ['rrsp', 'tfsa', 'fhsa'];
+
+export const FACT_KEYS: Readonly<Record<string, FactSpec>> = {
+  cra_reported_room_cents: {
+    type: 'int_cents',
+    kinds: REGISTERED,
+    description:
+      'Contribution/deduction room exactly as shown on CRA My Account or the Notice of Assessment, as of as_of_date. ' +
+      'RRSP: the deduction limit for the year. TFSA: room on January 1. FHSA: participation room for the year.',
+  },
+  fhsa_lifetime_contributions_cents: { type: 'int_cents', kinds: ['fhsa'], description: 'Total ever contributed to FHSAs, as of as_of_date.' },
+  family_net_income_cents: {
+    type: 'int_cents',
+    kinds: ['resp'],
+    description: 'Adjusted family net income, used only to determine the additional CESG tier.',
+  },
+  opened_date: { type: 'date', description: 'Date the account was opened.' },
+  balance_cents: {
+    type: 'int_cents',
+    description:
+      'Account balance on as_of_date, for accounts with no ingested statements (RRSP, TFSA, RESP, mortgage…). Stored as a ' +
+      'user-stated balance. Amounts owed (mortgage, card, line of credit) are negative.',
+  },
+  lender: { type: 'string', kinds: ['mortgage', 'line_of_credit'], description: 'Lender name.' },
+  rate_type: { type: 'enum', kinds: ['mortgage', 'line_of_credit'], values: ['fixed', 'variable'], description: 'Fixed or variable rate.' },
+  prepayment_privilege_percent: {
+    type: 'percent',
+    kinds: ['mortgage'],
+    description: 'Annual lump-sum prepayment allowed without penalty, as a percentage of the original principal.',
+  },
+  // Mortgage terms (doc 05 §5).
+  original_principal_cents: { type: 'int_cents', kinds: ['mortgage'], description: 'Principal at the start of the current term.' },
+  rate_percent: { type: 'percent', kinds: ['mortgage', 'line_of_credit'], description: 'Nominal annual interest rate.' },
+  compounding: { type: 'enum', kinds: ['mortgage'], values: ['semi_annual', 'monthly'], description: 'Fixed-rate Canadian mortgages compound semi-annually by law.' },
+  payment_cents: { type: 'int_cents', kinds: ['mortgage'], description: 'Regular payment (principal + interest, excluding property tax).' },
+  payment_frequency: {
+    type: 'enum',
+    kinds: ['mortgage'],
+    values: ['monthly', 'semi_monthly', 'biweekly', 'accelerated_biweekly', 'weekly', 'accelerated_weekly'],
+    description: 'Payment schedule.',
+  },
+  amortization_months: { type: 'int', kinds: ['mortgage'], description: 'Remaining amortization at the start of the term, in months.' },
+  term_start_date: { type: 'date', kinds: ['mortgage'], description: 'Start of the current term.' },
+  term_end_date: { type: 'date', kinds: ['mortgage'], description: 'Maturity (renewal) date of the current term.' },
+  property_assessed_value_cents: { type: 'int_cents', kinds: ['mortgage', 'other'], description: 'Assessed or estimated property value.' },
+};
+
+export class FactError extends Error {
+  override name = 'FactError';
+}
+
+/** Validates a value for a key and returns its stored string form. */
+export function encodeFact(key: string, value: unknown, kind: AccountKind): { stored: string; type: FactType } {
+  const spec = FACT_KEYS[key];
+  if (!spec) throw new FactError(`unknown fact ${key}; known facts: ${Object.keys(FACT_KEYS).join(', ')}`);
+  if (spec.kinds && !spec.kinds.includes(kind)) throw new FactError(`fact ${key} applies to ${spec.kinds.join('/')} accounts, not ${kind}`);
+  const bad = (what: string): never => {
+    throw new FactError(`fact ${key} must be ${what}`);
+  };
+  switch (spec.type) {
+    case 'int_cents':
+    case 'int':
+      if (typeof value !== 'number' || !Number.isSafeInteger(value)) bad(spec.type === 'int_cents' ? 'an integer number of cents' : 'an integer');
+      if (spec.type === 'int' && (value as number) < 0) bad('a non-negative integer');
+      return { stored: String(value), type: spec.type };
+    case 'percent':
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 100) bad('a percentage between 0 and 100');
+      return { stored: String(value), type: 'percent' };
+    case 'date':
+      if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) bad('a date as YYYY-MM-DD');
+      return { stored: value as string, type: 'date' };
+    case 'enum':
+      if (typeof value !== 'string' || !spec.values?.includes(value)) bad(`one of ${spec.values?.join(', ') ?? ''}`);
+      return { stored: value as string, type: 'enum' };
+    case 'bool':
+      if (typeof value !== 'boolean') bad('true or false');
+      return { stored: value ? '1' : '0', type: 'bool' };
+    case 'string':
+      if (typeof value !== 'string' || value.length === 0) bad('a non-empty string');
+      return { stored: value as string, type: 'string' };
+  }
+}
+
+export function decodeFact(type: string, stored: string): number | string | boolean {
+  switch (type) {
+    case 'int_cents':
+    case 'int':
+    case 'percent':
+      return Number(stored);
+    case 'bool':
+      return stored === '1';
+    default:
+      return stored;
+  }
+}

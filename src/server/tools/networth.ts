@@ -1,0 +1,57 @@
+import { daysBetween } from '../../ingest/dates.js';
+import { latestBalance } from '../../store/repositories/balances.js';
+import { listAccounts } from '../../store/repositories/accounts.js';
+import { isoDateSchema } from './shared.js';
+import { defineTool } from '../tool.js';
+import { display } from './shared.js';
+
+/** A balance older than this (about two statement cycles) is not "recent". A setting, not a money figure. */
+export const STALE_BALANCE_DAYS = 62;
+const LIABILITY_KINDS = new Set(['credit_card', 'line_of_credit', 'mortgage']);
+
+export const getNetWorthTool = defineTool({
+  name: 'get_net_worth',
+  description:
+    'Returns assets and liabilities by account from the latest balance on or before as_of (statement closing ' +
+    'balances and balances stated with upsert_account_facts), plus property values on file, and the total. ' +
+    'Accounts with no balance, or none within the last 62 days before as_of, are listed in excluded_accounts and left ' +
+    'out of the total, so a missing account never silently lowers it.',
+  inputSchema: { as_of: isoDateSchema.optional().describe('Defaults to today.') },
+  handler: (ctx, a) => {
+    const asOf = a.as_of ?? ctx.clock().slice(0, 10);
+    const assets: Record<string, unknown>[] = [];
+    const liabilities: Record<string, unknown>[] = [];
+    const excluded: Record<string, unknown>[] = [];
+    let total = 0;
+    for (const acct of listAccounts(ctx.db)) {
+      if (acct.closed_date !== null && acct.closed_date <= asOf) continue;
+      const b = latestBalance(ctx.db, acct.account_id, asOf);
+      const base = { account_id: acct.account_id, kind: acct.kind, nickname: acct.nickname };
+      if (!b) {
+        excluded.push({ ...base, reason: 'no balance on or before as_of' });
+      } else if (daysBetween(b.as_of_date, asOf) > STALE_BALANCE_DAYS) {
+        excluded.push({ ...base, reason: 'latest balance is not recent', latest_balance_date: b.as_of_date, latest_balance_cents: b.balance_cents });
+      } else {
+        const row = { ...base, balance_cents: b.balance_cents, balance_display: display(b.balance_cents), as_of_date: b.as_of_date, source: b.source };
+        (LIABILITY_KINDS.has(acct.kind) || b.balance_cents < 0 ? liabilities : assets).push(row);
+        total += b.balance_cents;
+      }
+      const property = ctx.db
+        .prepare(`SELECT fact_value, as_of_date FROM account_facts WHERE account_id = ? AND fact_key = 'property_assessed_value_cents' AND as_of_date <= ?`)
+        .get(acct.account_id, asOf) as { fact_value: string; as_of_date: string } | undefined;
+      if (property) {
+        const v = Number(property.fact_value);
+        assets.push({ account_id: acct.account_id, kind: 'property', balance_cents: v, balance_display: display(v), as_of_date: property.as_of_date, source: 'user_stated' });
+        total += v;
+      }
+    }
+    return {
+      as_of: asOf,
+      assets,
+      liabilities,
+      total_cents: total,
+      total_display: display(total),
+      excluded_accounts: excluded,
+    };
+  },
+});

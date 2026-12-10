@@ -1,0 +1,112 @@
+import { z } from 'zod';
+import { rulesMeta } from '../../rules/loader.js';
+import { estimate, type TaxInput } from '../../rules/tax.js';
+import { defineTool } from '../tool.js';
+import { coverageWarning, display } from './shared.js';
+
+/** The probe behind marginal_savings_per_1000_rrsp_cents: one thousand dollars, in cents. */
+const RRSP_PROBE_CENTS = 100000; // not-a-figure: the unit the output field is named for, not a policy figure
+
+const taxYearInput = z.number().int().min(2000).max(2999); // not-a-figure: plausible tax-year bounds
+const cents = z.number().int().nonnegative();
+
+const UNSUPPORTED = ['capital_gains_cents', 'dividend_income_cents', 'self_employment_income_cents', 'foreign_income_cents', 'pension_income_cents'] as const;
+
+export const estimateTaxTool = defineTool({
+  name: 'estimate_tax',
+  description:
+    'Estimates federal and provincial income tax for a year from the versioned brackets and credits: taxable income ' +
+    '(employment + other − RRSP deduction), tax per level with credits, surtax and health premium, total, average ' +
+    'rate, marginal rate, and marginal_savings_per_1000_rrsp_cents (tax that one thousand dollars more RRSP deduction ' +
+    'would remove). An estimate only: CPP/EI, capital gains, dividends, self-employment, pension splitting and ' +
+    'provincial low-income reductions are not modelled; such inputs are listed in `unsupported` and excluded.',
+  inputSchema: {
+    tax_year: taxYearInput.optional().describe('Defaults to the current year.'),
+    province: z.string().length(2).optional().describe('Defaults to the configured province.'),
+    employment_income_cents: cents,
+    other_income_cents: cents.default(0).describe('Interest and other fully taxable income.'),
+    rrsp_deduction_cents: cents.default(0),
+    additional_credit_amounts_cents: cents.default(0).describe('Base amounts of other non-refundable credits (e.g. tuition, eligible medical expenses above the threshold).'),
+    ...Object.fromEntries(UNSUPPORTED.map((k) => [k, cents.optional()])),
+  },
+  handler: (ctx, a) => {
+    const year = a.tax_year ?? Number(ctx.clock().slice(0, 4));
+    const province = (a.province ?? ctx.config.settings.province).toUpperCase();
+    const args = a as Record<string, unknown>;
+    const unsupported = UNSUPPORTED.filter((k) => typeof args[k] === 'number' && args[k] !== 0);
+    const meta = rulesMeta(ctx.rules, year);
+    const tax = ctx.rules.get(year)?.tax;
+    const federal = tax?.federal;
+    const provincial = tax?.provincial[province];
+    const missing = [...(federal ? [] : ['federal tax data']), ...(provincial ? [] : [`${province} tax data`])];
+    const base = { tax_year: year, province, estimate_only: true, ...meta, unsupported };
+    if (!federal || !provincial) return { ...base, requires_user_input: missing.map((m) => `rules data: ${m} for ${year}`) };
+
+    const input: TaxInput = {
+      employment_income_cents: a.employment_income_cents,
+      other_income_cents: a.other_income_cents,
+      rrsp_deduction_cents: a.rrsp_deduction_cents,
+      additional_credit_amounts_cents: a.additional_credit_amounts_cents,
+    };
+    const r = estimate(federal, provincial, input);
+    const less = estimate(federal, provincial, { ...input, rrsp_deduction_cents: input.rrsp_deduction_cents + Math.min(RRSP_PROBE_CENTS, r.taxable) });
+    const more = estimate(federal, provincial, { ...input, other_income_cents: input.other_income_cents + RRSP_PROBE_CENTS });
+    const gross = input.employment_income_cents + input.other_income_cents;
+    return {
+      ...base,
+      taxable_income_cents: r.taxable,
+      federal: r.federal,
+      provincial: r.provincial,
+      total_tax_cents: r.total,
+      total_tax_display: display(r.total),
+      average_rate_percent: gross > 0 ? Math.round((r.total / gross) * 10000) / 100 : null,
+      marginal_rate_percent: Math.round(((more.total - r.total) / RRSP_PROBE_CENTS) * 10000) / 100,
+      marginal_savings_per_1000_rrsp_cents: r.total - less.total,
+      requires_user_input: [],
+    };
+  },
+});
+
+export const listPotentialDeductionsTool = defineTool({
+  name: 'list_potential_deductions',
+  description:
+    'Returns spending categories you actually have in a tax year that relate to common deductions and credits ' +
+    '(child care, medical, donations, tuition, union dues, home office, moving), each with your total, the CRA line ' +
+    'and the CRA page. Medical is one total across the health categories, never itemized. It says nothing about ' +
+    'eligibility: that depends on facts the server does not have. Defaults to the previous calendar year.',
+  inputSchema: { tax_year: taxYearInput.optional() },
+  handler: (ctx, a) => {
+    const year = a.tax_year ?? Number(ctx.clock().slice(0, 4)) - 1;
+    const data = ctx.rules.get(year);
+    const from = `${year}-01-01`;
+    const to = `${year}-12-31`;
+    const sum = ctx.db.prepare(
+      `SELECT COALESCE(SUM(amount_cents), 0) AS total, COUNT(*) AS n FROM transactions
+       WHERE txn_date BETWEEN ? AND ? AND is_transfer = 0 AND category IN (SELECT value FROM json_each(?))`,
+    );
+    const items = (data?.deductions ?? [])
+      .map((d) => {
+        const r = sum.get(from, to, JSON.stringify(d.categories)) as { total: number; n: number };
+        return {
+          key: d.key,
+          description: d.description,
+          categories: d.categories,
+          total_cents: -r.total,
+          total_display: display(-r.total),
+          txn_count: r.n,
+          cra_line: d.cra_line,
+          url: d.url,
+        };
+      })
+      .filter((d) => d.txn_count > 0);
+    return {
+      tax_year: year,
+      ...rulesMeta(ctx.rules, year),
+      potential_deductions: items,
+      medical_expense_threshold: data?.medical_expense_threshold ?? null,
+      requires_user_input: data && data.deductions.length > 0 ? [] : [`rules data: deductions for ${year}`],
+      coverage_warning: coverageWarning(ctx, from, to),
+      note: 'Totals are money out minus refunds in these categories. Whether any of it is claimable is not determined here.',
+    };
+  },
+});

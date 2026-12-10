@@ -1,0 +1,81 @@
+import { z } from 'zod';
+import { cleanDescription } from '../../categorize/merchants.js';
+import { sha256 } from '../../ingest/natural-key.js';
+import { defineTool, ToolError } from '../tool.js';
+import { addRange, display, rangeInput, Where } from './shared.js';
+
+/** Categories that hold obligations rather than discretionary spending (doc 02 `get_bills`). */
+export const BILL_CATEGORIES = ['Mortgage/Rent', 'Property Tax', 'Utilities', 'Home Insurance', 'Auto Insurance', 'Childcare'] as const;
+
+interface Row {
+  id: string;
+  account_id: string;
+  txn_date: string;
+  amount_cents: number;
+  raw_description: string;
+  merchant: string | null;
+  category: string;
+}
+
+export const getBillsTool = defineTool({
+  name: 'get_bills',
+  description:
+    'Returns recurring obligations seen in transactions — utilities, phone and internet, property tax, insurance, ' +
+    'rent or mortgage payments, childcare — grouped by payee. Without bill_id: every bill with its latest amount and ' +
+    'date, the previous amount, payment count and average. With bill_id: that bill’s full amount history. Transfers ' +
+    'are excluded. Bills are found by category, so an uncategorized bill appears once it is categorized.',
+  inputSchema: {
+    bill_id: z.string().optional(),
+    ...rangeInput,
+  },
+  handler: (ctx, a) => {
+    const w = new Where();
+    addRange(w, a.from, a.to);
+    w.in('t.category', [...BILL_CATEGORIES]);
+    w.add('t.is_transfer = 0');
+    w.add('t.amount_cents < 0');
+    const rows = ctx.db
+      .prepare(`SELECT t.id, t.account_id, t.txn_date, t.amount_cents, t.raw_description, t.merchant, t.category FROM transactions t ${w.toSql()} ORDER BY t.txn_date, t.id`)
+      .all(...w.params) as Row[];
+    const redact = ctx.config.settings.redact_merchants;
+    const groups = new Map<string, { bill_id: string; payee: string; category: string; rows: Row[] }>();
+    for (const r of rows) {
+      const payee = r.merchant ?? cleanDescription(r.raw_description);
+      const bill_id = `bill_${sha256(`${payee}|${r.category}`).slice(0, 10)}`;
+      const g = groups.get(bill_id) ?? { bill_id, payee, category: r.category, rows: [] };
+      g.rows.push(r);
+      groups.set(bill_id, g);
+    }
+    if (a.bill_id !== undefined) {
+      const g = groups.get(a.bill_id);
+      if (!g) throw new ToolError(`no bill ${a.bill_id} in this range; get_bills without bill_id lists them`);
+      return {
+        bill_id: g.bill_id,
+        payee: redact ? null : g.payee,
+        category: g.category,
+        history: g.rows.map((r) => ({ date: r.txn_date, amount_cents: r.amount_cents, amount_display: display(r.amount_cents), account_id: r.account_id, transaction_id: r.id })),
+      };
+    }
+    return {
+      bills: [...groups.values()]
+        .map((g) => {
+          const last = g.rows[g.rows.length - 1];
+          const prev = g.rows[g.rows.length - 2];
+          const total = g.rows.reduce((s, r) => s + r.amount_cents, 0);
+          return {
+            bill_id: g.bill_id,
+            payee: redact ? null : g.payee,
+            category: g.category,
+            payments: g.rows.length,
+            first_date: g.rows[0]?.txn_date ?? null,
+            latest_date: last?.txn_date ?? null,
+            latest_amount_cents: last?.amount_cents ?? null,
+            latest_amount_display: last ? display(last.amount_cents) : null,
+            previous_amount_cents: prev?.amount_cents ?? null,
+            average_amount_cents: Math.round(total / g.rows.length),
+          };
+        })
+        .sort((x, y) => (x.latest_amount_cents ?? 0) - (y.latest_amount_cents ?? 0)),
+    };
+  },
+});

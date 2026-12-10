@@ -7,10 +7,13 @@ Target: all phases code-complete by **2026-12-31**.
 
 ## Next up
 
-Phase 3, task 3.1 (rules data loader + schema validation + staleness). Task
-3.2 needs current figures fetched from canada.ca / CRA pages (URL + retrieval
-date recorded) and confirmed by the user, never from memory. If the user has
-sent sample lines: verify 1.5 / 2.1 against them first.
+Phase 3: only task 3.2 is left (real figures into `src/rules/data/2026.json`:
+registered limits, RESP/CESG, federal + ON tax, deduction lines, medical
+threshold). Then the Phase 3 exit checks (lender schedule, RESP by hand), then
+Phase 4. 3.2 needs current figures from
+canada.ca / CRA pages (URL + retrieval date per figure) — the user may paste
+them with their URLs to save tokens — and the user's confirmation. Never from
+memory. Engines are tested against synthetic data in `test/fixtures/rules/`.
 
 Run `npm run check` first after any break: it must be green.
 
@@ -36,8 +39,15 @@ Run `npm run check` first after any break: it must be green.
 - [x] 2.6 `get_cash_flow`, `get_coverage_gaps`, `find_anomalies`, `get_balance_history`; `coverage_warning` now also names missing months
 - [ ] Exit check in Claude Desktop with real chequing + card exports — **user**
 
-### Phase 3 — Canadian rules
-- [ ] 3.1 – 3.7
+### Phase 3 — Canadian rules (in progress)
+- [x] 3.1 Rules schema (`src/rules/schema.ts`), loader (`src/rules/loader.ts`), `rules_data_*` meta incl. `missing`; build copies data files
+- [ ] 3.2 Real figures in `src/rules/data/2026.json` — **needs CRA pages + user confirmation**
+- [x] 3.3 `upsert_account_facts`, closed fact registry (`src/facts/keys.ts`), RESP beneficiaries; migration 2
+- [x] 3.4 RESP engine (`src/rules/resp.ts`), `get_resp_status` — worked examples on synthetic data; verify by hand against CRA once 3.2 is done
+- [x] 3.5 RRSP/TFSA/FHSA room (`src/rules/registered.ts`), `get_registered_room`
+- [x] 3.6 Mortgage engine (`src/mortgage/engine.ts`), `get_mortgage_summary`, `project_mortgage`, `get_bills` — **exit check: match a real lender schedule to the cent (user)**
+- [x] 3.7 `estimate_tax` (`src/rules/tax.ts`), `list_potential_deductions`, `get_net_worth` — synthetic brackets until 3.2
+- Tool count: 24 (the v1 number in doc 02).
 
 ### Phase 4 — Other banks
 - [ ] 4.1 – 4.5
@@ -72,6 +82,13 @@ Run `npm run check` first after any break: it must be green.
 - **Pairing safeguards:** 3-day window, transfer wording or category on one side, unique match both ways; ambiguous candidates are counted, not paired.
 - **Recurring "now"** is the last date with data per account, not the clock, so an old export does not make everything look cancelled.
 - **`coverage_warning` shape** changed to `{ codes, message, batches, missing_months }` (doc 02 updated).
+- **Rules loader lives in `src/rules/loader.ts`** (not `data/index.ts`) so the no-hardcoded-figures scan covers it; data files are copied to dist by `scripts/copy-rules-data.mjs`.
+- **CESG "contribution for max grant"** uses the exact share (no credit for rounding up): 20% of the answer is at least the grant.
+- **Family RESP plans:** observed contributions are never split between beneficiaries; reported as unallocated.
+- **Worktrees under `.claude/worktrees/`** are gitignored and ignored by eslint (tsconfigRootDir pinned).
+- **Tax data shape:** `tax.federal` / `tax.provincial.<PROV>` with brackets, credit rate, BPA phase-down, employment amount, surtax, health premium; deduction CRA lines live in the data file, not `categories.cra_line`.
+- **Mortgage rounding residual:** payment rounded to the cent; a small extra final payment clears the residual (lender convention to be confirmed with a real schedule).
+- **`balance_cents` fact** writes a `user_stated` balance; owed balances must be negative.
 - **Overlap comparison is per stored batch**, so an export spanning two batches with a gap between them is handled (bug found and fixed during 1.6).
 
 ## Connecting to Claude Desktop (for the Phase 1 exit check)

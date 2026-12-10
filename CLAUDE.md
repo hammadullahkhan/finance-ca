@@ -1,8 +1,8 @@
 # CLAUDE.md — mcp-canadian-finance
 
-Project context for Claude Code. Read `docs/01-overview.md` through
-`docs/07-roadmap.md` before making design decisions; this file is the summary
-and the rules that must not be broken.
+Project context for Claude Code. This file is the summary and the rules that
+must not be broken. The full spec is `docs/01`–`07` (~80 KB): read only the
+section the current task needs (grep for it), never the whole set.
 
 ## What this is
 
@@ -10,10 +10,10 @@ An MCP server giving an AI assistant structured, read-only access to the user's
 own Canadian financial data (bank/credit card statements, bills, mortgage,
 registered accounts) so the **model** can reason over it.
 
-**Status:** specification complete, no code written yet. The folder is not a
-git repository yet.
-**Next task:** Phase 1 in `docs/07-roadmap.md`, starting at **1.0** (`git init`
-+ pre-commit hook), then 1.1.
+**Status, next task, decisions and what is waiting on the user:** `PROGRESS.md`
+— read it first when resuming. Run `npm run check` (typecheck, lint, tests)
+before starting and once at the end of a task; run single test files in
+between. Push to GitHub once a day, not per commit.
 
 ## Stack
 
@@ -83,15 +83,14 @@ TypeScript (Node 20+) · `@modelcontextprotocol/sdk` (stdio) · SQLite via
 
 ## Build order
 
-Do not skip ahead. Phase 1 proves the pipeline end to end on **TD chequing
-CSV** — the simplest format, and the one with a running balance column on every
-row, which makes reconciliation testing easy. PDF parsing is Phase 4.
+Phases in order (`docs/07-roadmap.md`); do not skip ahead. PDF parsing is
+Phase 4.
 
-## Before coding the parser
+## Parsers
 
-Export one real TD statement and write the fixture from it. The format notes in
-`docs/04-statement-parsers.md` §3.1 are from memory and must be verified against
-a real file first.
+Fixtures are synthetic. The TD format notes in `docs/04-statement-parsers.md`
+§3.1 are from memory: a parser stays marked PROVISIONAL until checked against
+real export lines (altered amounts/merchants) supplied by the user.
 
 ## Before coding the rules engine
 

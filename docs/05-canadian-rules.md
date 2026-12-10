@@ -14,8 +14,15 @@ src/rules/data/
 ├── 2024.json
 ├── 2025.json
 ├── 2026.json
-└── index.ts        # loader + validator, no numbers
+└── README.md       # provenance rules for contributors
+src/rules/schema.ts   # zod shape of a data file, no values
+src/rules/loader.ts   # loads + validates; malformed files are reported, not used
 ```
+
+The build copies `src/rules/data/*.json` to `dist/rules/data/`. Figures
+usually come from several CRA pages, so a file also carries
+`sources: [{ topic, url, retrieved_on }]` alongside the primary
+`retrieved_from`.
 
 Every file carries provenance:
 
@@ -28,15 +35,22 @@ Every file carries provenance:
   "verified_by": "hammad",
   "status": "verified",
   "registered": { "tfsa": { "annual_limit_cents": 0 } },
-  "federal_brackets": [],
-  "provincial_brackets": { "ON": [] }
+  "tax": {
+    "federal": { "brackets": [], "credit_rate_percent": 0, "basic_personal_amount": { "max_cents": 0 } },
+    "provincial": { "ON": { "brackets": [], "credit_rate_percent": 0, "basic_personal_amount": { "max_cents": 0 }, "surtax": [], "health_premium": [] } }
+  },
+  "deductions": [ { "key": "medical", "categories": ["Pharmacy"], "cra_line": "", "description": "", "url": "https://www.canada.ca/..." } ],
+  "medical_expense_threshold": { "percent_of_net_income": 0, "max_cents": 0 }
 }
 ```
 
 `status` ∈ `verified` | `unverified` | `projected`.
 
 **Every tool that reads this data returns `rules_data_version` and `status` in
-its response.** If status is not `verified`, the model is obliged to say the
+its response** (as `rules_data_tax_year`, `rules_data_version`,
+`rules_data_status` — `missing` when no file exists for the year, which is
+never silently replaced by another year — `rules_data_retrieved_on`,
+`rules_data_problems` and `rules_data_note`). If status is not `verified`, the model is obliged to say the
 figures are unconfirmed. This is how the tool stays honest about staleness
 instead of pretending.
 
@@ -154,6 +168,13 @@ RRSP contribution decision concrete.
 
 Every response carries `"estimate_only": true` and the bracket data version.
 
+The data file's `tax` section holds, per level: brackets, the credit rate,
+the basic personal amount (with optional phase-down between two incomes), the
+Canada employment amount, surtax tiers on basic tax, and health-premium tiers
+on taxable income. `additional_credit_amounts_cents` takes the base amounts of
+other non-refundable credits. Provincial low-income reductions are not
+modelled (an estimate may overstate tax at low incomes; the response says so).
+
 ### 3.1 Deliberately out of scope for v1
 
 Self-employment and business income, capital gains inclusion, dividend gross-up
@@ -180,7 +201,9 @@ CRA line numbers:
 | Moving | moving expenses, if eligible |
 
 Every category in the left column exists in the default category set (doc 03),
-with `cra_line` set. "Medical" is reported as **one total** across the four
+with its CRA line in the year's rules data file (`deductions`: categories,
+line, description, CRA page) — line numbers are CRA data too, so they are
+versioned like every other figure. "Medical" is reported as **one total** across the four
 Health leaves, never itemized (doc 06 §3.1).
 
 What it returns: the category, the user's total, the CRA line number, and a
@@ -212,6 +235,14 @@ i_periodic = (1 + annual_rate / 2) ^ (2 / payments_per_year) - 1
 Getting this wrong produces payment figures that are off by enough to be
 embarrassing but not obviously wrong — which is worse than a large error. It
 needs a dedicated test against a known lender amortization schedule.
+
+Implementation (`src/mortgage/engine.ts`): interest per payment is
+`roundCents(balance × i)`; the payment is rounded to the cent, so a
+rounding residual is cleared by a small final payment. Whether a lender folds
+it into the last scheduled payment instead is settled by the lender-schedule
+test. At renewal both baseline and scenario re-amortize over the baseline's
+remaining amortization, so they stay comparable. `project_mortgage` returns a
+yearly schedule by default (`schedule: full` for every payment).
 
 ### 5.2 `project_mortgage` outputs
 

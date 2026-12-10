@@ -329,8 +329,11 @@ Reads stored mortgage facts (entered via `upsert_account_facts`, not parsed).
 ### `project_mortgage`
 Deterministic amortization math. No recommendation.
 
-**Input:** `extra_monthly_cents?`, `lump_sum_cents?`, `lump_sum_date?`,
-`rate_at_renewal_percent?` (model supplies scenarios to compare)
+**Input:** `account_id?` (needed only with several mortgages), `extra_monthly_cents?`,
+`lump_sum_cents?`, `lump_sum_date?`, `rate_at_renewal_percent?` (model
+supplies scenarios to compare), `schedule?` ∈ `none`|`yearly`|`full`
+(default `yearly`). Also returns `prepayment_privilege_annual_cents` and
+`lump_sum_exceeds_annual_privilege`.
 
 **Returns:** `{ balance_at_term_end_cents, total_interest_to_term_cents,
 months_saved_vs_baseline, interest_saved_vs_baseline_cents, schedule: [...] }`
@@ -342,7 +345,9 @@ manually: utilities, property tax, insurance, phone.
 **Input:** `bill_id?`, `from?`, `to?`. Without `bill_id`, returns every bill
 with its latest amount; with it, the full amount history so the model can spot
 increases. (One tool with a filter rather than a list/history pair; see "Tool
-count discipline".)
+count discipline".) Bills are money-out rows in Mortgage/Rent, Property Tax,
+Utilities, Home Insurance, Auto Insurance and Childcare, grouped by payee.
+Manual bill entry is not in v1.
 
 ---
 
@@ -381,23 +386,42 @@ response fills them in and carries
 `staleness_days` (days since that `as_of_date`). The four `rules_data_*`
 fields are present in every response from this section, as doc 05 §1 requires.
 
+Also returned: `observed` (each contribution/withdrawal seen, from the
+registered account's own statements or from another account's description
+naming the plan; a pair seen from both sides counts once), `over_contributed`,
+`recontribution` (TFSA: `{ amount_cents, available_on }`, the January 1 after
+a withdrawal) and `notes`. RRSP contributions in the data file's
+`deduction_window_days` carry `attributable_to_years`. TFSA and FHSA figures
+are room on January 1 of the as_of year and are walked forward year by year;
+RRSP room is only computed for the year of the CRA figure.
+
 > **Design decision:** the server never *guesses* contribution room. Room
 > depends on lifetime history the server cannot see. It asks for the CRA figure
 > once (`upsert_account_facts`), then does arithmetic from there. Guessing
 > room is how a tool gets someone an over-contribution penalty.
 
 ### `get_resp_status`
-**Input:** `beneficiary_id?`
+**Input:** `beneficiary_id?`, `tax_year?`
 
 **Returns:** per beneficiary — contributions to date, lifetime contribution
 limit, CESG received to date, CESG lifetime maximum, current-year grant room,
 and `carry_forward_grant_room_cents`. Plus `contribution_for_max_grant_this_year_cents`:
 the arithmetic answer to "what do I need to put in to capture the full match",
-which is a calculation, not advice.
+which is a calculation, not advice. It is the smallest amount whose exact
+basic-grant share reaches this year's maximum, less contributions already
+seen this year. A family plan's contributions are never split between
+beneficiaries: they are reported under `family_plans` as unallocated.
+At the conditional ages (16–17) eligibility needs
+`cesg_age_16_17_condition_met`; the additional income-tested grant needs
+`family_net_income_cents` on the RESP account.
 
 ### `estimate_tax`
 **Input:** `tax_year`, `province` (default from config), `employment_income_cents`,
-`other_income_cents?`, `rrsp_deduction_cents?`, `credits?`
+`other_income_cents?`, `rrsp_deduction_cents?`,
+`additional_credit_amounts_cents?` (base amounts of other non-refundable
+credits). Out-of-scope inputs (`capital_gains_cents`, `dividend_income_cents`,
+`self_employment_income_cents`, `foreign_income_cents`,
+`pension_income_cents`) are accepted, excluded, and listed in `unsupported`
 
 **Returns:** federal and provincial tax, combined marginal and average rate,
 and `marginal_savings_per_1000_rrsp_cents`.
@@ -422,7 +446,13 @@ The escape hatch for everything not in a statement: mortgage terms, CRA-reported
 contribution room, RESP beneficiaries and their birth years, account nicknames,
 property assessed value.
 
-**Input:** `account_id`, `facts` (object), `source` ∈ `user_stated`|`document`
+**Input:** `account_id`, `facts` (object; `null` deletes a key), `source` ∈
+`user_stated`|`document`, `as_of_date?` (default today), `create_account?`
+(`institution`, `kind`, `mask?` — last 4 digits only), `nickname?`,
+`beneficiaries?` (RESP only: `label`, `birth_year`, statement figures,
+`cesg_age_16_17_condition_met`; `beneficiary_id` to update, `remove`).
+Fact keys are a closed registry (`src/facts/keys.ts`) with a type and the
+account kinds each applies to; an unknown key is rejected.
 **Returns:** the stored record plus `fields_updated`.
 
 Stored with `source` and `as_of_date` so the model can tell the user when a
@@ -435,8 +465,10 @@ number is getting stale.
 ### `get_net_worth`
 **Input:** `as_of?`
 **Returns:** assets and liabilities by account, total, and
-`excluded_accounts` — accounts with no recent balance, listed explicitly so a
-missing account never silently deflates the total.
+`excluded_accounts` — accounts with no balance within 62 days before `as_of`,
+listed explicitly so a missing account never silently deflates the total.
+Balances come from statements and from `balance_cents` stated with
+`upsert_account_facts`; `property_assessed_value_cents` counts as an asset.
 
 ---
 

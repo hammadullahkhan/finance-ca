@@ -1,0 +1,152 @@
+{
+  "tax_year": 2025,
+  "data_version": "2025.test",
+  "status": "verified",
+  "retrieved_from": "SYNTHETIC TEST DATA - not CRA figures",
+  "retrieved_on": "2025-01-01",
+  "verified_by": "test",
+  "sources": [],
+  "registered": {
+    "rrsp": {
+      "dollar_limit_cents": 3000000,
+      "earned_income_percent": 18,
+      "deduction_window_days": 60
+    },
+    "tfsa": {
+      "annual_limit_cents": 600000
+    },
+    "fhsa": {
+      "annual_limit_cents": 800000,
+      "lifetime_limit_cents": 4000000,
+      "carry_forward_max_cents": 800000
+    },
+    "resp": {
+      "lifetime_contribution_limit_cents": 5000000,
+      "cesg_basic_rate_percent": 20,
+      "cesg_annual_eligible_contribution_cents": 250000,
+      "cesg_annual_max_grant_cents": 100000,
+      "cesg_lifetime_max_cents": 720000,
+      "cesg_accrual_start_year": 1998,
+      "cesg_last_eligible_age": 17,
+      "cesg_conditional_ages": [
+        16,
+        17
+      ],
+      "cesg_condition": {
+        "min_total_before_cents": 200000,
+        "min_annual_cents": 10000,
+        "min_years": 4,
+        "before_age": 16
+      },
+      "additional_cesg": [
+        {
+          "max_family_income_cents": 5000000,
+          "extra_rate_percent": 20,
+          "on_first_contribution_cents": 50000
+        },
+        {
+          "max_family_income_cents": 10000000,
+          "extra_rate_percent": 10,
+          "on_first_contribution_cents": 50000
+        }
+      ],
+      "provincial_programs": {
+        "ON": {}
+      }
+    }
+  },
+  "tax": {
+    "federal": {
+      "brackets": [
+        {
+          "up_to_cents": 5000000,
+          "rate_percent": 10
+        },
+        {
+          "up_to_cents": 10000000,
+          "rate_percent": 20
+        },
+        {
+          "up_to_cents": null,
+          "rate_percent": 30
+        }
+      ],
+      "credit_rate_percent": 10,
+      "basic_personal_amount": {
+        "max_cents": 1500000,
+        "min_cents": 1300000,
+        "phase_out_from_cents": 15000000,
+        "phase_out_to_cents": 20000000
+      },
+      "employment_amount_cents": 100000
+    },
+    "provincial": {
+      "ON": {
+        "brackets": [
+          {
+            "up_to_cents": 5000000,
+            "rate_percent": 5
+          },
+          {
+            "up_to_cents": null,
+            "rate_percent": 10
+          }
+        ],
+        "credit_rate_percent": 5,
+        "basic_personal_amount": {
+          "max_cents": 1000000
+        },
+        "surtax": [
+          {
+            "over_basic_tax_cents": 500000,
+            "rate_percent": 20
+          }
+        ],
+        "health_premium": [
+          {
+            "over_income_cents": 2000000,
+            "base_cents": 0,
+            "rate_percent": 6,
+            "max_cents": 75000
+          }
+        ]
+      }
+    }
+  },
+  "deductions": [
+    {
+      "key": "childcare",
+      "categories": [
+        "Childcare"
+      ],
+      "cra_line": "TEST-1",
+      "description": "child care expenses",
+      "url": "https://example.test/childcare"
+    },
+    {
+      "key": "medical",
+      "categories": [
+        "Pharmacy",
+        "Dental",
+        "Vision",
+        "Practitioners"
+      ],
+      "cra_line": "TEST-2",
+      "description": "medical expenses",
+      "url": "https://example.test/medical"
+    },
+    {
+      "key": "donations",
+      "categories": [
+        "Donations"
+      ],
+      "cra_line": "TEST-3",
+      "description": "charitable donations",
+      "url": "https://example.test/donations"
+    }
+  ],
+  "medical_expense_threshold": {
+    "percent_of_net_income": 3,
+    "max_cents": 260000
+  }
+}

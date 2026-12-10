@@ -165,4 +165,26 @@ CREATE TABLE recurring_members (
 ) STRICT;
 `,
   },
+  {
+    version: 2,
+    description: "account_facts gains value_type 'int' (counts such as amortization months); RESP beneficiaries record the CESG age-16/17 condition",
+    sql: `
+CREATE TABLE account_facts_v2 (
+  account_id  TEXT NOT NULL REFERENCES accounts(account_id),
+  fact_key    TEXT NOT NULL,
+  fact_value  TEXT NOT NULL,
+  value_type  TEXT NOT NULL CHECK (value_type IN ('int_cents','int','percent','date','string','enum','bool')),
+  source      TEXT NOT NULL CHECK (source IN ('user_stated','document')),
+  as_of_date  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL,
+  PRIMARY KEY (account_id, fact_key),
+  ${DATE('as_of_date')}
+) STRICT;
+INSERT INTO account_facts_v2 SELECT * FROM account_facts;
+DROP TABLE account_facts;
+ALTER TABLE account_facts_v2 RENAME TO account_facts;
+
+ALTER TABLE resp_beneficiaries ADD COLUMN cesg_condition_met INTEGER CHECK (cesg_condition_met IS NULL OR cesg_condition_met IN (0,1));
+`,
+  },
 ];

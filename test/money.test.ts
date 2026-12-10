@@ -121,3 +121,13 @@ describe('sumCents / assertCents', () => {
     expect(() => assertCents(Number.NaN)).toThrow(MoneyError);
   });
 });
+
+describe('amountForPercentYield', () => {
+  it('returns the smallest amount whose exact share reaches the target', async () => {
+    const { amountForPercentYield } = await import('../src/money.js');
+    expect(amountForPercentYield(100000, 20)).toBe(500000);
+    expect(amountForPercentYield(1, 20)).toBe(5);
+    expect(amountForPercentYield(1000, 30)).toBe(3334);
+    expect(amountForPercentYield(0, 20)).toBe(0);
+  });
+});

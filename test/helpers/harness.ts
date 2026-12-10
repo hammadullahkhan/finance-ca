@@ -19,11 +19,11 @@ export interface Harness {
   putStatement: (relPath: string, content: string | Buffer) => string;
 }
 
-export async function createHarness(settings: Record<string, unknown> = {}): Promise<Harness> {
+export async function createHarness(settings: Record<string, unknown> = {}, opts: { rulesDir?: string } = {}): Promise<Harness> {
   const home = mkdtempSync(join(tmpdir(), 'mcf-test-'));
   mkdirSync(join(home, 'config'), { recursive: true });
   writeFileSync(join(home, 'config', 'settings.json'), JSON.stringify(settings));
-  const ctx = createApp(home, { dbPath: ':memory:', clock: () => '2026-12-10T00:00:00.000Z' });
+  const ctx = createApp(home, { dbPath: ':memory:', clock: () => '2026-12-10T00:00:00.000Z', ...opts });
 
   const server = createServer(ctx);
   const client = new Client({ name: 'test', version: '0' });

@@ -1,16 +1,19 @@
 import { seedDefaultRules } from './categorize/engine.js';
 import { loadConfig } from './config.js';
+import { loadRules } from './rules/loader.js';
 import type { AppContext } from './server/context.js';
 import { openDatabase, systemClock, type Clock } from './store/db.js';
 import { applySensitiveCategories, seedDefaultCategories } from './store/repositories/categories.js';
 
 /** Opens the database, seeds categories and applies settings. Used by index.ts and tests. */
-export function createApp(home: string, opts: { clock?: Clock; dbPath?: string } = {}): AppContext {
+export function createApp(home: string, opts: { clock?: Clock; dbPath?: string; rulesDir?: string } = {}): AppContext {
   const config = loadConfig(home);
   const clock = opts.clock ?? systemClock;
   const db = openDatabase(opts.dbPath ?? config.dbPath);
   seedDefaultCategories(db, clock);
   seedDefaultRules(db, clock);
   applySensitiveCategories(db, config.settings.sensitive_categories);
-  return { db, config, clock };
+  const rules = loadRules(opts.rulesDir);
+  for (const p of rules.problems) console.error(`rules data ${p.file} not loaded: ${p.error}`);
+  return { db, config, clock, rules };
 }

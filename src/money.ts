@@ -115,3 +115,37 @@ export function sumCents(values: Iterable<Cents>): Cents {
   }
   return assertCents(total, 'sum');
 }
+
+/**
+ * Smallest whole-cent amount whose exact `percent` share reaches `target`
+ * (no credit for rounding up). Used for "contribution that attracts the full
+ * grant": 20% of the answer is at least the grant, exactly.
+ */
+export function amountForPercentYield(target: Cents, percent: number): Cents {
+  assertCents(target, 'target');
+  if (target <= 0) return 0;
+  if (!(percent > 0)) throw new MoneyError(`percent must be positive, got ${percent}`);
+  const need = target * 100;
+  let c = Math.max(0, Math.floor(need / percent));
+  while (c * percent < need) c++;
+  while (c > 0 && (c - 1) * percent >= need) c--;
+  return c;
+}
+
+/**
+ * Level payment that amortizes `principal` over `periods` at `periodicRate`
+ * (a fraction per period), rounded to the cent. Zero rate divides evenly.
+ */
+export function annuityPayment(principal: Cents, periodicRate: number, periods: number): Cents {
+  assertCents(principal, 'principal');
+  if (!Number.isInteger(periods) || periods <= 0) throw new MoneyError(`periods must be a positive integer, got ${periods}`);
+  if (periodicRate === 0) return roundCents(principal / periods);
+  return roundCents((principal * periodicRate) / (1 - Math.pow(1 + periodicRate, -periods)));
+}
+
+/** money × (numerator / denominator), rounded once. For pro-rating (e.g. monthly → per-payment). */
+export function prorate(cents: Cents, numerator: number, denominator: number): Cents {
+  assertCents(cents);
+  if (denominator === 0) throw new MoneyError('prorate by zero');
+  return roundCents((cents * numerator) / denominator);
+}
