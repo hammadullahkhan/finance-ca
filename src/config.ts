@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 /**
  * config/settings.json (doc 06 §2.1). Every path is resolved against the
- * home directory: `--home <dir>`, else $CANADIAN_FINANCE_HOME, else cwd.
+ * home directory: `--home <dir>`, else $CANADIAN_FINANCE_HOME, else cwd (parsed in src/cli.ts).
  */
 export const SettingsSchema = z
   .object({
@@ -24,12 +24,6 @@ export interface ResolvedConfig {
   statementsDir: string;
   inboxDir: string;
   settings: Settings;
-}
-
-export function resolveHome(argv: readonly string[], env: NodeJS.ProcessEnv): string {
-  const i = argv.indexOf('--home');
-  const fromArg = i >= 0 ? argv[i + 1] : undefined;
-  return resolve(fromArg ?? env['CANADIAN_FINANCE_HOME'] ?? process.cwd());
 }
 
 export function loadConfig(home: string): ResolvedConfig {

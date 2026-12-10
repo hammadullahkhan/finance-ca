@@ -7,6 +7,7 @@ contract a major. Parser output changes also bump that parser's `version`.
 ## [Unreleased]
 
 ### Added
+- `--help` and `--version`; SECURITY.md (private vulnerability reporting).
 - Tangerine chequing CSV parser (`tangerine-chequing-csv`), PROVISIONAL like the other bank layouts.
 - Rules data for tax year 2027 (`src/rules/data/2027.json`), from canada.ca.
 - `additional_cesg_received_to_date_cents` on RESP beneficiaries (`upsert_account_facts`, `get_resp_status`).
@@ -24,6 +25,8 @@ contract a major. Parser output changes also bump that parser's `version`.
   response, same content.
 
 ### Fixed
+- A misspelt command-line option (e.g. `--hmoe`) was ignored and the server used the current
+  directory, creating a database there; unknown options now stop it with exit code 2.
 - RESP carry-forward room counted Additional CESG as used grant room; it now counts basic CESG only,
   and this year's Additional CESG is capped by the shared $7,200 lifetime limit.
 - The server reported version 0.0.0 to clients; it now reports the package version.

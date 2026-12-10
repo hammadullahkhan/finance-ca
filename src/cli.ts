@@ -1,0 +1,39 @@
+/**
+ * Command-line arguments. Strict: an unknown or mistyped flag is an error, so
+ * `--hmoe ~/finance` cannot silently fall back to the current directory and
+ * create a database there.
+ */
+import { resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+
+export const USAGE = `Usage: mcp-canadian-finance [--home <dir>]
+
+An MCP server over stdio, started by an MCP client such as Claude Desktop.
+It reads statements from <dir>/statements and keeps its database in <dir>/data.
+
+  --home <dir>   Data folder. Default: $CANADIAN_FINANCE_HOME, else the current directory.
+  --version, -v  Print the version and exit.
+  --help, -h     Print this help and exit.
+
+No network access at runtime.`;
+
+export type CliAction = { kind: 'run'; home: string } | { kind: 'help' } | { kind: 'version' } | { kind: 'error'; message: string };
+
+/** `args` are the arguments after the script (process.argv.slice(2)). */
+export function parseCli(args: readonly string[], env: NodeJS.ProcessEnv, cwd: string): CliAction {
+  let values: { home?: string | undefined; help?: boolean | undefined; version?: boolean | undefined };
+  try {
+    ({ values } = parseArgs({
+      args: [...args],
+      options: { home: { type: 'string' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' } },
+      strict: true,
+      allowPositionals: false,
+    }));
+  } catch (err) {
+    return { kind: 'error', message: err instanceof Error ? err.message : String(err) };
+  }
+  if (values.help) return { kind: 'help' };
+  if (values.version) return { kind: 'version' };
+  if (values.home === '') return { kind: 'error', message: '--home needs a directory' };
+  return { kind: 'run', home: resolve(cwd, values.home ?? env['CANADIAN_FINANCE_HOME'] ?? cwd) };
+}

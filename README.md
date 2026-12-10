@@ -77,7 +77,9 @@ finance/
 ```
 
 The folder is chosen with `--home <dir>`, or the `CANADIAN_FINANCE_HOME`
-environment variable, or else the current directory.
+environment variable, or else the current directory. An unknown or misspelt
+option stops the server rather than falling back to the current directory.
+`--help` and `--version` print and exit.
 
 When an upgrade changes the database layout, the server first copies the old
 database to `data/finance.db.pre-v<N>.bak` (same privacy as the database
@@ -203,7 +205,7 @@ Changes are listed in [CHANGELOG.md](./CHANGELOG.md).
 New banks and layout fixes are the most useful contributions. See
 [CONTRIBUTING.md](./CONTRIBUTING.md) and the
 [parser guide](./docs/parser-guide.md). Never put real financial data in an
-issue, a fixture or a commit.
+issue, a fixture or a commit. Security problems: see [SECURITY.md](./SECURITY.md).
 
 ## Licence
 

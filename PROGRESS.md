@@ -77,6 +77,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.13 File size cap `MAX_STATEMENT_BYTES` (50 MiB, `src/ingest/types.ts`): ingest refuses before reading; `list_pending_statements` marks `too_large` without reading or hashing. Doc 02 updated
 - [x] 5.14 Ingest profiled at 60,000 rows: half the time was re-preparing the row INSERT. `cachedStatement` (`src/store/db.ts`) prepares it once per database: 5.9 s → 2.8 s
 - [x] 5.15 `test/docs-drift.test.ts`: doc 02 has a section per registered tool naming every input parameter, and the README table lists exactly the registered tools. Fixed 10 undocumented parameters and a wrong Conventions claim (`list_potential_deductions` has no `include_transfers`)
+- [x] 5.16 CLI (`src/cli.ts`, node:util parseArgs, strict): `--help`, `--version`; unknown options exit 2 instead of silently using the current directory. SECURITY.md (private reporting; never attach real data), shipped in the package
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user
