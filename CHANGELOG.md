@@ -29,6 +29,9 @@ contract a major. Parser output changes also bump that parser's `version`.
   response, same content.
 
 ### Fixed
+- Transfer pairing depended on ingest order: a pair made while only two candidates existed was
+  kept after a later statement made it ambiguous, so the same files gave different results in a
+  different order. Pairing is now recomputed over all rows on every run.
 - Repeating `upsert_account_facts` with a beneficiary given by label and birth year failed
   ("already exists"), although the tool is announced as idempotent; it now updates that beneficiary.
 - A full account or card number could be stored and shown: in an OFX failed row holding a

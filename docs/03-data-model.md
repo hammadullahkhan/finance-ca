@@ -219,7 +219,11 @@ twice, once as a chequing outflow and once as each purchase on the card.
    so two unrelated equal amounts are never paired. A pair takes the category
    Credit Card Payment when either side is a card, else Transfers, unless a
    rule already categorized it. Pairing re-runs after every ingest and every
-   applied rule; replacing a batch unpairs its partners first.
+   applied rule; replacing a batch unpairs its partners first. Each run undoes
+   every earlier pair and matches over all rows at once, so the result does not
+   depend on the order statements were ingested in (a pair made when only two
+   candidates existed is undone once a third makes it ambiguous). There is no
+   tie-break by bank or by nearest date: that would be a guess.
 2. **`rule:<id>`** — a categorization rule assigns a category whose
    `is_transfer = 1` (Transfers, Credit Card Payment, Investments). This covers
    a payment to an account that has not been ingested yet, such as the card

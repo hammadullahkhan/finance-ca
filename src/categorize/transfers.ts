@@ -9,7 +9,13 @@
  *   - at least one side must look like a transfer: a transfer category from a
  *     rule, or transfer wording in the bank description;
  *   - the match must be unique in both directions; ambiguous candidates are
- *     left alone and counted, never guessed.
+ *     left alone and counted, never guessed (no "same bank" or "nearest date"
+ *     tie-break: an unpaired transfer is still excluded from spending by its
+ *     rule, while a wrong pair would be a false statement).
+ *
+ * Pairing is recomputed over ALL rows on every run (earlier pairs are undone
+ * first), so the result depends only on the data, never on the order the
+ * statements were ingested in.
  */
 import { daysBetween } from '../ingest/dates.js';
 import type { DB } from '../store/db.js';
@@ -34,12 +40,37 @@ export interface TransferReport {
   ambiguous: number;
 }
 
+/**
+ * Undo every pair the detector made, restoring what the category rules alone
+ * say: a rule that put the row in a transfer category marks it a transfer
+ * (transfer_source = its category_source, as the categorizer does); a category
+ * the detector filled in goes.
+ */
+function undoPairs(db: DB): void {
+  db.prepare(
+    `UPDATE transactions SET
+       transfer_pair_id = NULL,
+       category = CASE WHEN category_source = 'transfer:paired' THEN NULL ELSE category END,
+       is_transfer = CASE WHEN category_source <> 'transfer:paired' AND category IN (SELECT name FROM categories WHERE is_transfer = 1) THEN 1 ELSE 0 END,
+       transfer_source = CASE WHEN category_source <> 'transfer:paired' AND category IN (SELECT name FROM categories WHERE is_transfer = 1) THEN category_source ELSE NULL END,
+       category_source = CASE WHEN category_source = 'transfer:paired' THEN NULL ELSE category_source END
+     WHERE transfer_source = 'paired'`,
+  ).run();
+}
+
 export function detectTransfers(db: DB): TransferReport {
+  return db.transaction(() => {
+    undoPairs(db);
+    return pairAll(db);
+  })();
+}
+
+function pairAll(db: DB): TransferReport {
   const rows = db
     .prepare(
       `SELECT t.id, t.account_id, a.kind, t.txn_date, t.amount_cents, t.raw_description, t.category, t.is_transfer
        FROM transactions t JOIN accounts a ON a.account_id = t.account_id
-       WHERE t.transfer_pair_id IS NULL AND t.amount_cents <> 0`,
+       WHERE t.amount_cents <> 0`,
     )
     .all() as Row[];
 
@@ -63,12 +94,13 @@ export function detectTransfers(db: DB): TransferReport {
     for (const o of g.out) {
       const forO = g.in.filter((i) => fits(o, i));
       if (forO.length === 0) continue;
-      const only = forO[0];
-      if (forO.length > 1 || !only || g.out.filter((o2) => fits(o2, only)).length > 1) {
+      const i = forO[0];
+      // Unique both ways: o fits only i, and i fits only o.
+      if (forO.length > 1 || !i || g.out.filter((o2) => fits(o2, i)).length > 1) {
         ambiguous++;
         continue;
       }
-      pairs.push([o, only]);
+      pairs.push([o, i]);
     }
   }
 
@@ -78,12 +110,10 @@ export function detectTransfers(db: DB): TransferReport {
        category_source = CASE WHEN category IS NULL THEN 'transfer:paired' ELSE category_source END
      WHERE id = ?`,
   );
-  db.transaction(() => {
-    for (const [o, i] of pairs) {
-      const cat = o.kind === 'credit_card' || i.kind === 'credit_card' ? 'Credit Card Payment' : 'Transfers';
-      update.run(i.id, cat, o.id);
-      update.run(o.id, cat, i.id);
-    }
-  })();
+  for (const [o, i] of pairs) {
+    const cat = o.kind === 'credit_card' || i.kind === 'credit_card' ? 'Credit Card Payment' : 'Transfers';
+    update.run(i.id, cat, o.id);
+    update.run(o.id, cat, i.id);
+  }
   return { paired: pairs.length, ambiguous };
 }
