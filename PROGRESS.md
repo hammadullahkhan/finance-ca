@@ -86,6 +86,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.22 Order-independence sweep (`test/order-independence.test.ts`): 12 statements from 6 banks in 4 orders store identical results. Found: transfer pairing was incremental and order-dependent — now undone and recomputed over all rows each run (60k-row ingest 2.8 → 3.1 s). Tie-breaks (same bank, nearest date) were tried and dropped as guesses
 - [x] 5.23 Replace sweep (same file): a statement replaced via `replace_batch_id` leaves the database identical to one that only ever saw the corrected file — passed first time
 - [x] 5.24 Overlapping-export sweep (`test/overlapping-exports.test.ts`): 4 months of TD history as one file vs overlapping slices in 4 orders, with identical same-day purchases on the overlap days — same transactions, recurring, spending, cash flow; month-end balances agree. A non-matching overlap is refused. Passed first time
+- [x] 5.25 Cross-tool consistency (`test/cross-tool-consistency.test.ts`): 12 accounts across 6 banks plus a pharmacy account; for each account and both transfer settings, spending (all 5 group_by, in/out/both) = cash flow, rows sum to the net, month/quarter/year agree. Passed first time
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user

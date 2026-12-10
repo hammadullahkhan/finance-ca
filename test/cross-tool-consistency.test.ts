@@ -1,0 +1,79 @@
+/**
+ * Tools computed separately must not contradict each other: the model is
+ * entitled to combine their numbers. Over a multi-bank data set with
+ * transfers and a sensitive category, for every account filter and with and
+ * without transfers: spending totals equal cash-flow totals, every group_by
+ * gives the same grand total, the individual rows sum to it, and month,
+ * quarter and year cash flow agree.
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { createHarness } from './helpers/harness.js';
+
+const F = join(import.meta.dirname, 'fixtures');
+const FILES = [
+  'td-chequing-csv/typical.csv',
+  'td-credit-card-csv/typical.csv',
+  'bank-csv/rbc/chequing.csv',
+  'bank-csv/rbc/visa.csv',
+  'bank-csv/cibc/chequing.csv',
+  'bank-csv/cibc/visa.csv',
+  'bank-csv/bmo/chequing.csv',
+  'bank-csv/bmo/mastercard.csv',
+  'bank-csv/scotiabank/chequing.csv',
+  'bank-csv/scotiabank/card.csv',
+  'bank-csv/tangerine/chequing.csv',
+];
+const PHARMACY = '11/05/2026,REXALL #1234 TORONTO ON,42.50,,957.50\n11/20/2026,REXALL #1234 TORONTO ON,,10.00,967.50\n';
+
+type Sum = { grand_total_cents: number };
+type Cash = { total: { inflow_cents: number; outflow_cents: number; net_cents: number }; periods: { inflow_cents: number; outflow_cents: number }[] };
+type Txns = { transactions: { amount_cents: number }[]; truncated: boolean };
+
+describe('cross-tool consistency', () => {
+  it('spending, cash flow and individual rows agree for every account and transfer setting', async () => {
+    const h = await createHarness();
+    for (const rel of FILES) {
+      const name = rel.replace(/\//g, '-').replace('bank-csv-', '');
+      const r = (await h.call('ingest_statement', { path: h.putStatement(name, readFileSync(join(F, rel))) })) as { status: string };
+      expect(r.status, rel).toBe('ok');
+    }
+    // A second TD chequing account holding a pharmacy charge and refund (sensitive category).
+    await h.call('upsert_account_facts', { account_id: 'td-chequing-health', create_account: { institution: 'TD', kind: 'chequing', mask: '0009' }, facts: {} });
+    const ph = (await h.call('ingest_statement', { path: h.putStatement('td-chequing-2.csv', PHARMACY), bank: 'TD', format: 'chequing_csv', account_id: 'td-chequing-health' })) as { status: string };
+    expect(ph.status).toBe('ok');
+    const accounts = ((await h.call('list_accounts')) as { accounts: { account_id: string }[] }).accounts.map((a) => a.account_id);
+    expect(accounts.length).toBeGreaterThanOrEqual(12);
+
+    const range = { from: '2026-01-01', to: '2026-12-31' };
+    const problems: string[] = [];
+    const eq = (label: string, a: number, b: number): void => {
+      if (a !== b) problems.push(`${label}: ${a} vs ${b}`);
+    };
+    for (const include_transfers of [false, true]) {
+      for (const ids of [undefined, ...accounts.map((x) => [x])]) {
+        const f = { ...range, include_transfers, ...(ids ? { account_ids: ids } : {}) };
+        const tag = `${ids?.[0] ?? 'all'} transfers=${include_transfers}`;
+        const cash = (await h.call('get_cash_flow', { ...f, granularity: 'month' })) as Cash;
+        const spend = async (direction: string, group_by: string): Promise<number> =>
+          ((await h.call('get_spending_summary', { ...f, direction, group_by })) as Sum).grand_total_cents;
+        for (const g of ['month', 'category', 'merchant', 'account', 'month_category']) {
+          eq(`${tag} out/${g} vs cash outflow`, await spend('out', g), cash.total.outflow_cents);
+          eq(`${tag} in/${g} vs cash inflow`, await spend('in', g), cash.total.inflow_cents);
+          eq(`${tag} both/${g} vs cash net`, await spend('both', g), cash.total.net_cents);
+        }
+        const rows = (await h.call('query_transactions', { ...f, direction: 'both', limit: 1000 })) as Txns;
+        expect(rows.truncated).toBe(false);
+        eq(`${tag} rows vs cash net`, rows.transactions.reduce((s, t) => s + t.amount_cents, 0), cash.total.net_cents);
+        for (const granularity of ['quarter', 'year']) {
+          const c = (await h.call('get_cash_flow', { ...f, granularity })) as Cash;
+          eq(`${tag} ${granularity} inflow`, c.total.inflow_cents, cash.total.inflow_cents);
+          eq(`${tag} ${granularity} outflow`, c.total.outflow_cents, cash.total.outflow_cents);
+        }
+        eq(`${tag} month periods sum`, cash.periods.reduce((s, p) => s + p.inflow_cents + p.outflow_cents, 0), cash.total.net_cents);
+      }
+    }
+    expect(problems).toEqual([]);
+  }, 60_000);
+});

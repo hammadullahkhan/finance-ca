@@ -21,6 +21,7 @@ contract a major. Parser output changes also bump that parser's `version`.
 - Parser robustness test: every parser against mutated copies of every fixture (`test/parsers/robustness.test.ts`).
 - Docs drift test: doc 02 and the README must match the registered tools and their parameters.
 - Privacy sweep: every tool, default arguments, no health merchant; with `redact_merchants`, no merchant at all.
+- Invariant tests: write tools idempotent, ingest order-independent, replace = fresh, overlapping exports = one export, spending = cash flow = rows.
 - Tool-input probe: every tool against boundary and adversarial arguments (`test/tool-inputs.test.ts`).
 
 ### Changed
