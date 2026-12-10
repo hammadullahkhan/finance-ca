@@ -164,7 +164,12 @@ Full detail for a past batch, including every row that failed to parse.
 
 ### `get_balance_history`
 **Input:** `account_id`, `from?`, `to?`
-**Returns:** array of `{ date, balance_cents }` from statement closing balances.
+**Returns:** `{ account_id, balances: [{ date, balance_cents, balance_display, source }] }`, oldest
+first. `source` is `statement` (a closing balance printed on a statement),
+`statement_month_end` (a month end inside a statement whose balances reconcile:
+its closing balance minus every amount dated after that day), or `user_stated`
+(`upsert_account_facts`). A multi-month export therefore gives one point per
+month, not one per file.
 
 ### `get_coverage_gaps`
 Reports months with no ingested statement per account. Prevents the model from

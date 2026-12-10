@@ -7,6 +7,9 @@ contract a major. Parser output changes also bump that parser's `version`.
 ## [Unreleased]
 
 ### Added
+- Month-end balances inside a reconciled statement, derived from its closing balance
+  (`get_balance_history` source `statement_month_end`; migration 5). A 12-month export now gives
+  12 points instead of 1, and `get_net_worth` at a past month end uses them.
 - `--help` and `--version`; SECURITY.md (private vulnerability reporting).
 - Tangerine chequing CSV parser (`tangerine-chequing-csv`), PROVISIONAL like the other bank layouts.
 - Rules data for tax year 2027 (`src/rules/data/2027.json`), from canada.ca.

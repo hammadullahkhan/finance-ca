@@ -106,7 +106,7 @@ CREATE TABLE balances (
   account_id        TEXT NOT NULL REFERENCES accounts(account_id),
   as_of_date        TEXT NOT NULL,
   balance_cents     INTEGER NOT NULL,
-  source            TEXT NOT NULL,           -- 'statement' | 'user_stated'
+  source            TEXT NOT NULL,           -- 'statement' | 'statement_month_end' (derived, reconciled batches only; migration 5) | 'user_stated'
   batch_id          TEXT REFERENCES ingest_batches(batch_id),
   PRIMARY KEY (account_id, as_of_date, source)
 );

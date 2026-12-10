@@ -138,8 +138,9 @@ export const getCoverageGapsTool = defineTool({
 export const getBalanceHistoryTool = defineTool({
   name: 'get_balance_history',
   description:
-    'Returns the balance of one account over time, from statement closing balances (and balances you stated), oldest ' +
-    'first. Card and loan balances owed are negative.',
+    'Returns the balance of one account over time, oldest first: statement closing balances (source "statement"), ' +
+    'month ends inside a reconciled statement derived from its closing balance ("statement_month_end"), and balances ' +
+    'you stated ("user_stated"). Card and loan balances owed are negative.',
   inputSchema: {
     account_id: z.string(),
     ...rangeInput,
@@ -150,7 +151,7 @@ export const getBalanceHistoryTool = defineTool({
       .prepare(
         `SELECT as_of_date, balance_cents, source FROM balances
          WHERE account_id = ? AND (? IS NULL OR as_of_date >= ?) AND (? IS NULL OR as_of_date <= ?)
-         ORDER BY as_of_date, source`,
+         ORDER BY as_of_date, CASE source WHEN 'statement' THEN 0 WHEN 'statement_month_end' THEN 1 ELSE 2 END`,
       )
       .all(a.account_id, a.from ?? null, a.from ?? null, a.to ?? null, a.to ?? null) as { as_of_date: string; balance_cents: number; source: string }[];
     return {

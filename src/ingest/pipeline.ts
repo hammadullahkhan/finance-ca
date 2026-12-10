@@ -18,6 +18,7 @@ import { insertTransaction, naturalKeysInRange } from '../store/repositories/tra
 import { sumCents } from '../money.js';
 import type { DateRange, Institution, StatementFormat } from '../types.js';
 import { naturalKeys, sha256 } from './natural-key.js';
+import { monthEndBalances } from './month-ends.js';
 import { resolveStatementPath } from './paths.js';
 import { FORMATS_FOR_KIND, PARSERS, resolveParser } from './registry.js';
 import { extractPdfLayout, isPdf } from './pdf/layout.js';
@@ -312,6 +313,11 @@ export async function ingestStatement(
 
     if (parsed.period && parsed.closingBalanceCents !== null) {
       upsertStatementBalance(ctx.db, accountId, parsed.period.to, parsed.closingBalanceCents, batchId);
+      if (reconciles === true) {
+        for (const m of monthEndBalances(parsed.period, parsed.closingBalanceCents, parsed.rows)) {
+          upsertStatementBalance(ctx.db, accountId, m.date, m.balanceCents, batchId, 'statement_month_end');
+        }
+      }
     }
   })();
 

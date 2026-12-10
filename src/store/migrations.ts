@@ -230,4 +230,23 @@ ALTER TABLE resp_beneficiaries ADD COLUMN additional_cesg_received_to_date_cents
   CHECK (additional_cesg_received_to_date_cents IS NULL OR additional_cesg_received_to_date_cents >= 0);
 `,
   },
+  {
+    version: 5,
+    description: "balances.source may be 'statement_month_end': month ends inside a reconciled statement, derived from its closing balance",
+    rebuildsTables: true,
+    sql: `
+CREATE TABLE balances_v5 (
+  account_id     TEXT NOT NULL REFERENCES accounts(account_id),
+  as_of_date     TEXT NOT NULL,
+  balance_cents  INTEGER NOT NULL,
+  source         TEXT NOT NULL CHECK (source IN ('statement','statement_month_end','user_stated')),
+  batch_id       TEXT REFERENCES ingest_batches(batch_id),
+  PRIMARY KEY (account_id, as_of_date, source),
+  ${DATE('as_of_date')}
+) STRICT;
+INSERT INTO balances_v5 SELECT * FROM balances;
+DROP TABLE balances;
+ALTER TABLE balances_v5 RENAME TO balances;
+`,
+  },
 ];
