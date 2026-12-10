@@ -85,6 +85,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.21 Idempotency sweep (`test/idempotency.test.ts`): each write tool called twice leaves every table unchanged. Found: a beneficiary given by label + birth year failed on repeat — now updates it
 - [x] 5.22 Order-independence sweep (`test/order-independence.test.ts`): 12 statements from 6 banks in 4 orders store identical results. Found: transfer pairing was incremental and order-dependent — now undone and recomputed over all rows each run (60k-row ingest 2.8 → 3.1 s). Tie-breaks (same bank, nearest date) were tried and dropped as guesses
 - [x] 5.23 Replace sweep (same file): a statement replaced via `replace_batch_id` leaves the database identical to one that only ever saw the corrected file — passed first time
+- [x] 5.24 Overlapping-export sweep (`test/overlapping-exports.test.ts`): 4 months of TD history as one file vs overlapping slices in 4 orders, with identical same-day purchases on the overlap days — same transactions, recurring, spending, cash flow; month-end balances agree. A non-matching overlap is refused. Passed first time
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user
