@@ -77,11 +77,13 @@ interface Table {
 
 function readTable(input: ParserInput, layout: Layout, limitBytes?: number): Table {
   const text = (limitBytes ? input.bytes.subarray(0, limitBytes) : input.bytes).toString('utf8');
-  const records = parse(text, { raw: true, info: true, relax_column_count: true, skip_empty_lines: true, bom: true, relax_quotes: true }) as unknown as {
-    record: string[];
-    raw: string;
-    info: { lines: number };
-  }[];
+  let records: { record: string[]; raw: string; info: { lines: number } }[];
+  try {
+    records = parse(text, { raw: true, info: true, relax_column_count: true, skip_empty_lines: true, bom: true, relax_quotes: true }) as unknown as typeof records;
+  } catch (err) {
+    // csv-parse throws its own CsvError (e.g. an unclosed quote); refuse the file in plain words.
+    throw new Error(`file is not valid CSV: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
+  }
   let start = 0;
   if (layout.preambleUntil) {
     const i = records.findIndex((r) => layout.preambleUntil?.test(r.record.join(',')));

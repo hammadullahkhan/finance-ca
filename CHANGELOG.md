@@ -10,6 +10,7 @@ contract a major. Parser output changes also bump that parser's `version`.
 - Rules data for tax year 2027 (`src/rules/data/2027.json`), from canada.ca.
 - `additional_cesg_received_to_date_cents` on RESP beneficiaries (`upsert_account_facts`, `get_resp_status`).
 - End-to-end test of the built server over real stdio (`npm run test:e2e`, run in CI).
+- Parser robustness test: every parser against mutated copies of every fixture (`test/parsers/robustness.test.ts`).
 
 ### Fixed
 - RESP carry-forward room counted Additional CESG as used grant room; it now counts basic CESG only,
@@ -17,6 +18,8 @@ contract a major. Parser output changes also bump that parser's `version`.
 - The server reported version 0.0.0 to clients; it now reports the package version.
 - Write tools now carry `idempotentHint: true`.
 - `find_anomalies` was quadratic in the history size (124 s at 60,000 rows); now 0.4 s, same output.
+- The RBC, Scotiabank, BMO and CIBC CSV parsers let the CSV library's own error escape on a file
+  with an unclosed quote; they now refuse it as "file is not valid CSV", like the TD parsers.
 
 ## [0.1.0] — not yet published
 
