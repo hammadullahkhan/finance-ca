@@ -1,0 +1,5 @@
+Transaction date,Transaction,Name,Memo,Amount
+12/1/2026,DEBIT,"SAMPLE CAFE, KING ST",Interac Purchase,-4.50
+12/2/2026,CREDIT,"INTERNET DEPOSIT FROM ""EXAMPLE""",Transfer,100.00
+12/2/2026,DEBIT,SAMPLE CAFE,Interac Purchase,-4.50
+12/31/2026,OTHER,Interest Paid,,0.00

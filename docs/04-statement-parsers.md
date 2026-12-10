@@ -103,10 +103,13 @@ contribution. "—" means not planned.
 | Scotiabank | 4.3 | post-v1 | 4.3 | post-v1 |
 | BMO | 4.5 | post-v1 | 4.5 | post-v1 |
 | CIBC | 4.5 | post-v1 | 4.5 | post-v1 |
-| Tangerine | post-v1 | — | — | — |
+| Tangerine | post-v1 (built 2026-12-10) | — | — | — |
 | Generic OFX/QFX | 4.4 (all account kinds) | — | — | — |
 
-Status (2026-12-10): all of the above through 4.5 are implemented. Every bank
+Status (2026-12-10): all of the above through 4.5 are implemented, and Tangerine
+chequing CSV (`Transaction date,Transaction,Name,Memo,Amount`, signed amounts).
+Its file names no account and no account type, so every Tangerine file is read
+as chequing. Every bank
 layout except OFX is **PROVISIONAL** (from memory): RBC/Scotiabank/BMO/CIBC
 layouts live in `src/ingest/parsers/banks.ts` on a shared column-mapped reader
 (`shared/mapped-csv.ts`), so correcting one after seeing a real export is a

@@ -1,0 +1,42 @@
+{
+  "accountHint": {
+    "institution": "Tangerine",
+    "kind": "chequing"
+  },
+  "period": {
+    "from": "2026-12-01",
+    "to": "2026-12-31"
+  },
+  "periodSource": "derived_from_rows",
+  "openingBalanceCents": null,
+  "closingBalanceCents": null,
+  "rows": [
+    {
+      "txnDate": "2026-12-01",
+      "amountCents": -450,
+      "rawDescription": "SAMPLE CAFE, KING ST Interac Purchase",
+      "line": 2
+    },
+    {
+      "txnDate": "2026-12-02",
+      "amountCents": 10000,
+      "rawDescription": "INTERNET DEPOSIT FROM \"EXAMPLE\" Transfer",
+      "line": 3
+    },
+    {
+      "txnDate": "2026-12-02",
+      "amountCents": -450,
+      "rawDescription": "SAMPLE CAFE Interac Purchase",
+      "line": 4
+    },
+    {
+      "txnDate": "2026-12-31",
+      "amountCents": 0,
+      "rawDescription": "Interest Paid",
+      "line": 5
+    }
+  ],
+  "failedRows": [],
+  "warnings": [],
+  "reconciliation": "not_possible"
+}

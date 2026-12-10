@@ -1,5 +1,6 @@
 /**
- * RBC, Scotiabank, BMO and CIBC CSV exports (doc 04 §3, tasks 4.3 and 4.5).
+ * RBC, Scotiabank, BMO, CIBC and Tangerine CSV exports (doc 04 §3, tasks 4.3 and 4.5;
+ * Tangerine chequing was post-v1).
  *
  * Format status: PROVISIONAL. Every layout below is from memory of these
  * banks' exports, not from a real file. Confirm each against a real export
@@ -87,6 +88,17 @@ const CIBC_CARD: Layout = {
   impliedKind: () => 'credit_card',
 };
 
+// Tangerine chequing: Transaction date,Transaction,Name,Memo,Amount   (signed amounts; Transaction is DEBIT/CREDIT/OTHER).
+// No account number or account type in the file: every file is read as chequing, and a savings export would be too.
+const TANGERINE: Layout = {
+  institution: 'Tangerine',
+  headers: { date: ['Transaction date'], description: ['Name'], amount: ['Amount'] },
+  descriptionExtra: ['Memo'],
+  dateFormat: 'mdy',
+  amountSign: 'as_is',
+  impliedKind: () => 'chequing',
+};
+
 export const rbcChequingCsv = mappedCsvParser({ id: 'rbc-chequing-csv', version: 1, format: 'chequing_csv', kinds: ['chequing', 'savings'], layout: RBC, filenameHint: BANK_NAME });
 export const rbcCreditCardCsv = mappedCsvParser({ id: 'rbc-credit-card-csv', version: 1, format: 'credit_card_csv', kinds: ['credit_card'], layout: RBC, filenameHint: CARD_NAME });
 export const scotiaChequingCsv = mappedCsvParser({ id: 'scotiabank-chequing-csv', version: 1, format: 'chequing_csv', kinds: ['chequing'], layout: SCOTIA_BANK, filenameHint: BANK_NAME });
@@ -94,6 +106,7 @@ export const scotiaCreditCardCsv = mappedCsvParser({ id: 'scotiabank-credit-card
 export const bmoChequingCsv = mappedCsvParser({ id: 'bmo-chequing-csv', version: 1, format: 'chequing_csv', kinds: ['chequing'], layout: BMO_BANK, filenameHint: BANK_NAME });
 export const bmoCreditCardCsv = mappedCsvParser({ id: 'bmo-credit-card-csv', version: 1, format: 'credit_card_csv', kinds: ['credit_card'], layout: BMO_CARD, filenameHint: CARD_NAME });
 export const cibcChequingCsv = mappedCsvParser({ id: 'cibc-chequing-csv', version: 1, format: 'chequing_csv', kinds: ['chequing'], layout: CIBC_BANK, filenameHint: BANK_NAME });
+export const tangerineChequingCsv = mappedCsvParser({ id: 'tangerine-chequing-csv', version: 1, format: 'chequing_csv', kinds: ['chequing'], layout: TANGERINE, filenameHint: BANK_NAME });
 export const cibcCreditCardCsv = mappedCsvParser({ id: 'cibc-credit-card-csv', version: 1, format: 'credit_card_csv', kinds: ['credit_card'], layout: CIBC_CARD, filenameHint: CARD_NAME });
 
 export const BANK_CSV_PARSERS = [
@@ -105,4 +118,5 @@ export const BANK_CSV_PARSERS = [
   bmoCreditCardCsv,
   cibcChequingCsv,
   cibcCreditCardCsv,
+  tangerineChequingCsv,
 ] as const;

@@ -1,0 +1,5 @@
+Transaction date,Transaction,Name,Memo,Amount
+11/1/2026,CREDIT,PAYROLL SAMPLE EMPLOYER,Direct Deposit,2150.00
+11/3/2026,DEBIT,FAKE GROCER #12,Interac Purchase,-87.45
+11/10/2026,DEBIT,EXAMPLE CARD PAYMENT,Bill Payment,-640.25
+11/30/2026,OTHER,Interest Paid,,0.42

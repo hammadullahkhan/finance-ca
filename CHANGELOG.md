@@ -7,6 +7,7 @@ contract a major. Parser output changes also bump that parser's `version`.
 ## [Unreleased]
 
 ### Added
+- Tangerine chequing CSV parser (`tangerine-chequing-csv`), PROVISIONAL like the other bank layouts.
 - Rules data for tax year 2027 (`src/rules/data/2027.json`), from canada.ca.
 - `additional_cesg_received_to_date_cents` on RESP beneficiaries (`upsert_account_facts`, `get_resp_status`).
 - Before migrating an existing database, the server writes a consistent copy to

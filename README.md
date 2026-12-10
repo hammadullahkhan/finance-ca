@@ -34,6 +34,7 @@ Personal-finance tooling is mostly built for the US. Canadians get weak support 
 | Scotiabank | yes | yes | — |
 | BMO | yes | yes | — |
 | CIBC | yes | yes | — |
+| Tangerine | yes (also read for savings exports, as chequing) | — | — |
 | Any bank | OFX / QFX download (chequing, savings, card, line of credit) | | |
 
 > **Provisional layouts.** Every bank layout except OFX was written without a

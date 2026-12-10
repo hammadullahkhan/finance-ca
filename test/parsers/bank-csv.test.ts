@@ -1,5 +1,5 @@
 /**
- * RBC, Scotiabank, BMO and CIBC CSV parsers (tasks 4.3 / 4.5). All layouts are
+ * RBC, Scotiabank, BMO, CIBC and Tangerine CSV parsers (tasks 4.3 / 4.5). All layouts are
  * PROVISIONAL (from memory); the fixtures are synthetic and follow the same
  * assumed layouts, so these tests pin behaviour, not the banks' real formats.
  */
@@ -38,6 +38,8 @@ const TYPICAL: Case[] = [
   { file: 'bmo/mastercard.csv', parser: 'bmo-credit-card-csv', hint: { institution: 'BMO', kind: 'credit_card', mask: '0000' }, amounts: [-1699, 50000, -2375], firstDescription: 'EXAMPLE STREAMING SVC', period: { from: '2026-11-20', to: '2026-11-30' } },
   { file: 'cibc/chequing.csv', parser: 'cibc-chequing-csv', hint: { institution: 'CIBC', kind: 'chequing' }, amounts: [215000, -8745, -64025], firstDescription: 'PAYROLL SAMPLE EMPLOYER', period: { from: '2026-11-01', to: '2026-11-10' } },
   { file: 'cibc/visa.csv', parser: 'cibc-credit-card-csv', hint: { institution: 'CIBC', kind: 'credit_card', mask: '0000' }, amounts: [-1699, 64025, -1240], firstDescription: 'EXAMPLE STREAMING SVC', period: { from: '2026-11-20', to: '2026-12-01' } },
+  { file: 'tangerine/chequing.csv', parser: 'tangerine-chequing-csv', hint: { institution: 'Tangerine', kind: 'chequing' }, amounts: [215000, -8745, -64025, 42], firstDescription: 'PAYROLL SAMPLE EMPLOYER Direct Deposit', period: { from: '2026-11-01', to: '2026-11-30' } },
+  { file: 'tangerine/edge-quoted.csv', parser: 'tangerine-chequing-csv', hint: { institution: 'Tangerine', kind: 'chequing' }, amounts: [-450, 10000, -450, 0], firstDescription: 'SAMPLE CAFE, KING ST Interac Purchase', period: { from: '2026-12-01', to: '2026-12-31' } },
 ];
 
 describe.each(TYPICAL)('$parser: $file', (c) => {
@@ -83,6 +85,13 @@ describe('edge cases', () => {
     expect(() => byId('rbc-chequing-csv').parse({ bytes: Buffer.from(text), filename: 'x.csv' })).toThrow(/2 accounts \(ending 0000, 0009\)/);
   });
 
+  it('Tangerine: quoted names keep their commas and quotes; no other bank claims the file', () => {
+    const r = byId('tangerine-chequing-csv').parse(load('tangerine/edge-quoted.csv'));
+    expect(r.rows[1]?.rawDescription).toBe('INTERNET DEPOSIT FROM "EXAMPLE" Transfer');
+    for (const p of BANK_CSV_PARSERS) if (p.id !== 'tangerine-chequing-csv') expect(p.detect(load('tangerine/chequing.csv')).confidence).toBe(0);
+    expect(resolveParser(load('tangerine/chequing.csv'), {}, BANK_CSV_PARSERS)).toMatchObject({ kind: 'ok', parser: { id: 'tangerine-chequing-csv' } });
+  });
+
   it('an RBC file mixing chequing and card rows is refused', () => {
     const text = readFileSync(join(FIXTURES, 'rbc/chequing.csv'), 'utf8') + 'Visa,4500XXXXXXXX0000,11/13/2026,,"OTHER","",-1.00,\n';
     expect(() => byId('rbc-chequing-csv').parse({ bytes: Buffer.from(text), filename: 'x.csv' })).toThrow(/mixes account types/);
@@ -94,6 +103,7 @@ const MALFORMED: { file: string; parser: string; good: number; failed: [number, 
   { file: 'scotiabank/malformed.csv', parser: 'scotiabank-credit-card-csv', good: 1, failed: [[2, /invalid date/], [3, /blank amount/]] },
   { file: 'bmo/malformed.csv', parser: 'bmo-chequing-csv', good: 1, failed: [[3, /invalid date/], [4, /invalid date/], [5, /blank amount/]] },
   { file: 'cibc/malformed.csv', parser: 'cibc-chequing-csv', good: 1, failed: [[2, /exactly one/], [3, /exactly one/], [4, /invalid date/]] },
+  { file: 'tangerine/malformed.csv', parser: 'tangerine-chequing-csv', good: 1, failed: [[3, /invalid date/], [4, /blank amount/], [5, /not a money amount/]] },
 ];
 
 describe.each(MALFORMED)('$parser: malformed', (c) => {

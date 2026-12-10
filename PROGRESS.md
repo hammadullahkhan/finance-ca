@@ -59,6 +59,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 4.3 RBC + Scotiabank CSV (chequing + card) — PROVISIONAL
 - [x] 4.4 Generic OFX/QFX (1.x SGML + 2.x XML, all kinds, last-4 mask only)
 - [x] 4.5 BMO + CIBC CSV (chequing + card) — PROVISIONAL
+- [x] Tangerine chequing CSV (post-v1 in doc 04, built 2026-12-10) on the mapped-CSV reader — PROVISIONAL; a savings export is read as chequing (the file names no account type)
 - Migration 3: `ingest_batches.balance_reconciles` nullable (not checkable ≠ failed)
 
 ### Phase 5 — Release polish ✅ (code complete 2026-12-10; 330 tests)
@@ -85,7 +86,7 @@ Run `npm run check` first after any break: it must be green.
 | 2.1 | Same as 1.5 for a TD Visa CSV export |
 | 3.2 | Spot-check `src/rules/data/2026.json` and `2027.json` against their sources (both done by fetch, 2026-12-10). Recheck 2027's Additional CESG bands when ESDC publishes its 2027 table |
 | 3.6 | A page of your lender's amortization schedule (balance, rate, payment) |
-| 4.2–4.5 | 2–3 altered lines of each bank export you use (RBC/Scotia/BMO/CIBC CSV, a TD Visa PDF page's transaction lines) |
+| 4.2–4.5 | 2–3 altered lines of each bank export you use (RBC/Scotia/BMO/CIBC/Tangerine CSV, a TD Visa PDF page's transaction lines) |
 | 5.2 | README screenshots (Claude Desktop with synthetic data) |
 | 5.4 | OK to `npm publish` (after 3.2 and parser confirmations) |
 

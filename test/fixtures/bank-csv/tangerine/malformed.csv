@@ -1,0 +1,5 @@
+Transaction date,Transaction,Name,Memo,Amount
+11/30/2026,OTHER,Interest Paid,,0.42
+13/45/2026,DEBIT,BAD DATE,,-5.00
+11/15/2026,DEBIT,NO AMOUNT,,
+11/16/2026,DEBIT,BAD AMOUNT,,ten
