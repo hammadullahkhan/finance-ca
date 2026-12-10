@@ -84,6 +84,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.20 Account-number backstop (`src/ingest/mask.ts`): the pipeline masks 7+ digit runs (spaces allowed) in descriptions, failed rows and warnings for every parser. Found leaks: OFX failed rows kept `<BANKACCTTO><ACCTID>`; TD rows kept space-separated card numbers
 - [x] 5.21 Idempotency sweep (`test/idempotency.test.ts`): each write tool called twice leaves every table unchanged. Found: a beneficiary given by label + birth year failed on repeat — now updates it
 - [x] 5.22 Order-independence sweep (`test/order-independence.test.ts`): 12 statements from 6 banks in 4 orders store identical results. Found: transfer pairing was incremental and order-dependent — now undone and recomputed over all rows each run (60k-row ingest 2.8 → 3.1 s). Tie-breaks (same bank, nearest date) were tried and dropped as guesses
+- [x] 5.23 Replace sweep (same file): a statement replaced via `replace_batch_id` leaves the database identical to one that only ever saw the corrected file — passed first time
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user

@@ -49,6 +49,42 @@ async function ingestAll(order: number[]): Promise<Record<string, string[]>> {
   return state(h);
 }
 
+async function ingestWith(files: [string, Buffer][], replace?: { name: string; first: Buffer }): Promise<Record<string, string[]>> {
+  const h = await createHarness();
+  let replaceId: string | undefined;
+  for (const [name] of files) {
+    if (replace && name === replace.name) {
+      const r = (await h.call('ingest_statement', { path: h.putStatement(`first-${name}`, replace.first) })) as { status: string; batch_id: string };
+      expect(r.status, name).toBe('ok');
+      replaceId = r.batch_id;
+    }
+  }
+  for (const [name, bytes] of files) {
+    const args: Record<string, unknown> = { path: h.putStatement(name, bytes) };
+    if (replace && name === replace.name) args['replace_batch_id'] = replaceId;
+    const r = (await h.call('ingest_statement', args)) as { status: string };
+    expect(r.status, name).toBe('ok');
+  }
+  return state(h);
+}
+
+describe('replacing a statement equals never having had the original', () => {
+  it('TD chequing replaced by a corrected export, among the other banks', async () => {
+    const files: [string, Buffer][] = FILES.map(([name, rel]) => [name, content(rel)]);
+    const corrected = files.find(([n]) => n === 'td-chequing.csv')?.[1] ?? Buffer.from('');
+    // The original as first downloaded: one description differs and the Visa payment line is missing.
+    const original = Buffer.from(
+      corrected
+        .toString('utf8')
+        .replace('FAKE GROCER #12', 'FAKE GROCER #99')
+        .split(/\r?\n/)
+        .filter((l) => !l.includes('TD VISA PAYMENT'))
+        .join('\n'),
+    );
+    expect(await ingestWith(files, { name: 'td-chequing.csv', first: original })).toEqual(await ingestWith(files));
+  });
+});
+
 describe('ingest order does not change the result', () => {
   it('forward, reverse and shuffled orders store the same thing', async () => {
     const forward = FILES.map((_, i) => i);
