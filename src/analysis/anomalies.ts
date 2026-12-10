@@ -47,9 +47,19 @@ const median = (xs: readonly number[]): number => {
   return s.length % 2 === 1 ? (s[mid] ?? 0) : Math.round(((s[mid - 1] ?? 0) + (s[mid] ?? 0)) / 2);
 };
 
-const percentile = (xs: readonly number[], p: number): number => {
-  const s = [...xs].sort((a, b) => a - b);
-  return s[Math.min(s.length - 1, Math.max(0, Math.ceil(p * s.length) - 1))] ?? 0;
+/** Nearest-rank percentile of an already ascending array. */
+const percentileOfSorted = (s: readonly number[], p: number): number => s[Math.min(s.length - 1, Math.max(0, Math.ceil(p * s.length) - 1))] ?? 0;
+
+/** Inserts v into an ascending array, keeping it ascending (binary search + splice). */
+const insertSorted = (s: number[], v: number): void => {
+  let lo = 0;
+  let hi = s.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if ((s[mid] ?? 0) <= v) lo = mid + 1;
+    else hi = mid;
+  }
+  s.splice(lo, 0, v);
 };
 
 const keyOf = (t: RecurringTxn): string => t.merchant ?? cleanDescription(t.raw_description);
@@ -66,10 +76,18 @@ export function findAnomalies(db: DB, opts: { from: string; to: string; sensitiv
     .all() as AnomalyTxn[];
   const inRange = all.filter((t) => t.txn_date >= opts.from && t.txn_date <= opts.to);
   const out: Anomaly[] = [];
+  // Every pass below is linear or n·log n in the history: a few years of data is tens of thousands of rows.
+  const key = new Map(all.map((t) => [t.id, keyOf(t)]));
+  const k = (t: AnomalyTxn): string => key.get(t.id) ?? keyOf(t);
 
   // Category statistics over all history (absolute amounts).
   const byCategory = new Map<string, number[]>();
-  for (const t of all) if (t.category) byCategory.set(t.category, [...(byCategory.get(t.category) ?? []), -t.amount_cents]);
+  for (const t of all) {
+    if (!t.category) continue;
+    const xs = byCategory.get(t.category);
+    if (xs) xs.push(-t.amount_cents);
+    else byCategory.set(t.category, [-t.amount_cents]);
+  }
   const catStats = new Map<string, { median: number; mad: number }>();
   for (const [c, xs] of byCategory) {
     if (xs.length < MIN_HISTORY) continue;
@@ -89,13 +107,16 @@ export function findAnomalies(db: DB, opts: { from: string; to: string; sensitiv
   }
 
   // First charge ever at a merchant, larger than the chosen percentile of every earlier charge.
+  // `all` and `inRange` are in date order, so "every earlier charge" grows as a sorted prefix.
   const firstSeen = new Map<string, string>();
-  for (const t of all) if (!firstSeen.has(keyOf(t))) firstSeen.set(keyOf(t), t.id);
+  for (const t of all) if (!firstSeen.has(k(t))) firstSeen.set(k(t), t.id);
+  const earlier: number[] = [];
+  let next = 0;
   for (const t of inRange) {
-    if (firstSeen.get(keyOf(t)) !== t.id) continue;
-    const earlier = all.filter((x) => x.txn_date < t.txn_date).map((x) => -x.amount_cents);
+    if (firstSeen.get(k(t)) !== t.id) continue;
+    for (let x = all[next]; x !== undefined && x.txn_date < t.txn_date; x = all[++next]) insertSorted(earlier, -x.amount_cents);
     if (earlier.length < MIN_HISTORY) continue;
-    const cutoff = percentile(earlier, th.percentile);
+    const cutoff = percentileOfSorted(earlier, th.percentile);
     if (-t.amount_cents > cutoff) {
       out.push({
         txn: t,
@@ -107,14 +128,19 @@ export function findAnomalies(db: DB, opts: { from: string; to: string; sensitiv
     }
   }
 
-  // Same account, merchant and amount within a day of an earlier charge.
+  // Same account, merchant and amount within a day of an earlier charge. Grouped first, so each charge is
+  // compared only with charges that share its account, amount and merchant (groups keep `all` order).
+  const groups = new Map<string, AnomalyTxn[]>();
+  for (const t of all) {
+    const g = JSON.stringify([t.account_id, t.amount_cents, k(t)]);
+    const list = groups.get(g);
+    if (list) list.push(t);
+    else groups.set(g, [t]);
+  }
   for (const t of inRange) {
-    const dup = all.find(
+    const dup = (groups.get(JSON.stringify([t.account_id, t.amount_cents, k(t)])) ?? []).find(
       (x) =>
         x.id !== t.id &&
-        x.account_id === t.account_id &&
-        x.amount_cents === t.amount_cents &&
-        keyOf(x) === keyOf(t) &&
         (x.txn_date < t.txn_date || (x.txn_date === t.txn_date && x.id < t.id)) &&
         daysBetween(x.txn_date, t.txn_date) <= DUPLICATE_WINDOW_DAYS,
     );

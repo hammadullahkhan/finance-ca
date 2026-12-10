@@ -16,6 +16,7 @@ contract a major. Parser output changes also bump that parser's `version`.
   and this year's Additional CESG is capped by the shared $7,200 lifetime limit.
 - The server reported version 0.0.0 to clients; it now reports the package version.
 - Write tools now carry `idempotentHint: true`.
+- `find_anomalies` was quadratic in the history size (124 s at 60,000 rows); now 0.4 s, same output.
 
 ## [0.1.0] — not yet published
 

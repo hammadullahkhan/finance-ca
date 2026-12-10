@@ -67,6 +67,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.3 CONTRIBUTING.md + `docs/parser-guide.md`
 - [x] 5.4 package 0.1.0 (no longer private), `prepublishOnly` runs check + build, provenance, CHANGELOG.md — **publish needs the user's OK**
 - [x] 5.6 `test/e2e/stdio.test.ts` (`npm run test:e2e`, also in CI after build): the built `dist/index.js` as a real stdio process — ingest, spending summary, `estimate_tax` for 2026 and 2027 (and `missing` for 2030), database persisted across a restart, re-ingest is `already_ingested`. Not a substitute for the Claude Desktop check
+- [x] 5.7 Scale check (60,000 synthetic rows, 5 years): every tool under 1 s except ingest (6 s, one-off). `find_anomalies` was 124 s (three quadratic passes) → 0.36 s, output identical to the old version across 24 range/sensitivity/transfer combinations; `test/scale.test.ts` guards it
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user
