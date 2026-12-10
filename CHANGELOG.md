@@ -25,6 +25,8 @@ contract a major. Parser output changes also bump that parser's `version`.
   response, same content.
 
 ### Fixed
+- A malformed or misspelt `config/settings.json` failed startup with a stack trace; it now names
+  the file and each problem. `province` must be one of the 13 province and territory codes.
 - A misspelt command-line option (e.g. `--hmoe`) was ignored and the server used the current
   directory, creating a database there; unknown options now stop it with exit code 2.
 - RESP carry-forward room counted Additional CESG as used grant room; it now counts basic CESG only,

@@ -6,11 +6,19 @@ import { z } from 'zod';
  * config/settings.json (doc 06 §2.1). Every path is resolved against the
  * home directory: `--home <dir>`, else $CANADIAN_FINANCE_HOME, else cwd (parsed in src/cli.ts).
  */
+/** Canadian province and territory codes. Tax figures exist only for the ones in the rules data. */
+export const PROVINCES = ['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT'] as const;
+
+/** A settings file the server cannot use; the message names the file and each problem. */
+export class ConfigError extends Error {
+  override name = 'ConfigError';
+}
+
 export const SettingsSchema = z
   .object({
     statements_dir: z.string().default('./statements'),
     inbox_dir: z.string().default('./statements/inbox'),
-    province: z.string().length(2).default('ON'),
+    province: z.enum(PROVINCES).default('ON'),
     sensitive_categories: z.array(z.string()).default(['Pharmacy', 'Dental', 'Vision', 'Practitioners']),
     redact_merchants: z.boolean().default(false),
   })
@@ -28,8 +36,20 @@ export interface ResolvedConfig {
 
 export function loadConfig(home: string): ResolvedConfig {
   const file = join(home, 'config', 'settings.json');
-  const raw: unknown = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
-  const settings = SettingsSchema.parse(raw);
+  let raw: unknown = {};
+  if (existsSync(file)) {
+    try {
+      raw = JSON.parse(readFileSync(file, 'utf8'));
+    } catch (err) {
+      throw new ConfigError(`${file} is not valid JSON: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
+    }
+  }
+  const parsed = SettingsSchema.safeParse(raw);
+  if (!parsed.success) {
+    const problems = parsed.error.issues.map((i) => `  - ${i.path.length > 0 ? i.path.join('.') : '(top level)'}: ${i.message}`);
+    throw new ConfigError(`${file} has ${problems.length === 1 ? 'a problem' : `${problems.length} problems`}:\n${problems.join('\n')}`);
+  }
+  const settings = parsed.data;
   const abs = (p: string): string => (isAbsolute(p) ? p : resolve(home, p));
   return {
     home,

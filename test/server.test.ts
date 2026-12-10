@@ -1,5 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ConfigError, loadConfig } from '../src/config.js';
 import { describe, expect, it } from 'vitest';
 import { FORBIDDEN_TOOL_NAME } from '../src/server/register.js';
 import { ALL_TOOLS } from '../src/server/tools/index.js';
@@ -38,6 +40,19 @@ describe('MCP server', () => {
 
   it('rejects unknown sensitive_categories in settings', async () => {
     await expect(createHarness({ sensitive_categories: ['NotACategory'] })).rejects.toThrow(/NotACategory/);
+  });
+
+  it('a broken settings.json names the file and every problem', () => {
+    const home = mkdtempSync(join(tmpdir(), 'mcf-cfg-'));
+    mkdirSync(join(home, 'config'));
+    const file = join(home, 'config', 'settings.json');
+    writeFileSync(file, '{ "province": "ON", }');
+    expect(() => loadConfig(home)).toThrow(ConfigError);
+    expect(() => loadConfig(home)).toThrow(/settings\.json is not valid JSON/);
+    writeFileSync(file, JSON.stringify({ province: 'On', redact_merchant: true }));
+    expect(() => loadConfig(home)).toThrow(/2 problems:\n {2}- province: .*\n {2}- \(top level\): Unrecognized key: "redact_merchant"/);
+    writeFileSync(file, JSON.stringify({ province: 'BC' }));
+    expect(loadConfig(home).settings.province).toBe('BC');
   });
 });
 
