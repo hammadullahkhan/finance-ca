@@ -18,6 +18,7 @@ git clone https://github.com/hammadullahkhan/mcp-canadian-finance.git
 cd mcp-canadian-finance
 npm install          # also installs the pre-commit hook (.githooks/)
 npm run check        # typecheck, lint, all tests
+npm run test:e2e     # builds, then runs the server as a real stdio process
 ```
 
 Node.js 22.13 or later.

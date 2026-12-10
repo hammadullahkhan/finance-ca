@@ -7,11 +7,15 @@ Target: all phases code-complete by **2026-12-31**.
 
 ## Next up
 
-All five phases are code-complete (0.1.0, not published). What is left is
-blocked on the user: a spot-check of the 3.2 figures, the Phase 3 exit checks, real (altered)
-export lines to confirm the PROVISIONAL parsers, the Claude Desktop check,
-README screenshots, and the OK to push and later to `npm publish`.
-Uncommitted: all Phase 5 work.
+All five phases are code-complete (0.1.0, not published); rules data for 2026
+and 2027 is in. What is left is blocked on the user: a spot-check of the rules
+figures, the Phase 3 exit checks, real (altered) export lines to confirm the
+PROVISIONAL parsers, the Claude Desktop check, README screenshots, and the OK
+to `npm publish`. Meanwhile: unblocked hardening (end-to-end stdio test,
+tax-year handling).
+
+Commits: local commits without asking (user, 2026-12-10); pushes need the
+user's OK, at most once a day.
 
 Run `npm run check` first after any break: it must be green.
 
@@ -62,6 +66,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.2 README (install, data folder, Claude Desktop, tools, correctness, honest privacy section) — screenshots still to add
 - [x] 5.3 CONTRIBUTING.md + `docs/parser-guide.md`
 - [x] 5.4 package 0.1.0 (no longer private), `prepublishOnly` runs check + build, provenance, CHANGELOG.md — **publish needs the user's OK**
+- [x] 5.6 `test/e2e/stdio.test.ts` (`npm run test:e2e`, also in CI after build): the built `dist/index.js` as a real stdio process — ingest, spending summary, `estimate_tax` for 2026 and 2027 (and `missing` for 2030), database persisted across a restart, re-ingest is `already_ingested`. Not a substitute for the Claude Desktop check
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user
@@ -76,7 +81,6 @@ Run `npm run check` first after any break: it must be green.
 | 4.2–4.5 | 2–3 altered lines of each bank export you use (RBC/Scotia/BMO/CIBC CSV, a TD Visa PDF page's transaction lines) |
 | 5.2 | README screenshots (Claude Desktop with synthetic data) |
 | 5.4 | OK to `npm publish` (after 3.2 and parser confirmations) |
-| all | OK to commit Phase 5 (last commit: 7f3d710, Phase 4); OK to push (3e84e07, 82bebfe, 7f3d710 unpushed) |
 
 ## Decisions made during the build
 

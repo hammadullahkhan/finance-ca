@@ -28,6 +28,7 @@ jobs:
       # Release gates: no-network and no-hardcoded-figures run inside the test suite.
       - run: npm run check
       - run: npm run build
+      - run: npx vitest run --config vitest.e2e.config.ts
       # Same scan as the pre-commit hook, over the whole tree: a hook can be skipped, CI cannot.
       - run: npm run check:private-data
       - run: npm audit --omit=dev --audit-level=high
