@@ -6,6 +6,17 @@ contract a major. Parser output changes also bump that parser's `version`.
 
 ## [Unreleased]
 
+### Added
+- Rules data for tax year 2027 (`src/rules/data/2027.json`), from canada.ca.
+- `additional_cesg_received_to_date_cents` on RESP beneficiaries (`upsert_account_facts`, `get_resp_status`).
+- End-to-end test of the built server over real stdio (`npm run test:e2e`, run in CI).
+
+### Fixed
+- RESP carry-forward room counted Additional CESG as used grant room; it now counts basic CESG only,
+  and this year's Additional CESG is capped by the shared $7,200 lifetime limit.
+- The server reported version 0.0.0 to clients; it now reports the package version.
+- Write tools now carry `idempotentHint: true`.
+
 ## [0.1.0] — not yet published
 
 First public version. Local only: no network access at runtime.

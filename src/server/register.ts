@@ -1,10 +1,12 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { readFileSync } from 'node:fs';
 import type { AppContext } from './context.js';
 import { ToolError, type ToolDef } from './tool.js';
 import { ALL_TOOLS } from './tools/index.js';
 
 export const SERVER_NAME = 'mcp-canadian-finance';
-export const SERVER_VERSION = '0.0.0';
+/** From package.json, which sits two levels above both src/server/ and dist/server/ (and is always packed). */
+export const SERVER_VERSION = (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
 /** CLAUDE.md rule 1: a tool name that implies advice is a design failure. */
 export const FORBIDDEN_TOOL_NAME = /^(advise|suggest|recommend|should_i)_/;
@@ -21,7 +23,9 @@ export function createServer(ctx: AppContext, tools: readonly ToolDef[] = ALL_TO
       {
         description: tool.description,
         inputSchema: tool.inputSchema,
-        annotations: { readOnlyHint: !tool.writes, openWorldHint: false },
+        // Every write tool is idempotent (re-ingest is a no-op; rules, categories and facts are upserts) and may
+        // overwrite or delete stored data, so destructiveHint keeps its MCP default of true for them.
+        annotations: tool.writes ? { readOnlyHint: false, idempotentHint: true, openWorldHint: false } : { readOnlyHint: true, openWorldHint: false },
       },
       async (args: unknown) => {
         try {

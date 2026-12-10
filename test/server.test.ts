@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FORBIDDEN_TOOL_NAME } from '../src/server/register.js';
 import { ALL_TOOLS } from '../src/server/tools/index.js';
@@ -8,6 +10,16 @@ describe('MCP server', () => {
     const h = await createHarness();
     const { tools } = await h.client.listTools();
     expect(tools.map((t) => t.name)).toEqual(ALL_TOOLS.map((t) => t.name));
+  });
+
+  it('reports the package version and read/write hints', async () => {
+    const h = await createHarness();
+    const pkg = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'package.json'), 'utf8')) as { version: string };
+    expect(h.client.getServerVersion()).toMatchObject({ name: 'mcp-canadian-finance', version: pkg.version });
+    const { tools } = await h.client.listTools();
+    const writers = tools.filter((t) => t.annotations?.readOnlyHint === false).map((t) => t.name);
+    expect(writers.sort()).toEqual(['ingest_statement', 'recategorize', 'set_category_rule', 'upsert_account_facts']);
+    for (const t of tools) expect(t.annotations).toMatchObject({ openWorldHint: false, ...(t.annotations?.readOnlyHint ? {} : { idempotentHint: true }) });
   });
 
   it('answers list_categories', async () => {
