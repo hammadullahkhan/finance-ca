@@ -30,7 +30,8 @@ export function createServer(ctx: AppContext, tools: readonly ToolDef[] = ALL_TO
       async (args: unknown) => {
         try {
           const result = await tool.handler(ctx, args as never);
-          return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] };
+          // Compact JSON: the reader is a model, and indentation cost ~26% more context per response for nothing.
+          return { content: [{ type: 'text' as const, text: JSON.stringify(result) }] };
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
           // Unexpected errors go to stderr (never stdout: that is the protocol channel).

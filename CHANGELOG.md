@@ -19,6 +19,10 @@ contract a major. Parser output changes also bump that parser's `version`.
 - A database written by a newer version was opened and written to by an older one; it is now
   refused at startup with a message to upgrade, and left unchanged.
 - `ingest_statement` with a folder path failed with a raw file-system error; it now says "not a file".
+
+### Changed
+- Tool results are compact JSON instead of indented: about 26% less of the model's context per
+  response, same content.
 - RESP carry-forward room counted Additional CESG as used grant room; it now counts basic CESG only,
   and this year's Additional CESG is capped by the shared $7,200 lifetime limit.
 - The server reported version 0.0.0 to clients; it now reports the package version.

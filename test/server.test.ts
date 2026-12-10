@@ -22,6 +22,13 @@ describe('MCP server', () => {
     for (const t of tools) expect(t.annotations).toMatchObject({ openWorldHint: false, ...(t.annotations?.readOnlyHint ? {} : { idempotentHint: true }) });
   });
 
+  it('returns compact JSON (no indentation spent on the model context)', async () => {
+    const h = await createHarness();
+    const res = await h.client.callTool({ name: 'list_categories', arguments: {} });
+    const text = (res.content as { text: string }[])[0]?.text ?? '';
+    expect(text).toBe(JSON.stringify(JSON.parse(text)));
+  });
+
   it('answers list_categories', async () => {
     const h = await createHarness();
     const res = (await h.call('list_categories')) as { categories: { name: string; children: { name: string }[] }[] };
