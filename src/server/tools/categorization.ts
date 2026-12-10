@@ -1,0 +1,166 @@
+import { z } from 'zod';
+import { refreshRecurring } from '../../analysis/recurring.js';
+import { compileRule, RuleError, USER_RULE_PRIORITY } from '../../categorize/engine.js';
+import { cleanDescription, normalizeMerchant } from '../../categorize/merchants.js';
+import { recategorizeAll, type CategoryChange } from '../../categorize/recategorize.js';
+import { detectTransfers } from '../../categorize/transfers.js';
+import { sha256 } from '../../ingest/natural-key.js';
+import type { AppContext } from '../context.js';
+import { defineTool, ToolError } from '../tool.js';
+import { display, sensitiveInput } from './shared.js';
+
+/** Change preview with sensitive rows redacted (doc 02 Conventions). */
+function previewOf(ctx: AppContext, changes: readonly CategoryChange[], includeSensitive: boolean, limit: number): unknown[] {
+  const cats = ctx.db.prepare(`SELECT name, parent, is_sensitive FROM categories`).all() as { name: string; parent: string | null; is_sensitive: number }[];
+  const info = new Map(cats.map((c) => [c.name, c]));
+  const isSensitive = (n: string | null): boolean => n !== null && info.get(n)?.is_sensitive === 1;
+  const shown = (n: string | null, hide: boolean): string | null => (hide && isSensitive(n) ? (info.get(n ?? '')?.parent ?? n) : n);
+  const redactAll = ctx.config.settings.redact_merchants && !includeSensitive;
+  return changes.slice(0, limit).map((c) => {
+    const hide = !includeSensitive && (isSensitive(c.from.category) || isSensitive(c.to.category));
+    return {
+      id: c.id,
+      date: c.date,
+      amount_cents: c.amount_cents,
+      amount_display: display(c.amount_cents),
+      raw_description: hide || redactAll ? null : c.raw_description,
+      from_category: shown(c.from.category, hide),
+      to_category: shown(c.to.category, hide),
+      from_is_transfer: c.from.is_transfer,
+      to_is_transfer: c.to.is_transfer,
+      redacted: hide || redactAll,
+    };
+  });
+}
+
+export const setCategoryRuleTool = defineTool({
+  name: 'set_category_rule',
+  writes: true,
+  description:
+    'Adds a categorization rule. User rules take precedence over the built-in defaults. match_type: merchant_exact ' +
+    '(equals the normalized merchant), merchant_contains (substring of the merchant), or description_regex (regular ' +
+    'expression on the raw bank description, case-insensitive). The category must exist unless create_category is ' +
+    'true. With apply_to_existing (default), every stored transaction is re-categorized and the number changed is ' +
+    'returned with a preview. Assigning a transfer category (Transfers, Credit Card Payment, Investments) also marks ' +
+    'the transactions as transfers, which removes them from spending totals.',
+  inputSchema: {
+    match_type: z.enum(['merchant_exact', 'merchant_contains', 'description_regex']),
+    pattern: z.string().min(1),
+    category: z.string().min(1),
+    create_category: z.boolean().default(false),
+    parent: z.string().optional().describe('Parent category when creating one. Omit for a new top-level category.'),
+    apply_to_existing: z.boolean().default(true),
+    ...sensitiveInput,
+  },
+  handler: (ctx, a) => {
+    try {
+      compileRule({ rule_id: 'check', match_type: a.match_type, pattern: a.pattern, category: a.category, priority: 0 });
+    } catch (err) {
+      if (err instanceof RuleError) throw new ToolError(err.message);
+      throw err;
+    }
+    const exists = ctx.db.prepare(`SELECT name FROM categories WHERE name = ?`).get(a.category);
+    if (!exists) {
+      if (!a.create_category) throw new ToolError(`category ${a.category} does not exist; pass create_category: true to create it`);
+      if (a.parent !== undefined) {
+        const parent = ctx.db.prepare(`SELECT parent FROM categories WHERE name = ?`).get(a.parent) as { parent: string | null } | undefined;
+        if (!parent) throw new ToolError(`parent category ${a.parent} does not exist`);
+        if (parent.parent !== null) throw new ToolError(`${a.parent} is itself a sub-category; categories are two levels deep at most`);
+      }
+      // A new category inherits its parent's sensitive and transfer flags.
+      ctx.db
+        .prepare(
+          `INSERT INTO categories (name, parent, is_discretionary, is_transfer, is_sensitive, created_at)
+           SELECT ?, ?, 1, COALESCE((SELECT is_transfer FROM categories WHERE name = ?), 0),
+                  COALESCE((SELECT is_sensitive FROM categories WHERE name = ?), 0), ?`,
+        )
+        .run(a.category, a.parent ?? null, a.parent ?? '', a.parent ?? '', ctx.clock());
+    }
+
+    const ruleId = `r_${sha256(`${a.match_type}|${a.pattern}|${a.category}`).slice(0, 12)}`;
+    ctx.db
+      .prepare(
+        `INSERT INTO category_rules (rule_id, match_type, pattern, category, priority, is_user_defined, created_at)
+         VALUES (?, ?, ?, ?, ?, 1, ?)
+         ON CONFLICT(rule_id) DO UPDATE SET created_at = excluded.created_at`,
+      )
+      .run(ruleId, a.match_type, a.pattern, a.category, USER_RULE_PRIORITY, ctx.clock());
+
+    const changes = recategorizeAll(ctx.db, { dryRun: !a.apply_to_existing });
+    if (a.apply_to_existing) {
+      detectTransfers(ctx.db);
+      refreshRecurring(ctx.db, ctx.clock);
+    }
+    return {
+      rule_id: ruleId,
+      applied: a.apply_to_existing,
+      transactions_affected: a.apply_to_existing ? changes.length : 0,
+      transactions_that_would_change: changes.length,
+      preview: previewOf(ctx, changes, a.include_sensitive_detail, 10),
+    };
+  },
+});
+
+export const recategorizeTool = defineTool({
+  name: 'recategorize',
+  writes: true,
+  description:
+    'Re-runs every categorization rule over all stored transactions. dry_run (default true) returns the changes ' +
+    'without writing them; dry_run false applies them and re-runs transfer pairing.',
+  inputSchema: {
+    dry_run: z.boolean().default(true),
+    ...sensitiveInput,
+  },
+  handler: (ctx, a) => {
+    const changes = recategorizeAll(ctx.db, { dryRun: a.dry_run });
+    const paired = a.dry_run ? null : detectTransfers(ctx.db);
+    if (!a.dry_run) refreshRecurring(ctx.db, ctx.clock);
+    return {
+      dry_run: a.dry_run,
+      changed_count: changes.length,
+      changes: previewOf(ctx, changes, a.include_sensitive_detail, 100),
+      changes_truncated: changes.length > 100,
+      transfers: paired,
+    };
+  },
+});
+
+export const getUncategorizedTool = defineTool({
+  name: 'get_uncategorized',
+  description:
+    'Returns transactions with no category, grouped by normalized merchant (largest groups first) with counts, ' +
+    'totals, date range and up to three sample bank descriptions per group — enough to propose rules in bulk with ' +
+    'set_category_rule.',
+  inputSchema: {
+    limit: z.number().int().min(1).max(500).default(50).describe('Maximum number of merchant groups.'),
+  },
+  handler: (ctx, a) => {
+    const rows = ctx.db
+      .prepare(`SELECT raw_description, merchant, amount_cents, txn_date FROM transactions WHERE category IS NULL ORDER BY txn_date`)
+      .all() as { raw_description: string; merchant: string | null; amount_cents: number; txn_date: string }[];
+    const groups = new Map<string, { merchant: string; txn_count: number; total_cents: number; first_date: string; last_date: string; samples: Set<string> }>();
+    for (const r of rows) {
+      const key = r.merchant ?? normalizeMerchant(r.raw_description) ?? cleanDescription(r.raw_description);
+      const g = groups.get(key) ?? { merchant: key, txn_count: 0, total_cents: 0, first_date: r.txn_date, last_date: r.txn_date, samples: new Set<string>() };
+      g.txn_count++;
+      g.total_cents += r.amount_cents;
+      g.last_date = r.txn_date;
+      if (g.samples.size < 3) g.samples.add(r.raw_description);
+      groups.set(key, g);
+    }
+    const sorted = [...groups.values()].sort((x, y) => y.txn_count - x.txn_count || Math.abs(y.total_cents) - Math.abs(x.total_cents));
+    return {
+      uncategorized_transactions: rows.length,
+      groups: sorted.slice(0, a.limit).map((g) => ({
+        merchant: g.merchant,
+        txn_count: g.txn_count,
+        total_cents: g.total_cents,
+        total_display: display(g.total_cents),
+        first_date: g.first_date,
+        last_date: g.last_date,
+        sample_descriptions: [...g.samples],
+      })),
+      groups_truncated: sorted.length > a.limit,
+    };
+  },
+});

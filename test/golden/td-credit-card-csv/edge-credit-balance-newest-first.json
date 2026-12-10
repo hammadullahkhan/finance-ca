@@ -1,0 +1,38 @@
+{
+  "accountHint": {
+    "institution": "TD",
+    "kind": "credit_card"
+  },
+  "period": {
+    "from": "2026-12-29",
+    "to": "2027-01-02"
+  },
+  "periodSource": "derived_from_rows",
+  "openingBalanceCents": -2000,
+  "closingBalanceCents": 1250,
+  "rows": [
+    {
+      "txnDate": "2026-12-29",
+      "amountCents": -500,
+      "rawDescription": "SAMPLE COFFEE CO",
+      "line": 3,
+      "balanceCents": -2500
+    },
+    {
+      "txnDate": "2026-12-31",
+      "amountCents": 5000,
+      "rawDescription": "PAYMENT - THANK YOU",
+      "line": 2,
+      "balanceCents": 2500
+    },
+    {
+      "txnDate": "2027-01-02",
+      "amountCents": -1250,
+      "rawDescription": "SAMPLE ONLINE STORE",
+      "line": 1,
+      "balanceCents": 1250
+    }
+  ],
+  "failedRows": [],
+  "warnings": []
+}

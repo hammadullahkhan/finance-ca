@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import { isIsoDate } from '../../ingest/dates.js';
 import { formatCents } from '../../money.js';
+import { findCoverageGaps } from '../../analysis/coverage.js';
 import { findUnreconciledBatches } from '../../store/repositories/batches.js';
 import type { AppContext } from '../context.js';
 
@@ -73,12 +74,19 @@ export function expandCategories(ctx: AppContext, names: readonly string[] | und
 }
 
 export interface CoverageWarning {
-  code: 'unreconciled_batches';
+  codes: ('unreconciled_batches' | 'missing_months')[];
   message: string;
+  /** Batches in range that did not reconcile (opening + transactions ≠ closing). */
   batches: { batch_id: string; account_id: string; period: { from: string | null; to: string | null } }[];
+  /** Months in range with no ingested statement, per account. */
+  missing_months: { account_id: string; months: string[] }[];
 }
 
-/** Non-null when any batch in range failed reconciliation (doc 04 §2). */
+/**
+ * Non-null when any batch in range failed reconciliation (doc 04 §2), or when
+ * an account has months in range with no statement (doc 02 get_coverage_gaps),
+ * so a total over the range would silently be too low.
+ */
 export function coverageWarning(
   ctx: AppContext,
   from: string | undefined,
@@ -86,12 +94,42 @@ export function coverageWarning(
   accountIds?: readonly string[],
 ): CoverageWarning | null {
   const bad = findUnreconciledBatches(ctx.db, from ?? null, to ?? null, accountIds);
-  if (bad.length === 0) return null;
+  const gaps = findCoverageGaps(ctx.db, { from, to, accountIds });
+  if (bad.length === 0 && gaps.length === 0) return null;
+  const parts: string[] = [];
+  if (bad.length > 0) parts.push('some statements in this range did not reconcile (opening + transactions ≠ closing), so totals may be wrong; get_ingest_report shows the details');
+  if (gaps.length > 0) parts.push('some accounts have months in this range with no statement ingested, so totals cover less than the full range');
   return {
-    code: 'unreconciled_batches',
-    message:
-      'Some statements in this range did not reconcile (opening + transactions ≠ closing), so these totals may be wrong. ' +
-      'get_ingest_report shows the details.',
+    codes: [...(bad.length > 0 ? (['unreconciled_batches'] as const) : []), ...(gaps.length > 0 ? (['missing_months'] as const) : [])],
+    message: parts.join('; ') + '.',
     batches: bad.map((b) => ({ batch_id: b.batch_id, account_id: b.account_id, period: { from: b.period_from, to: b.period_to } })),
+    missing_months: gaps.map((g) => ({ account_id: g.account_id, months: g.missing_months })),
   };
+}
+
+/**
+ * Redaction for one row (doc 02 Conventions): a sensitive category hides the
+ * merchant and shows the parent category; `redact_merchants` hides every
+ * merchant but keeps the category.
+ */
+export interface Redactor {
+  (category: string | null): { hideText: boolean; category: string | null; redacted: boolean };
+  /** True when no text filter may match anything (redact_merchants on). */
+  readonly redactAll: boolean;
+}
+
+export function redactor(ctx: AppContext, includeSensitive: boolean): Redactor {
+  const rows = ctx.db.prepare(`SELECT name, parent, is_sensitive FROM categories`).all() as { name: string; parent: string | null; is_sensitive: number }[];
+  const info = new Map(rows.map((r) => [r.name, r]));
+  const sensitive = (name: string | null): boolean => {
+    const c = name === null ? undefined : info.get(name);
+    return c !== undefined && (c.is_sensitive === 1 || (c.parent !== null && info.get(c.parent)?.is_sensitive === 1));
+  };
+  const redactAll = ctx.config.settings.redact_merchants && !includeSensitive;
+  const fn = (category: string | null): { hideText: boolean; category: string | null; redacted: boolean } => {
+    const hide = !includeSensitive && sensitive(category);
+    const shown = hide && category !== null ? (info.get(category)?.parent ?? category) : category;
+    return { hideText: hide || redactAll, category: shown, redacted: hide || redactAll };
+  };
+  return Object.assign(fn, { redactAll });
 }

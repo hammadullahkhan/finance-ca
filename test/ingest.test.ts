@@ -32,26 +32,28 @@ describe('ingest_statement', () => {
       opening_balance_cents: 250000,
       closing_balance_cents: 546002,
       balance_reconciles: true,
-      uncategorized_count: 15,
+      // Default rules categorize payroll ×2, the Visa payment, ATM, the fee and interest.
+      uncategorized_count: 9,
+      transfers_paired: 0, // no card account ingested yet
     });
     expect(r.warnings).toEqual([]);
   });
 
   it('re-ingesting the same file inserts zero rows (Phase 1 exit criterion)', async () => {
     const h = await createHarness();
-    const path = h.putStatement('a.csv', typical);
+    const path = h.putStatement('chequing-a.csv', typical);
     await h.call('ingest_statement', { path });
     const again = (await h.call('ingest_statement', { path })) as IngestResult;
     expect(again.status).toBe('already_ingested');
     // Same bytes under another name are the same file.
-    const renamed = h.putStatement('copy-of-a.csv', typical);
+    const renamed = h.putStatement('chequing-copy-of-a.csv', typical);
     expect(((await h.call('ingest_statement', { path: renamed })) as IngestResult).status).toBe('already_ingested');
     expect(countTransactions(h.ctx.db)).toBe(15);
   });
 
   it('keeps two identical same-day charges', async () => {
     const h = await createHarness();
-    await h.call('ingest_statement', { path: h.putStatement('a.csv', typical) });
+    await h.call('ingest_statement', { path: h.putStatement('chequing-a.csv', typical) });
     const n = h.ctx.db
       .prepare(`SELECT COUNT(*) AS n FROM transactions WHERE txn_date = '2026-11-02' AND amount_cents = -450`)
       .get() as { n: number };
@@ -61,8 +63,8 @@ describe('ingest_statement', () => {
   describe('overlapping date-range exports (doc 02 "Period overlap")', () => {
     it('deduplicates matching overlap and inserts only the new dates (Phase 1 exit criterion)', async () => {
       const h = await createHarness();
-      await h.call('ingest_statement', { path: h.putStatement('first.csv', slice(0, 10)) }); // Nov 1–19
-      const r = (await h.call('ingest_statement', { path: h.putStatement('second.csv', slice(5, 15)) })) as Ok; // Nov 7–30
+      await h.call('ingest_statement', { path: h.putStatement('chequing-first.csv', slice(0, 10)) }); // Nov 1–19
+      const r = (await h.call('ingest_statement', { path: h.putStatement('chequing-second.csv', slice(5, 15)) })) as Ok; // Nov 7–30
       expect(r.status).toBe('ok');
       expect(r.transactions_inserted).toBe(5);
       expect(r.transactions_skipped_duplicate).toBe(5);
@@ -73,9 +75,9 @@ describe('ingest_statement', () => {
 
     it('compares each stored batch separately when an export spans two of them with a gap between', async () => {
       const h = await createHarness();
-      await h.call('ingest_statement', { path: h.putStatement('a.csv', slice(0, 5)) }); // Nov 1–5
-      await h.call('ingest_statement', { path: h.putStatement('b.csv', slice(10, 15)) }); // Nov 20–30
-      const r = (await h.call('ingest_statement', { path: h.putStatement('c.csv', slice(3, 12)) })) as Ok; // Nov 3–22
+      await h.call('ingest_statement', { path: h.putStatement('chequing-a.csv', slice(0, 5)) }); // Nov 1–5
+      await h.call('ingest_statement', { path: h.putStatement('chequing-b.csv', slice(10, 15)) }); // Nov 20–30
+      const r = (await h.call('ingest_statement', { path: h.putStatement('chequing-c.csv', slice(3, 12)) })) as Ok; // Nov 3–22
       expect(r.status).toBe('ok');
       expect(r.transactions_inserted).toBe(5); // the gap, Nov 7–19
       expect(r.transactions_skipped_duplicate).toBe(4);
@@ -83,19 +85,19 @@ describe('ingest_statement', () => {
 
       // The same span with one row changed inside the SECOND batch's window is refused.
       const h2 = await createHarness();
-      await h2.call('ingest_statement', { path: h2.putStatement('a.csv', slice(0, 5)) });
-      await h2.call('ingest_statement', { path: h2.putStatement('b.csv', slice(10, 15)) });
+      await h2.call('ingest_statement', { path: h2.putStatement('chequing-a.csv', slice(0, 5)) });
+      await h2.call('ingest_statement', { path: h2.putStatement('chequing-b.csv', slice(10, 15)) });
       const changed = slice(3, 12).replace('FAKE GROCER #12 TORONTO ON,112.37', 'FAKE GROCER #99 TORONTO ON,112.37');
-      const r2 = (await h2.call('ingest_statement', { path: h2.putStatement('c.csv', changed) })) as IngestResult;
+      const r2 = (await h2.call('ingest_statement', { path: h2.putStatement('chequing-c.csv', changed) })) as IngestResult;
       expect(r2.status).toBe('period_overlap');
       expect(countTransactions(h2.ctx.db)).toBe(10);
     });
 
     it('refuses an overlap that does not match row for row, and writes nothing', async () => {
       const h = await createHarness();
-      await h.call('ingest_statement', { path: h.putStatement('first.csv', slice(0, 10)) });
+      await h.call('ingest_statement', { path: h.putStatement('chequing-first.csv', slice(0, 10)) });
       const altered = slice(5, 15).replace('EXAMPLE UTILITY BILL PAY', 'EXAMPLE UTILITY CORRECTED');
-      const r = (await h.call('ingest_statement', { path: h.putStatement('second.csv', altered) })) as Extract<
+      const r = (await h.call('ingest_statement', { path: h.putStatement('chequing-second.csv', altered) })) as Extract<
         IngestResult,
         { status: 'period_overlap' }
       >;
@@ -107,9 +109,9 @@ describe('ingest_statement', () => {
 
     it('replace_batch_id swaps the stored batch for the new file in one step', async () => {
       const h = await createHarness();
-      const first = (await h.call('ingest_statement', { path: h.putStatement('first.csv', slice(0, 10)) })) as Ok;
+      const first = (await h.call('ingest_statement', { path: h.putStatement('chequing-first.csv', slice(0, 10)) })) as Ok;
       const altered = slice(5, 15).replace('EXAMPLE UTILITY BILL PAY', 'EXAMPLE UTILITY CORRECTED');
-      const path = h.putStatement('second.csv', altered);
+      const path = h.putStatement('chequing-second.csv', altered);
       const r = (await h.call('ingest_statement', { path, replace_batch_id: first.batch_id })) as Ok;
       expect(r.status).toBe('ok');
       expect(r.replaced_batch_id).toBe(first.batch_id);
@@ -119,7 +121,7 @@ describe('ingest_statement', () => {
 
     it('rejects a replace_batch_id that does not exist', async () => {
       const h = await createHarness();
-      const path = h.putStatement('a.csv', typical);
+      const path = h.putStatement('chequing-a.csv', typical);
       expect(await h.callError('ingest_statement', { path, replace_batch_id: 'b_nope' })).toMatch(/does not exist/);
     });
   });
@@ -153,7 +155,7 @@ describe('ingest_statement', () => {
 
   it('a malformed file is stored but flagged, and the report lists every failed row', async () => {
     const h = await createHarness();
-    const path = h.putStatement('bad.csv', readFileSync(join(FIX, 'malformed.csv')));
+    const path = h.putStatement('chequing-bad.csv', readFileSync(join(FIX, 'malformed.csv')));
     // Too damaged to detect on its own shape…
     expect(((await h.call('ingest_statement', { path })) as IngestResult).status).toBe('needs_bank');
     // …but once the user names the bank and format, it is parsed and its bad lines reported.
@@ -167,14 +169,30 @@ describe('ingest_statement', () => {
     expect(report.failed_rows.map((f) => f.line)).toEqual([2, 3, 5, 6]);
   });
 
-  it('asks instead of guessing when detection is not confident', async () => {
+  it('asks instead of guessing when chequing and card both fit', async () => {
     const h = await createHarness();
-    const path = h.putStatement('td-visa-2026-11.csv', typical); // card-like name, chequing shape
-    const r = (await h.call('ingest_statement', { path })) as IngestResult;
+    const path = h.putStatement('export.csv', typical); // same shape for both; no filename hint
+    const r = (await h.call('ingest_statement', { path })) as Extract<IngestResult, { status: 'needs_bank' }>;
     expect(r.status).toBe('needs_bank');
+    expect(r.candidates.map((c) => c.format).sort()).toEqual(['chequing_csv', 'credit_card_csv']);
     expect(countTransactions(h.ctx.db)).toBe(0);
     const ok = (await h.call('ingest_statement', { path, bank: 'TD', format: 'chequing_csv' })) as IngestResult;
     expect(ok.status).toBe('ok');
+  });
+
+  it('an existing account_id settles the tie by the account kind', async () => {
+    const h = await createHarness();
+    const first = (await h.call('ingest_statement', { path: h.putStatement('chequing-a.csv', slice(0, 5)) })) as Ok;
+    const r = (await h.call('ingest_statement', { path: h.putStatement('export.csv', slice(5, 15)), account_id: first.account_id })) as Ok;
+    expect(r.status).toBe('ok');
+    expect(r.account_id).toBe('td-chequing');
+  });
+
+  it('a card-named file of this shape is ingested as a credit card account', async () => {
+    const h = await createHarness();
+    const card = readFileSync(join(import.meta.dirname, 'fixtures', 'td-credit-card-csv', 'typical.csv'));
+    const r = (await h.call('ingest_statement', { path: h.putStatement('td-visa-2026-11.csv', card) })) as Ok;
+    expect(r).toMatchObject({ status: 'ok', account_id: 'td-credit-card', balance_reconciles: true, closing_balance_cents: -33682 });
   });
 
   it('refuses an account whose kind does not match the file', async () => {
@@ -182,14 +200,21 @@ describe('ingest_statement', () => {
     h.ctx.db
       .prepare(`INSERT INTO accounts (account_id, institution, kind, created_at) VALUES ('my-card', 'TD', 'credit_card', 'x')`)
       .run();
-    const path = h.putStatement('a.csv', typical);
-    expect(await h.callError('ingest_statement', { path, account_id: 'my-card' })).toMatch(/credit_card account/);
+    const path = h.putStatement('chequing-a.csv', typical);
+    // Named format that cannot belong to the account: a clear error.
+    expect(await h.callError('ingest_statement', { path, account_id: 'my-card', format: 'chequing_csv' })).toMatch(
+      /credit_card account; a chequing_csv file cannot belong/,
+    );
+    // No format named: only card formats are considered, and a chequing-named file is not a confident match.
+    const r = (await h.call('ingest_statement', { path, account_id: 'my-card' })) as IngestResult;
+    expect(r.status).toBe('needs_bank');
+    expect(countTransactions(h.ctx.db)).toBe(0);
   });
 
   describe('path safety (doc 06 §4)', () => {
     it.each(['config/settings.json', 'statements/../config/settings.json', '../outside.csv'])('rejects %s', async (p) => {
       const h = await createHarness();
-      h.putStatement('a.csv', typical);
+      h.putStatement('chequing-a.csv', typical);
       expect(await h.callError('ingest_statement', { path: p })).toMatch(/outside the statements directory|not found/);
     });
   });

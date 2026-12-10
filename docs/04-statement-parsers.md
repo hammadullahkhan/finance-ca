@@ -205,7 +205,12 @@ Pipeline:
 6. Title-case the remainder
 
 Keep the alias table as a plain JSON file so contributors can PR additions
-without touching code.
+without touching code: `src/categorize/merchant-aliases.json`. Each entry is
+`{ match, merchant, category? }`; `match` is a prefix of the cleaned,
+upper-cased description that must end on a word boundary (`METRO` does not
+match `METROLINX`), and the longest match wins. An entry with a `category`
+becomes a default rule (priority 300); keyword defaults are priority 200 and
+user rules 100, so the user always wins.
 
 ## 6. Testing requirements
 

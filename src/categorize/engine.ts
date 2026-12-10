@@ -1,0 +1,114 @@
+/**
+ * Rule engine (doc 02 §D, doc 03 "Transfers"). Derives merchant, category and
+ * the rule-based transfer flag from raw_description. Pure given the rule set,
+ * so `recategorize` can always rebuild every derived column.
+ */
+import type { Clock, DB } from '../store/db.js';
+import { DEFAULT_RULES, USER_RULE_PRIORITY } from './default-rules.js';
+import { normalizeMerchant } from './merchants.js';
+
+export interface Enrichment {
+  merchant: string | null;
+  category: string | null;
+  category_source: string | null;
+  is_transfer: 0 | 1;
+  transfer_source: string | null;
+}
+
+export const NO_ENRICHMENT: Enrichment = { merchant: null, category: null, category_source: null, is_transfer: 0, transfer_source: null };
+
+export type MatchType = 'merchant_exact' | 'merchant_contains' | 'description_regex';
+
+interface RuleRow {
+  rule_id: string;
+  match_type: MatchType;
+  pattern: string;
+  category: string;
+  priority: number;
+}
+
+interface CompiledRule extends RuleRow {
+  test: (merchant: string | null, raw: string) => boolean;
+}
+
+export class RuleError extends Error {
+  override name = 'RuleError';
+}
+
+export function compileRule(r: RuleRow): CompiledRule {
+  const p = r.pattern.toUpperCase();
+  switch (r.match_type) {
+    case 'merchant_exact':
+      return { ...r, test: (m) => m !== null && m.toUpperCase() === p };
+    case 'merchant_contains':
+      return { ...r, test: (m, raw) => (m ?? raw).toUpperCase().includes(p) };
+    case 'description_regex': {
+      let re: RegExp;
+      try {
+        re = new RegExp(r.pattern, 'i');
+      } catch (err) {
+        throw new RuleError(`invalid regular expression ${JSON.stringify(r.pattern)}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      return { ...r, test: (_m, raw) => re.test(raw) };
+    }
+  }
+}
+
+export class Categorizer {
+  private constructor(
+    private readonly rules: readonly CompiledRule[],
+    private readonly transferCategories: ReadonlySet<string>,
+  ) {}
+
+  static load(db: DB): Categorizer {
+    // Lower priority wins; among equals the newest rule wins, so a user can refine.
+    const rows = db
+      .prepare(`SELECT rule_id, match_type, pattern, category, priority FROM category_rules ORDER BY priority, created_at DESC, rule_id`)
+      .all() as RuleRow[];
+    const rules = rows.flatMap((r) => {
+      try {
+        return [compileRule(r)];
+      } catch (err) {
+        console.error(`skipping rule ${r.rule_id}:`, err);
+        return [];
+      }
+    });
+    const transfers = db.prepare(`SELECT name FROM categories WHERE is_transfer = 1`).all() as { name: string }[];
+    return new Categorizer(rules, new Set(transfers.map((t) => t.name)));
+  }
+
+  categorize(raw: string): Enrichment {
+    const merchant = normalizeMerchant(raw);
+    const rule = this.rules.find((r) => r.test(merchant, raw));
+    if (!rule) return { ...NO_ENRICHMENT, merchant };
+    const transfer = this.transferCategories.has(rule.category);
+    return {
+      merchant,
+      category: rule.category,
+      category_source: `rule:${rule.rule_id}`,
+      is_transfer: transfer ? 1 : 0,
+      transfer_source: transfer ? `rule:${rule.rule_id}` : null,
+    };
+  }
+}
+
+/** Upserts the shipped default rules and retires defaults no longer shipped. User rules are never touched. */
+export function seedDefaultRules(db: DB, clock: Clock): void {
+  const now = clock();
+  const upsert = db.prepare(
+    `INSERT INTO category_rules (rule_id, match_type, pattern, category, priority, is_user_defined, created_at)
+     VALUES (?, ?, ?, ?, ?, 0, ?)
+     ON CONFLICT(rule_id) DO UPDATE SET match_type = excluded.match_type, pattern = excluded.pattern,
+       category = excluded.category, priority = excluded.priority
+     WHERE is_user_defined = 0`,
+  );
+  db.transaction(() => {
+    for (const r of DEFAULT_RULES) upsert.run(r.rule_id, r.match_type, r.pattern, r.category, r.priority, now);
+    const keep = new Set(DEFAULT_RULES.map((r) => r.rule_id));
+    const existing = db.prepare(`SELECT rule_id FROM category_rules WHERE is_user_defined = 0`).all() as { rule_id: string }[];
+    const del = db.prepare(`DELETE FROM category_rules WHERE rule_id = ?`);
+    for (const { rule_id } of existing) if (!keep.has(rule_id)) del.run(rule_id);
+  })();
+}
+
+export { USER_RULE_PRIORITY };

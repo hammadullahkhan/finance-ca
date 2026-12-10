@@ -45,9 +45,11 @@ describe('get_spending_summary', () => {
     const h = await createHarness();
     await h.call('ingest_statement', { path: h.putStatement('td-chequing-2026-11.csv', typical) });
     const s = (await h.call('get_spending_summary', { from: '2026-11-01', to: '2026-11-30', group_by: 'month' })) as Summary;
-    // Every debit in the fixture, summed by hand: 134,010 cents out.
-    expect(s.rows).toEqual([expect.objectContaining({ month: '2026-11', total_cents: -134010, txn_count: 12 })]);
-    expect(s.grand_total_cents).toBe(-134010);
+    // Every debit in the fixture, summed by hand, is 134,010 cents. The $640.25 Visa payment is
+    // categorized as a transfer by the default rules and reported separately, not as spending.
+    expect(s.rows).toEqual([expect.objectContaining({ month: '2026-11', total_cents: -134010 + 64025, txn_count: 11 })]);
+    expect(s.grand_total_cents).toBe(-69985);
+    expect(s.transfers_excluded).toEqual(expect.objectContaining({ total_cents: -64025, txn_count: 1 }));
     expect(s.coverage_warning).toBeNull();
   });
 
@@ -87,7 +89,7 @@ describe('get_spending_summary', () => {
 
   it('carries a coverage_warning when a batch in range did not reconcile', async () => {
     const h = await november();
-    const bad = h.putStatement('october-broken.csv', readFileSync(join(FIX, 'malformed.csv')));
+    const bad = h.putStatement('chequing-october-broken.csv', readFileSync(join(FIX, 'malformed.csv')));
     await h.call('ingest_statement', { path: bad, bank: 'TD', format: 'chequing_csv' });
     const oct = (await h.call('get_spending_summary', { from: '2026-10-01', to: '2026-10-31', group_by: 'month' })) as Summary;
     expect(oct.coverage_warning?.batches).toHaveLength(1);

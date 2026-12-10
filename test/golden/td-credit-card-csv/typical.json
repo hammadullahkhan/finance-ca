@@ -1,0 +1,80 @@
+{
+  "accountHint": {
+    "institution": "TD",
+    "kind": "credit_card"
+  },
+  "period": {
+    "from": "2026-11-01",
+    "to": "2026-11-28"
+  },
+  "periodSource": "derived_from_rows",
+  "openingBalanceCents": -64025,
+  "closingBalanceCents": -33682,
+  "rows": [
+    {
+      "txnDate": "2026-11-01",
+      "amountCents": -1699,
+      "rawDescription": "EXAMPLE STREAMING SVC",
+      "line": 1,
+      "balanceCents": -65724
+    },
+    {
+      "txnDate": "2026-11-03",
+      "amountCents": -3450,
+      "rawDescription": "SAMPLE BOOKSTORE TORONTO ON",
+      "line": 2,
+      "balanceCents": -69174
+    },
+    {
+      "txnDate": "2026-11-04",
+      "amountCents": -1199,
+      "rawDescription": "SAMPLE MUSIC APP",
+      "line": 3,
+      "balanceCents": -70373
+    },
+    {
+      "txnDate": "2026-11-08",
+      "amountCents": -6012,
+      "rawDescription": "FAKE GAS STATION #45 MARKHAM ON",
+      "line": 4,
+      "balanceCents": -76385
+    },
+    {
+      "txnDate": "2026-11-10",
+      "amountCents": 64025,
+      "rawDescription": "PAYMENT - THANK YOU",
+      "line": 5,
+      "balanceCents": -12360
+    },
+    {
+      "txnDate": "2026-11-12",
+      "amountCents": 3450,
+      "rawDescription": "SAMPLE BOOKSTORE TORONTO ON",
+      "line": 6,
+      "balanceCents": -8910
+    },
+    {
+      "txnDate": "2026-11-15",
+      "amountCents": -8740,
+      "rawDescription": "SAMPLE RESTAURANT",
+      "line": 7,
+      "balanceCents": -17650
+    },
+    {
+      "txnDate": "2026-11-21",
+      "amountCents": -15633,
+      "rawDescription": "FAKE GROCER #12 TORONTO ON",
+      "line": 8,
+      "balanceCents": -33283
+    },
+    {
+      "txnDate": "2026-11-28",
+      "amountCents": -399,
+      "rawDescription": "SAMPLE CLOUD STORAGE",
+      "line": 9,
+      "balanceCents": -33682
+    }
+  ],
+  "failedRows": [],
+  "warnings": []
+}

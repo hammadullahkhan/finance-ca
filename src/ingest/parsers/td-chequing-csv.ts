@@ -8,7 +8,7 @@ import type { StatementParser } from '../types.js';
 import { detectShape, parseDebitCreditBalanceCsv } from './shared/debit-credit-balance-csv.js';
 
 const CARD_HINT = /visa|mastercard|amex|credit|card/i;
-const DEPOSIT_HINT = /cheq|chequing|checking|savings|account/i;
+const DEPOSIT_HINT = /cheq|chequing|checking|savings/i;
 
 export const tdChequingCsv: StatementParser = {
   id: 'td-chequing-csv',

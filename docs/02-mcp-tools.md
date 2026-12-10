@@ -33,7 +33,11 @@ implementation detail.
   text filters match nothing; non-sensitive rows keep their own category, so
   category-level analysis still works.
 - **Any aggregate that includes a batch with `balance_reconciles = false`**
-  returns a non-null `coverage_warning` naming the batch and its period.
+  returns a non-null `coverage_warning` naming the batch and its period. The
+  same field also names months in the range with no ingested statement for an
+  account (`get_coverage_gaps`), so a total over a range with a missing month
+  is never presented as complete:
+  `{ codes: ["unreconciled_batches"|"missing_months"], message, batches: [...], missing_months: [{ account_id, months }] }`.
 
 ## Tool naming discipline
 
@@ -110,6 +114,8 @@ confidence < 0.6; nothing written, call again with `bank` and `format`).
   "closing_balance_cents": -189022,
   "balance_reconciles": true,
   "uncategorized_count": 6,
+  "transfers_paired": 1,
+  "transfers_ambiguous": 0,
   "warnings": []
 }
 ```
@@ -220,7 +226,9 @@ where sensitive rows are grouped under their parent category name instead)
 Detects subscriptions and recurring bills by clustering same-merchant,
 similar-amount, regular-interval transactions.
 
-**Input:** `lookback_months` (default 12), `min_occurrences` (default 3)
+**Input:** `lookback_months` (default 12), `min_occurrences` (default 3),
+`include_transfers?`, `include_sensitive_detail?`. The lookback window ends at
+the latest transaction on file, not today. Money-out rows only.
 
 **Returns:**
 ```json
@@ -238,8 +246,12 @@ similar-amount, regular-interval transactions.
 ```
 
 `appears_active` is `false` when the expected next occurrence is more than
-1.5 cadences overdue — the signal for "you may have cancelled this" or
-"a payment failed".
+1.5 cadences overdue, measured to the last date the account has data for
+(returned as `days_since_last_seen`). Cadence ranges in days: weekly 6–8,
+biweekly 13–16, monthly 27–33, quarterly 85–95, annual 355–375; at least
+two thirds of intervals must fit (a single missed charge counts as fitting).
+Amounts within 3% are the same price. The detected set (default parameters)
+is stored after every write and drives `is_recurring` on transactions.
 
 ### `find_anomalies`
 Purely statistical, no judgement. Flags transactions that are unusual against
@@ -249,7 +261,12 @@ the user's own history.
 
 **Returns:** transactions with `{ reason, z_score, category_median_cents }`
 where `reason` ∈ `amount_outlier_for_category` | `new_merchant_large_amount` |
-`possible_duplicate_charge` | `recurring_amount_jump`
+`possible_duplicate_charge` | `recurring_amount_jump`, plus a `detail` object
+(percentile and cutoff, duplicate-of id, or the price change). Thresholds by
+`sensitivity` (low / medium / high): robust z ≥ 5 / 3.5 / 2.5, and a new
+merchant above the 99th / 95th / 90th percentile of earlier charges. A
+statistic needs at least 5 past rows. Duplicates: same account, merchant and
+amount within one day.
 
 ### `get_cash_flow`
 **Input:** `from`, `to`, `granularity` ∈ `month`|`quarter`|`year`

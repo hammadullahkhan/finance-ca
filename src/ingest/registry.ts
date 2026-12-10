@@ -1,9 +1,17 @@
 import type { Institution, StatementFormat } from '../types.js';
 import { tdChequingCsv } from './parsers/td-chequing-csv.js';
+import { tdCreditCardCsv } from './parsers/td-credit-card-csv.js';
 import type { DetectionResult, ParserInput, StatementParser } from './types.js';
 
 /** Every parser, in no particular order. Doc 04 §3 lists which task adds each. */
-export const PARSERS: readonly StatementParser[] = [tdChequingCsv];
+export const PARSERS: readonly StatementParser[] = [tdChequingCsv, tdCreditCardCsv];
+
+/** Statement formats that can hold each account kind; used to break detection ties. */
+export const FORMATS_FOR_KIND: Partial<Record<string, readonly StatementFormat[]>> = {
+  chequing: ['chequing_csv', 'chequing_pdf', 'ofx'],
+  savings: ['chequing_csv', 'chequing_pdf', 'ofx'],
+  credit_card: ['credit_card_csv', 'credit_card_pdf', 'ofx'],
+};
 
 /** Below this, the pipeline asks the user which bank/format instead of guessing (doc 04 §4). */
 export const MIN_CONFIDENCE = 0.6;

@@ -1,0 +1,49 @@
+{
+  "accountHint": {
+    "institution": "TD",
+    "kind": "credit_card"
+  },
+  "period": {
+    "from": "2026-10-01",
+    "to": "2026-10-03"
+  },
+  "periodSource": "derived_from_rows",
+  "openingBalanceCents": -10000,
+  "closingBalanceCents": -11850,
+  "rows": [
+    {
+      "txnDate": "2026-10-01",
+      "amountCents": -500,
+      "rawDescription": "SAMPLE COFFEE CO",
+      "line": 1,
+      "balanceCents": -10500
+    },
+    {
+      "txnDate": "2026-10-02",
+      "amountCents": -100,
+      "rawDescription": "SAMPLE STORE",
+      "line": 2
+    },
+    {
+      "txnDate": "2026-10-03",
+      "amountCents": -1250,
+      "rawDescription": "SAMPLE ONLINE STORE",
+      "line": 3,
+      "balanceCents": -11850
+    }
+  ],
+  "failedRows": [
+    {
+      "line": 4,
+      "raw": "garbage line with no commas",
+      "reason": "expected 5 columns, got 1"
+    }
+  ],
+  "warnings": [
+    {
+      "code": "missing_running_balance",
+      "message": "row has no running balance",
+      "line": 2
+    }
+  ]
+}

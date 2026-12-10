@@ -23,8 +23,8 @@ describe('MCP server', () => {
 });
 
 describe('tool naming discipline (CLAUDE.md rule 1)', () => {
-  it.each(ALL_TOOLS.map((t) => [t.name]))('%s is verb_noun and not advice', (name) => {
-    expect(name).toMatch(/^[a-z]+(_[a-z]+)+$/);
+  it.each(ALL_TOOLS.map((t) => [t.name]))('%s is snake_case and not advice', (name) => {
+    expect(name).toMatch(/^[a-z]+(_[a-z]+)*$/); // verb_noun, or a bare verb such as doc 02's `recategorize`
     expect(name).not.toMatch(FORBIDDEN_TOOL_NAME);
   });
 

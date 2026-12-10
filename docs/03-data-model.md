@@ -212,6 +212,12 @@ twice, once as a chequing outflow and once as each purchase on the card.
    a few days (the window is a detector setting, not a money figure). Both rows
    get `is_transfer = 1` and point at each other through `transfer_pair_id`.
    Ambiguous matches (more than one candidate) are left unpaired and reported.
+   The window is 3 days. At least one side must look like a transfer — a
+   transfer category from a rule, or wording such as PAYMENT, TRANSFER, TFR —
+   so two unrelated equal amounts are never paired. A pair takes the category
+   Credit Card Payment when either side is a card, else Transfers, unless a
+   rule already categorized it. Pairing re-runs after every ingest and every
+   applied rule; replacing a batch unpairs its partners first.
 2. **`rule:<id>`** — a categorization rule assigns a category whose
    `is_transfer = 1` (Transfers, Credit Card Payment, Investments). This covers
    a payment to an account that has not been ingested yet, such as the card

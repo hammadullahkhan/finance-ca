@@ -6,6 +6,10 @@
  */
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
+import { Categorizer, NO_ENRICHMENT, type Enrichment } from '../categorize/engine.js';
+import { refreshRecurring } from '../analysis/recurring.js';
+import { recategorizeAll } from '../categorize/recategorize.js';
+import { detectTransfers, type TransferReport } from '../categorize/transfers.js';
 import type { AppContext } from '../server/context.js';
 import { ensureAccount, getAccount, makeAccountId } from '../store/repositories/accounts.js';
 import { deleteBatch, findBatchBySha, findOverlappingBatches, getBatch, insertBatch, updateBatchCounts, type BatchRow } from '../store/repositories/batches.js';
@@ -15,7 +19,7 @@ import { sumCents } from '../money.js';
 import type { DateRange, Institution, StatementFormat } from '../types.js';
 import { naturalKeys, sha256 } from './natural-key.js';
 import { resolveStatementPath } from './paths.js';
-import { PARSERS, resolveParser } from './registry.js';
+import { FORMATS_FOR_KIND, PARSERS, resolveParser } from './registry.js';
 import type { ParseResult, ParserWarning, StatementParser } from './types.js';
 
 export interface IngestRequest {
@@ -26,14 +30,9 @@ export interface IngestRequest {
   replaceBatchId?: string | undefined;
 }
 
-/** Derived fields for a row, filled by the categorizer (Phase 2). */
-export interface Enrichment {
-  merchant: string | null;
-  category: string | null;
-  category_source: string | null;
-}
-export type Enricher = (rawDescription: string, amountCents: number) => Enrichment;
-const noEnrichment: Enricher = () => ({ merchant: null, category: null, category_source: null });
+/** Derives merchant/category/transfer flag for a row. Defaults to the rule engine. */
+export type Enricher = (rawDescription: string) => Enrichment;
+export const noEnrichment: Enricher = () => NO_ENRICHMENT;
 
 export class IngestError extends Error {
   override name = 'IngestError';
@@ -60,6 +59,9 @@ export type IngestResult =
       closing_balance_cents: number | null;
       balance_reconciles: boolean;
       uncategorized_count: number;
+      /** Transfer pairs found across all accounts after this ingest (doc 03 "Transfers"). */
+      transfers_paired: number;
+      transfers_ambiguous: number;
       replaced_batch_id: string | null;
       warnings: ParserWarning[];
     }
@@ -81,9 +83,12 @@ export type IngestResult =
 export function ingestStatement(
   ctx: AppContext,
   req: IngestRequest,
-  enrich: Enricher = noEnrichment,
+  enricher?: Enricher,
   parsers: readonly StatementParser[] = PARSERS,
 ): IngestResult {
+  const enrich: Enricher =
+    enricher ??
+    ((categorizer) => (raw: string) => categorizer.categorize(raw))(Categorizer.load(ctx.db));
   const { abs, display } = resolveStatementPath(req.path, ctx.config.home, ctx.config.statementsDir);
   const bytes = readFileSync(abs);
   const hash = sha256(bytes);
@@ -102,7 +107,19 @@ export function ingestStatement(
 
   // 2. Pick a parser; below the confidence bar, ask rather than guess.
   const input = { bytes, filename: basename(abs) };
-  const resolution = resolveParser(input, { bank: req.bank, format: req.format }, parsers);
+  // An existing account narrows the candidates to formats for its kind (and
+  // its bank), which settles ties between same-shaped chequing and card CSVs.
+  const givenAccount = req.accountId !== undefined ? getAccount(ctx.db, req.accountId) : undefined;
+  const kindFormats = givenAccount ? FORMATS_FOR_KIND[givenAccount.kind] : undefined;
+  if (givenAccount && kindFormats && req.format !== undefined && !kindFormats.includes(req.format)) {
+    throw new IngestError(`account ${givenAccount.account_id} is a ${givenAccount.kind} account; a ${req.format} file cannot belong to it`);
+  }
+  const pool = parsers.filter(
+    (p) =>
+      (!kindFormats || kindFormats.includes(p.format)) &&
+      (!givenAccount || req.bank !== undefined || p.institution === givenAccount.institution),
+  );
+  const resolution = resolveParser(input, { bank: req.bank, format: req.format }, pool);
   if (resolution.kind === 'needs_bank') {
     return {
       status: 'needs_bank',
@@ -235,7 +252,7 @@ export function ingestStatement(
         skipped++;
         return;
       }
-      const e = enrich(row.rawDescription, row.amountCents);
+      const e = enrich(row.rawDescription);
       const ok = insertTransaction(ctx.db, {
         id: `t_${sha256(`${accountId}|${nk}`).slice(0, 20)}`,
         account_id: accountId,
@@ -261,6 +278,12 @@ export function ingestStatement(
     }
   })();
 
+  // A replaced batch may have unpaired rows in other accounts: rebuild their
+  // rule-derived state before pairing again.
+  if (req.replaceBatchId !== undefined && enricher === undefined) recategorizeAll(ctx.db, { dryRun: false });
+  const transfers: TransferReport = enricher === undefined ? detectTransfers(ctx.db) : { paired: 0, ambiguous: 0 };
+  if (enricher === undefined) refreshRecurring(ctx.db, ctx.clock);
+
   return {
     status: 'ok',
     batch_id: batchId,
@@ -275,6 +298,8 @@ export function ingestStatement(
     closing_balance_cents: parsed.closingBalanceCents,
     balance_reconciles: reconciles,
     uncategorized_count: uncategorized,
+    transfers_paired: transfers.paired,
+    transfers_ambiguous: transfers.ambiguous,
     replaced_batch_id: req.replaceBatchId ?? null,
     warnings,
   };

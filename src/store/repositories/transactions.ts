@@ -22,7 +22,7 @@ export type NewTransaction = Pick<
   TransactionRow,
   'id' | 'account_id' | 'batch_id' | 'txn_date' | 'posted_date' | 'amount_cents' | 'raw_description' | 'natural_key'
 > &
-  Partial<Pick<TransactionRow, 'merchant' | 'category' | 'category_source'>>;
+  Partial<Pick<TransactionRow, 'merchant' | 'category' | 'category_source' | 'is_transfer' | 'transfer_source'>>;
 
 /** Returns true if inserted, false if (account_id, natural_key) already existed. */
 export function insertTransaction(db: DB, t: NewTransaction): boolean {
@@ -30,13 +30,13 @@ export function insertTransaction(db: DB, t: NewTransaction): boolean {
     .prepare(
       `INSERT INTO transactions (
          id, account_id, batch_id, txn_date, posted_date, amount_cents, raw_description,
-         merchant, category, category_source, natural_key)
+         merchant, category, category_source, is_transfer, transfer_source, natural_key)
        VALUES (
          @id, @account_id, @batch_id, @txn_date, @posted_date, @amount_cents, @raw_description,
-         @merchant, @category, @category_source, @natural_key)
+         @merchant, @category, @category_source, @is_transfer, @transfer_source, @natural_key)
        ON CONFLICT(account_id, natural_key) DO NOTHING`,
     )
-    .run({ merchant: null, category: null, category_source: null, ...t });
+    .run({ merchant: null, category: null, category_source: null, is_transfer: 0, transfer_source: null, ...t });
   return r.changes === 1;
 }
 

@@ -7,8 +7,10 @@ Target: all phases code-complete by **2026-12-31**.
 
 ## Next up
 
-Phase 2, task 2.1 (TD credit card CSV parser). Before that, if the user has
-sent sample lines: verify 1.5 against them (see "Waiting on the user").
+Phase 3, task 3.1 (rules data loader + schema validation + staleness). Task
+3.2 needs current figures fetched from canada.ca / CRA pages (URL + retrieval
+date recorded) and confirmed by the user, never from memory. If the user has
+sent sample lines: verify 1.5 / 2.1 against them first.
 
 Run `npm run check` first after any break: it must be green.
 
@@ -25,13 +27,14 @@ Run `npm run check` first after any break: it must be green.
 - [x] 1.7 `query_transactions`, `get_spending_summary`, `list_accounts` with transfer exclusion, sensitive redaction, coverage_warning
 - [ ] Exit check with a real statement in Claude Desktop — **user**
 
-### Phase 2 — Useful weekly
-- [ ] 2.1 TD credit card CSV parser
-- [ ] 2.2 Merchant normalization + alias table
-- [ ] 2.3 Categorization engine, default rules, `set_category_rule`, `recategorize`, `get_uncategorized`
-- [ ] 2.4 Transfer detection
-- [ ] 2.5 `get_recurring_charges`
-- [ ] 2.6 `get_cash_flow`, `get_coverage_gaps`, `find_anomalies`
+### Phase 2 — Useful weekly ✅ (code complete 2026-12-10; 209 tests)
+- [x] 2.1 TD credit card CSV parser + 3 fixtures + goldens — **PROVISIONAL** like 1.5
+- [x] 2.2 Merchant normalization (`src/categorize/merchants.ts`) + alias table (`src/categorize/merchant-aliases.json`)
+- [x] 2.3 Rule engine, default rules, `set_category_rule`, `recategorize`, `get_uncategorized`; categorizes on ingest
+- [x] 2.4 Transfer pairing (`src/categorize/transfers.ts`); card payment not double-counted (tested)
+- [x] 2.5 `get_recurring_charges` (`src/analysis/recurring.ts`), stored set drives `is_recurring`
+- [x] 2.6 `get_cash_flow`, `get_coverage_gaps`, `find_anomalies`, `get_balance_history`; `coverage_warning` now also names missing months
+- [ ] Exit check in Claude Desktop with real chequing + card exports — **user**
 
 ### Phase 3 — Canadian rules
 - [ ] 3.1 – 3.7
@@ -51,7 +54,7 @@ Run `npm run check` first after any break: it must be green.
 | 2.1 | Same as 1.5 for a TD Visa CSV export |
 | 3.2 | Confirm the CRA figures fetched for `2026.json` / `2027.json` |
 | 3.6 | A page of your lender's amortization schedule (balance, rate, payment) |
-| all | OK to commit (nothing is committed yet) |
+| all | OK to commit (last commit: cf0b584, Phase 1) |
 
 ## Decisions made during the build
 
@@ -64,6 +67,11 @@ Run `npm run check` first after any break: it must be green.
 - **Detection ties:** TD chequing and card CSVs share a shape, so detection uses the filename as a hint; a tie returns `needs_bank`. Naming both `bank` and `format` forces the parser even on a damaged file.
 - **Failed rows** stored in `ingest_batches.failed_rows_json` for `get_ingest_report`.
 - **`@modelcontextprotocol/sdk`** ships HTTP transports (express) as dependencies; only stdio is used. The no-network test (5.1) is the guarantee.
+- **Rule priorities:** user 100 < keyword defaults 200 < alias defaults 300 (lower wins; newest wins among equals). Default rules are re-seeded on start and never overwrite user rules.
+- **Rule-based transfers:** a rule that lands on a transfer category sets `is_transfer`, so the card payment on chequing is excluded before the card is ingested.
+- **Pairing safeguards:** 3-day window, transfer wording or category on one side, unique match both ways; ambiguous candidates are counted, not paired.
+- **Recurring "now"** is the last date with data per account, not the clock, so an old export does not make everything look cancelled.
+- **`coverage_warning` shape** changed to `{ codes, message, batches, missing_months }` (doc 02 updated).
 - **Overlap comparison is per stored batch**, so an export spanning two batches with a gap between them is handled (bug found and fixed during 1.6).
 
 ## Connecting to Claude Desktop (for the Phase 1 exit check)

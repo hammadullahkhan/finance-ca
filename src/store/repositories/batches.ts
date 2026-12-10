@@ -80,8 +80,12 @@ export function findUnreconciledBatches(db: DB, from: IsoDate | null, to: IsoDat
 
 /** Deletes a batch and everything that hangs off it. Call inside a transaction. */
 export function deleteBatch(db: DB, batchId: string): void {
+  // Unpair the partners in other batches; a category the detector set goes too.
+  // The pipeline re-runs categorization and pairing afterwards.
   db.prepare(
-    `UPDATE transactions SET transfer_pair_id = NULL, is_transfer = 0, transfer_source = NULL
+    `UPDATE transactions SET transfer_pair_id = NULL, is_transfer = 0, transfer_source = NULL,
+       category = CASE WHEN category_source = 'transfer:paired' THEN NULL ELSE category END,
+       category_source = CASE WHEN category_source = 'transfer:paired' THEN NULL ELSE category_source END
      WHERE transfer_pair_id IN (SELECT id FROM transactions WHERE batch_id = ?)`,
   ).run(batchId);
   db.prepare(`DELETE FROM recurring_members WHERE transaction_id IN (SELECT id FROM transactions WHERE batch_id = ?)`).run(batchId);

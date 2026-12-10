@@ -57,3 +57,22 @@ export function fromDayNumber(n: number): IsoDate {
 export function daysBetween(a: IsoDate, b: IsoDate): number {
   return toDayNumber(b) - toDayNumber(a);
 }
+
+/** "YYYY-MM" of a date. */
+export const monthOf = (date: IsoDate): string => date.slice(0, 7);
+
+/** Adds whole months, clamping the day to the target month's length (Jan 31 + 1 month = Feb 28/29). */
+export function addMonths(date: IsoDate, months: number): IsoDate {
+  const total = Number(date.slice(0, 4)) * 12 + (Number(date.slice(5, 7)) - 1) + months;
+  const year = Math.floor(total / 12);
+  const month = total - year * 12 + 1;
+  const day = Math.min(Number(date.slice(8, 10)), daysInMonth(year, month));
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/** Every "YYYY-MM" from the month of `from` to the month of `to`, inclusive. */
+export function monthsBetween(from: IsoDate, to: IsoDate): string[] {
+  const out: string[] = [];
+  for (let d = `${monthOf(from)}-01`; monthOf(d) <= monthOf(to); d = addMonths(d, 1)) out.push(monthOf(d));
+  return out;
+}
