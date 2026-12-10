@@ -69,8 +69,8 @@ TypeScript (Node 22.13+) · `@modelcontextprotocol/sdk` (stdio) · SQLite via
 ## Privacy rules that affect code
 
 - `data/`, `statements/`, `config/`, `*.db`, `*.pdf`, `*.csv`, `*.ofx` are
-  gitignored. The only exceptions are `test/fixtures/**` and
-  `config/*.example.json`. The pre-commit hook blocking these must exist
+  gitignored. The only exceptions are `test/fixtures/**`,
+  `config/*.example.json` and `src/rules/data/` (public rules figures). The pre-commit hook blocking these must exist
   **before** the first real statement is parsed.
 - All test fixtures are synthetic or fully redacted, and live only in
   `test/fixtures/`. Never commit a real statement, even partially.

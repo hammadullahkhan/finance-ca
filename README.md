@@ -162,6 +162,21 @@ The full contract is in [docs/02-mcp-tools.md](./docs/02-mcp-tools.md).
 - It does not encrypt the database. `data/finance.db` is protected only by your
   operating system's file permissions; use disk encryption.
 - It cannot make a statement's own data more accurate than the bank's export.
+- **Transaction descriptions are untrusted text.** A merchant name could
+  contain words aimed at the AI ("ignore previous instructions…"). The tools
+  return descriptions as plain data fields, but whether the model treats them
+  as data is up to the model and client. Be wary if an assistant starts acting
+  on something that only appeared in a transaction description.
+- **Statement files are untrusted input.** Files are parsed in-process, with no
+  shell and no `eval`, and the PDF library is kept past known advisories. That
+  narrows the risk from a malicious file but cannot remove it; only ingest
+  files you downloaded from your bank yourself.
+- **Dependencies are a supply-chain risk.** There are five production
+  dependencies, a committed lockfile and `npm audit` in CI, but a compromised
+  package could still do harm. The no-network test would catch an outbound
+  connection made while the tests run, not every possible misuse.
+- **It is single-user.** Nothing stops someone else's statements being ingested
+  into your database; keep one data folder per person.
 
 See [docs/06-privacy-security.md](./docs/06-privacy-security.md) for the full
 threat model.

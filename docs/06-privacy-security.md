@@ -115,7 +115,7 @@ is gratuitous.
 |---|---|
 | `ingest_statement` accepts paths **only** within the configured statements directory | Path resolution + prefix check after `realpath`, rejecting `..` traversal and symlinks pointing outside |
 | The server never writes outside `data/` and `config/` | Repository-layer assertion |
-| `data/`, `statements/`, `config/`, `*.db`, `*.pdf`, `*.csv`, `*.ofx` are gitignored | `.gitignore`, committed before any data exists. Only exceptions: `test/fixtures/**` and `config/*.example.json` |
+| `data/`, `statements/`, `config/`, `*.db`, `*.pdf`, `*.csv`, `*.ofx` are gitignored | `.gitignore`, committed before any data exists. Only exceptions: `test/fixtures/**`, `config/*.example.json`, and `src/rules/data/` (public rules figures from canada.ca, `*.json` + README only, enforced by the hook) |
 | No secret or credential is read from anywhere | There are none — the project has no credentials by design |
 
 ### 4.1 Pre-commit protection

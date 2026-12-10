@@ -156,14 +156,16 @@ top of it.
 
 ## Release checklist (gate for any public version)
 
-- [ ] `no-network` test passing in CI
-- [ ] Pre-commit hook blocking private-data patterns
-- [ ] Every fixture verified synthetic/redacted
-- [ ] All parsers reconcile on their fixtures
-- [ ] Rules data files marked `verified` with retrieval URLs and dates
-- [ ] README privacy section states what *is* sent to the model, plainly
-- [ ] README lists the unmitigated threats from doc 06 §6
-- [ ] "Not financial advice" notice in README and LICENSE region
-- [ ] `no-hardcoded-figures` test passing (no dollar figure outside `src/rules/data/`)
-- [ ] Only `test/fixtures/**` and `config/*.example.json` exempt from the private-data patterns
-- [ ] `npm pack` contains no `data/`, `statements/`, or real fixtures
+Audited 2026-12-10 against commit fce323d; all gates pass.
+
+- [x] `no-network` test passing in CI (static scan + runtime trap; CI green on Ubuntu/Windows × Node 22/24)
+- [x] Pre-commit hook blocking private-data patterns (`.githooks/pre-commit`; same scan in CI)
+- [x] Every fixture verified synthetic/redacted (all written synthetic; PDF fixtures are text specs; scan passes)
+- [x] All parsers reconcile on their fixtures — where the format has balances (TD CSVs, TD Visa PDF); OFX and balance-less CSVs report `reconciliation_not_possible`; malformed fixtures intentionally do not
+- [x] Rules data files marked `verified` with retrieval URLs and dates (2026.json; owner spot-check pending)
+- [x] README privacy section states what *is* sent to the model, plainly
+- [x] README lists the unmitigated threats from doc 06 §6
+- [x] "Not financial advice" notice in README, next to the Licence section (the MIT LICENSE text itself is left standard)
+- [x] `no-hardcoded-figures` test passing (no dollar figure outside `src/rules/data/`)
+- [x] Only `test/fixtures/**`, `config/*.example.json` and `src/rules/data/` (public rules figures) exempt from the private-data patterns
+- [x] `npm pack` contains no `data/`, `statements/`, or real fixtures (128 files; only `dist/rules/data/*.json`, which is public rules data)
