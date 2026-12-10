@@ -1,0 +1,193 @@
+/**
+ * Shared parser for headerless CSV exports shaped
+ *   date(MM/DD/YYYY), description, debit, credit, running_balance
+ * (TD chequing; TD card very likely the same — doc 04 §3.1, verify against a
+ * real export).
+ *
+ * Exactly one of debit/credit is populated, both written as positive numbers.
+ * Debit = money out → negative. The running balance gives a per-row check.
+ */
+import { parse } from 'csv-parse/sync';
+import { MoneyError, parseCents } from '../../../money.js';
+import type { AccountKind, Institution } from '../../../types.js';
+import { parseMdy } from '../../dates.js';
+import type { DetectionResult, FailedRow, ParseResult, ParsedRow, ParserInput, ParserWarning } from '../../types.js';
+
+export interface DebitCreditBalanceOptions {
+  institution: Institution;
+  kind: AccountKind;
+  /**
+   * How the export writes the running balance. 'asset': positive = money you
+   * have (chequing). 'owed': positive = amount owing (credit cards); it is
+   * negated so liabilities are negative (doc 04 §2).
+   */
+  balanceConvention: 'asset' | 'owed';
+}
+
+interface CsvRecord {
+  record: string[];
+  raw: string;
+  info: { lines: number };
+}
+
+const COLUMNS = 5;
+
+function readRecords(input: ParserInput): CsvRecord[] {
+  return parse(input.bytes.toString('utf8'), {
+    raw: true,
+    info: true,
+    relax_column_count: true,
+    skip_empty_lines: true,
+    bom: true,
+  }) as unknown as CsvRecord[]; // `raw` + `info` change the record shape; csv-parse's types don't model that.
+}
+
+/** Shape-only detection, shared by the parsers that use this format. */
+export function detectShape(input: ParserInput): DetectionResult {
+  if (!input.filename.toLowerCase().endsWith('.csv')) return { confidence: 0, reason: 'not a .csv file' };
+  let records: CsvRecord[];
+  try {
+    records = readRecords({ ...input, bytes: input.bytes.subarray(0, 4096) }).slice(0, 8);
+  } catch {
+    return { confidence: 0, reason: 'not parseable as CSV' };
+  }
+  // The 4 KB slice may cut the last record; ignore it.
+  const sample = records.slice(0, Math.max(1, records.length - 1));
+  const matching = sample.filter(
+    (r) => r.record.length === COLUMNS && parseMdy(r.record[0] ?? '') !== null && /^-?[\d,]+\.\d{2}$/.test((r.record[4] ?? '').trim()),
+  );
+  if (sample.length === 0 || matching.length / sample.length < 0.8) {
+    return { confidence: 0, reason: 'not date,description,debit,credit,balance' };
+  }
+  return { confidence: 0.75, reason: 'headerless date,description,debit,credit,balance CSV' };
+}
+
+function chainBreaks(rows: readonly ParsedRow[]): number[] {
+  const breaks: number[] = [];
+  for (let i = 1; i < rows.length; i++) {
+    const prev = rows[i - 1];
+    const cur = rows[i];
+    if (prev?.balanceCents === undefined || cur?.balanceCents === undefined) continue;
+    if (prev.balanceCents + cur.amountCents !== cur.balanceCents) breaks.push(i);
+  }
+  return breaks;
+}
+
+export function parseDebitCreditBalanceCsv(input: ParserInput, opts: DebitCreditBalanceOptions): ParseResult {
+  const rows: ParsedRow[] = [];
+  const failedRows: FailedRow[] = [];
+  const warnings: ParserWarning[] = [];
+  const empty = (): ParseResult => ({
+    accountHint: { institution: opts.institution, kind: opts.kind },
+    period: null,
+    periodSource: 'derived_from_rows',
+    openingBalanceCents: null,
+    closingBalanceCents: null,
+    rows,
+    failedRows,
+    warnings,
+  });
+
+  let records: CsvRecord[];
+  try {
+    records = readRecords(input);
+  } catch (err) {
+    failedRows.push({ line: 0, raw: '', reason: `file is not valid CSV: ${err instanceof Error ? err.message : String(err)}` });
+    return empty();
+  }
+
+  for (const { record: f, raw, info } of records) {
+    const line = info.lines;
+    const fail = (reason: string): void => {
+      failedRows.push({ line, raw: raw.replace(/\r?\n$/, ''), reason });
+    };
+
+    if (f.length !== COLUMNS) {
+      fail(`expected ${COLUMNS} columns, got ${f.length}`);
+      continue;
+    }
+    const [dateText = '', description = '', debitText = '', creditText = '', balanceText = ''] = f;
+    const txnDate = parseMdy(dateText);
+    if (!txnDate) {
+      fail(`invalid date ${JSON.stringify(dateText)} (expected MM/DD/YYYY)`);
+      continue;
+    }
+    const debit = debitText.trim();
+    const credit = creditText.trim();
+    if ((debit === '') === (credit === '')) {
+      fail('exactly one of debit / credit must be filled in');
+      continue;
+    }
+
+    let amountCents: number;
+    let balanceCents: number | undefined;
+    try {
+      const magnitude = parseCents(debit !== '' ? debit : credit);
+      if (magnitude < 0) {
+        fail('debit / credit columns are expected to be positive');
+        continue;
+      }
+      amountCents = debit !== '' ? -magnitude : magnitude;
+      if (amountCents === 0) amountCents = 0; // no -0
+      const bal = balanceText.trim();
+      if (bal !== '') {
+        const b = parseCents(bal);
+        balanceCents = opts.balanceConvention === 'owed' ? -b : b;
+        if (balanceCents === 0) balanceCents = 0;
+      }
+    } catch (err) {
+      if (err instanceof MoneyError) {
+        fail(err.message);
+        continue;
+      }
+      throw err;
+    }
+
+    if (balanceCents === undefined) {
+      warnings.push({ code: 'missing_running_balance', message: 'row has no running balance', line });
+    }
+    const row: ParsedRow = { txnDate, amountCents, rawDescription: description.trim(), line };
+    if (balanceCents !== undefined) row.balanceCents = balanceCents;
+    rows.push(row);
+  }
+
+  if (rows.length === 0) {
+    warnings.push({ code: 'no_transactions', message: 'no transaction rows could be parsed' });
+    return empty();
+  }
+
+  // Exports may be oldest-first or newest-first. The running balance decides;
+  // dates break a tie (e.g. a single row).
+  const reversed = [...rows].reverse();
+  const asIsBreaks = chainBreaks(rows);
+  const revBreaks = chainBreaks(reversed);
+  const first = rows[0];
+  const last = rows[rows.length - 1];
+  const datesDescending = first !== undefined && last !== undefined && first.txnDate > last.txnDate;
+  const useReversed = revBreaks.length < asIsBreaks.length || (revBreaks.length === asIsBreaks.length && datesDescending);
+  const ordered = useReversed ? reversed : rows;
+  const breaks = useReversed ? revBreaks : asIsBreaks;
+
+  for (const i of breaks) {
+    const r = ordered[i];
+    warnings.push({
+      code: 'running_balance_mismatch',
+      message: 'previous balance + this amount does not equal this row’s balance; a row may be missing or misread',
+      ...(r?.line !== undefined ? { line: r.line } : {}),
+    });
+  }
+
+  const dates = ordered.map((r) => r.txnDate).sort();
+  const firstRow = ordered[0];
+  const lastRow = ordered[ordered.length - 1];
+  return {
+    accountHint: { institution: opts.institution, kind: opts.kind },
+    period: { from: dates[0] ?? '', to: dates[dates.length - 1] ?? '' },
+    periodSource: 'derived_from_rows',
+    openingBalanceCents: firstRow?.balanceCents !== undefined ? firstRow.balanceCents - firstRow.amountCents : null,
+    closingBalanceCents: lastRow?.balanceCents ?? null,
+    rows: ordered,
+    failedRows,
+    warnings,
+  };
+}

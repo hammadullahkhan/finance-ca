@@ -1,0 +1,4 @@
+# LF everywhere, so content hashes and golden files match on every OS.
+* text=auto eol=lf
+# Fixtures are byte-exact inputs to parsers and hash tests: never convert.
+test/fixtures/** -text

@@ -1,0 +1,111 @@
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { z } from 'zod';
+import { IngestError, ingestStatement } from '../../ingest/pipeline.js';
+import { sha256 } from '../../ingest/natural-key.js';
+import { PathError } from '../../ingest/paths.js';
+import { rankParsers } from '../../ingest/registry.js';
+import { findBatchBySha, getBatch } from '../../store/repositories/batches.js';
+import { INSTITUTIONS, STATEMENT_FORMATS } from '../../types.js';
+import { defineTool, ToolError } from '../tool.js';
+
+export const ingestStatementTool = defineTool({
+  name: 'ingest_statement',
+  writes: true,
+  description:
+    'Parses one statement file from the statements directory and stores its transactions. Idempotent: the same file ' +
+    'twice is a no-op (status "already_ingested"). Returns counts, the statement period, opening/closing balances and ' +
+    '`balance_reconciles` — whether opening + sum of transactions equals closing. When it is false the parsed totals ' +
+    'are untrustworthy. status "needs_bank" means the format could not be identified confidently: call again with ' +
+    '`bank` and `format`. status "period_overlap" means the file covers dates already stored and nothing was written: ' +
+    'pass `replace_batch_id` to replace that batch.',
+  inputSchema: {
+    path: z.string().describe('Path of the file, relative to the data home (e.g. "statements/inbox/td-2026-11.csv") or absolute. Must be inside the statements directory.'),
+    bank: z.enum(INSTITUTIONS).optional().describe('Institution, if auto-detection needs help.'),
+    format: z.enum(STATEMENT_FORMATS).optional().describe('Statement format, if auto-detection needs help.'),
+    account_id: z.string().optional().describe('Existing account to attach the transactions to. Created if new.'),
+    replace_batch_id: z.string().optional().describe('After a "period_overlap" result: the stored batch to delete and replace with this file.'),
+  },
+  handler: (ctx, args) => {
+    try {
+      return ingestStatement(ctx, {
+        path: args.path,
+        bank: args.bank,
+        format: args.format,
+        accountId: args.account_id,
+        replaceBatchId: args.replace_batch_id,
+      });
+    } catch (err) {
+      if (err instanceof PathError || err instanceof IngestError) throw new ToolError(err.message);
+      throw err;
+    }
+  },
+});
+
+export const getIngestReportTool = defineTool({
+  name: 'get_ingest_report',
+  description:
+    'Returns full detail for one past ingest batch: source file, parser and version, period, balances, whether it ' +
+    'reconciled, every warning, and every row that failed to parse with its raw line.',
+  inputSchema: { batch_id: z.string() },
+  handler: (ctx, args) => {
+    const b = getBatch(ctx.db, args.batch_id);
+    if (!b) throw new ToolError(`no batch ${args.batch_id}`);
+    return {
+      batch_id: b.batch_id,
+      account_id: b.account_id,
+      source_path: b.source_path,
+      parser_id: b.parser_id,
+      period: b.period_from && b.period_to ? { from: b.period_from, to: b.period_to } : null,
+      period_source: b.period_source,
+      opening_balance_cents: b.opening_balance_cents,
+      closing_balance_cents: b.closing_balance_cents,
+      balance_reconciles: b.balance_reconciles === 1,
+      rows_parsed: b.rows_parsed,
+      rows_inserted: b.rows_inserted,
+      rows_failed: b.rows_failed,
+      warnings: JSON.parse(b.warnings_json) as unknown,
+      failed_rows: JSON.parse(b.failed_rows_json) as unknown,
+      ingested_at: b.ingested_at,
+    };
+  },
+});
+
+function walk(dir: string): string[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const full = join(dir, e.name);
+    if (e.isDirectory()) return walk(full);
+    return e.isFile() && !e.name.startsWith('.') ? [full] : [];
+  });
+}
+
+export const listPendingStatementsTool = defineTool({
+  name: 'list_pending_statements',
+  description:
+    'Lists files in the inbox directory that have not been ingested yet (compared by content hash, not name), with ' +
+    'the bank and format detection thinks each one is and how confident it is.',
+  inputSchema: {},
+  handler: (ctx) => {
+    const files = walk(ctx.config.inboxDir);
+    let already = 0;
+    const pending = files.flatMap((full) => {
+      const bytes = readFileSync(full);
+      if (findBatchBySha(ctx.db, sha256(bytes))) {
+        already++;
+        return [];
+      }
+      const top = rankParsers({ bytes, filename: full.split(sep).pop() ?? full })[0];
+      return [
+        {
+          path: relative(ctx.config.home, full).split(sep).join('/'),
+          detected_bank: top?.parser.institution ?? null,
+          detected_type: top?.parser.format ?? null,
+          detection_confidence: top?.detection.confidence ?? 0,
+          size_bytes: statSync(full).size,
+        },
+      ];
+    });
+    return { pending, already_ingested_count: already };
+  },
+});

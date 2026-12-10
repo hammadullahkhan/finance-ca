@@ -1,0 +1,187 @@
+# 06 — Privacy, Security & Threat Model
+
+This project handles the most sensitive non-medical data a person has. The
+privacy posture is a feature, not a compliance afterthought — and it is also
+the main reason someone would choose this over a cloud finance app.
+
+## 1. The core guarantee
+
+> **No financial data leaves the user's machine, ever, by any code path in this
+> repository.**
+
+Concretely:
+- The MCP server runs locally over **stdio**. It opens no network socket.
+- It makes **no outbound HTTP requests at runtime.** Not for exchange rates,
+  not for telemetry, not for update checks, not for merchant lookups.
+- There is no analytics, no crash reporting, no "anonymous usage statistics."
+- Rules data is a **static file in the repo**, fetched at development time by
+  the maintainer, never at runtime by the user's install.
+
+### 1.1 Enforcement, not promises
+
+A test asserts the guarantee rather than documenting it:
+
+```ts
+// test/no-network.test.ts
+// Monkey-patch http/https/net/fetch to throw, then exercise every tool handler.
+// Any outbound attempt fails the suite.
+```
+
+This test is a release gate. It is the single most valuable test in the project
+from a user-trust standpoint, and it is the thing to point at in the README.
+
+## 2. What the model sees vs. what is stored
+
+An important distinction that should be stated plainly in the public README,
+because users will reasonably ask:
+
+| | Stored locally | Sent to the AI model |
+|---|---|---|
+| Source PDFs / CSVs | Yes | **No** |
+| Full account numbers | **Never stored** | No |
+| Transaction amounts, dates, merchants | Yes | **Yes — when a tool returns them** |
+| Account masks (last 4) | Yes | Yes |
+
+The second column is the honest part people gloss over: **tool results are sent
+to the model to be reasoned over.** That is the entire point of the
+architecture, and it is not a privacy leak — but it is a fact the user is
+entitled to know before they install.
+
+The README must say this in plain language, not bury it. Mitigations the server
+provides:
+
+- `get_spending_summary` returns **aggregates**, so the model can answer most
+  questions without seeing individual transactions. Tool descriptions should
+  steer toward it over `query_transactions`.
+- Account masks are 4 digits; full numbers are never captured by any parser.
+- A `redact_merchants` setting replaces merchant names with category labels in
+  tool output, for users who want category-level analysis only.
+
+### 2.1 `config/settings.json`
+
+The only configuration file. It is gitignored; `config/settings.example.json`
+is committed with the defaults below. It holds no secrets, because there are
+none.
+
+```json
+{
+  "statements_dir": "./statements",
+  "inbox_dir": "./statements/inbox",
+  "province": "ON",
+  "sensitive_categories": ["Pharmacy", "Dental", "Vision", "Practitioners"],
+  "redact_merchants": false
+}
+```
+
+On startup, `sensitive_categories` is written to the `categories.is_sensitive`
+flag. The list can only name existing categories; an unknown name is a startup
+error, not something silently ignored. The redaction behaviour these settings
+drive is defined once, in doc 02 "Conventions".
+
+## 3. Data handled with extra care
+
+### 3.1 Health-adjacent spending
+
+The default category set includes Pharmacy, Dental, Vision, and Practitioners —
+necessary because they are legitimate CRA medical expense lines.
+
+But pharmacy transactions can reveal a diagnosis. Design consequences:
+
+- **`sensitive_categories` setting** (default: the Health subtree; §2.1).
+  Transactions in these categories are returned by default with
+  `category: "Health"`, the amount and the date, and with `merchant` and
+  `raw_description` set to `null`.
+- Text filters such as `merchant_contains` never match a redacted row, so a
+  query cannot reveal a pharmacy or clinic name by whether it matches.
+- Full detail requires either `include_sensitive_detail: true` on the call, or
+  an empty `sensitive_categories` list.
+- `list_potential_deductions` returns the **total** for medical expenses without
+  itemizing, which is all the tax calculation needs anyway.
+
+This costs almost nothing to implement and is the difference between a tool a
+family trusts and one they don't.
+
+### 3.2 Children's data
+
+RESP beneficiaries are stored with a **label and birth year only** —
+`{ label: "eldest", birth_year: 2010 }`. Birth year is all the grant
+eligibility math requires. Full names and dates of birth are not collected,
+because collecting a minor's full DOB for arithmetic that only needs the year
+is gratuitous.
+
+## 4. Filesystem discipline
+
+| Rule | Enforcement |
+|---|---|
+| `ingest_statement` accepts paths **only** within the configured statements directory | Path resolution + prefix check after `realpath`, rejecting `..` traversal and symlinks pointing outside |
+| The server never writes outside `data/` and `config/` | Repository-layer assertion |
+| `data/`, `statements/`, `config/`, `*.db`, `*.pdf`, `*.csv`, `*.ofx` are gitignored | `.gitignore`, committed before any data exists. Only exceptions: `test/fixtures/**` and `config/*.example.json` |
+| No secret or credential is read from anywhere | There are none — the project has no credentials by design |
+
+### 4.1 Pre-commit protection
+
+A pre-commit hook (`husky` or a plain git hook) that **blocks the commit** if
+any staged file matches the private-data patterns. The failure mode this
+prevents — accidentally pushing a year of bank statements to a public GitHub
+repo — is severe and permanent.
+
+This hook goes in **before** the first real statement is parsed, not later.
+It is roadmap task 1.0, which also runs `git init`: the hook is useless until
+the folder is a repository.
+
+The hook and `.gitignore` agree on one exception: files under
+`test/fixtures/` may be `*.csv` / `*.pdf` / `*.ofx`, because parser tests need
+them. A fixture's content is still scanned (§5). Anything matching the
+private-data patterns elsewhere in the tree is blocked, even if added with
+`git add -f`.
+
+## 5. Test fixtures
+
+Fixtures are committed to a public repo, so:
+
+- Every fixture is **synthetic or fully redacted**
+- Amounts altered, merchants replaced with plausible generics, masks set to
+  `0000`, no real names, no real addresses, no real account numbers
+- A `test/fixtures/README.md` states their synthetic origin, so contributors
+  don't assume they can drop a real statement in
+- CI check: fail if a fixture contains a string matching a plausible full
+  account number or a 9-digit SIN pattern
+
+## 6. Threat model
+
+| Threat | Mitigated? | How |
+|---|---|---|
+| Data exfiltrated by this project | ✅ | No network access; asserted by test |
+| Accidental commit of real statements | ✅ | `.gitignore` + pre-commit hook + CI scan |
+| Malicious statement file (PDF exploit, CSV injection) | ⚠️ Partial | Parse in-process with no shell execution; never `eval`; CSV values never written to a file that Excel would interpret as a formula |
+| Supply-chain attack via npm dependency | ⚠️ Partial | Minimal dependency count; `npm audit` in CI; lockfile committed; prefer stdlib over a package |
+| Another process reading `finance.db` | ❌ Not mitigated | Out of scope. Document that the DB is unencrypted and the user should rely on OS disk encryption (BitLocker / FileVault). Optional SQLCipher support is a post-v1 consideration. |
+| A prompt-injected instruction inside a statement description field causing the model to act | ⚠️ Noted | Transaction descriptions are untrusted text. Tool output should be plainly structured data, and the README should note that a merchant string is data, not instruction. |
+| Someone else's statements ingested by mistake | ❌ | Single-user tool; no mitigation attempted |
+
+The two honest ❌ rows belong in the public README. A security section that
+lists only solved problems is not credible.
+
+## 7. Dependency policy
+
+Every dependency is a supply-chain risk in a project that touches financial
+data. Policy:
+
+- A dependency must be justified in the PR that adds it
+- Prefer zero-dependency or single-purpose packages over frameworks
+- No dependency that itself makes network calls
+- Lockfile committed; CI fails on `npm audit` high/critical
+- Target: **under 15 production dependencies**
+
+## 8. Licence and liability
+
+MIT, with the standard warranty disclaimer, plus an explicit statement in both
+the README and `LICENSE` region:
+
+> This software reports on financial records you supply. It is not financial,
+> tax, or legal advice. Figures are estimates and may be wrong. Verify anything
+> that matters against your financial institution and the CRA, and consult a
+> qualified professional before acting.
+
+This is accurate rather than defensive: the server genuinely only reports, and
+saying so clearly is consistent with the architecture.

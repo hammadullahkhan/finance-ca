@@ -1,0 +1,190 @@
+import { z } from 'zod';
+import { defineTool } from '../tool.js';
+import { addRange, coverageWarning, display, expandCategories, rangeInput, sensitiveInput, SENSITIVE_SQL, TXN_FROM, Where } from './shared.js';
+
+interface Row {
+  id: string;
+  account_id: string;
+  txn_date: string;
+  posted_date: string | null;
+  amount_cents: number;
+  raw_description: string;
+  merchant: string | null;
+  category: string | null;
+  parent: string | null;
+  category_source: string | null;
+  is_transfer: number;
+  transfer_pair_id: string | null;
+  is_recurring: number;
+  sensitive: number;
+}
+
+export const queryTransactionsTool = defineTool({
+  name: 'query_transactions',
+  description:
+    'Returns individual transactions matching filters, newest first by default. Amounts are integer cents; money out is ' +
+    'negative. For totals, get_spending_summary is cheaper and keeps individual transactions out of the conversation. ' +
+    '`truncated: true` means more rows matched than were returned, so the list must not be summed as if complete. ' +
+    'Rows in sensitive categories come back with merchant and description set to null unless include_sensitive_detail is true.',
+  inputSchema: {
+    ...rangeInput,
+    account_ids: z.array(z.string()).optional().describe('Omit for all accounts.'),
+    categories: z.array(z.string()).optional().describe('Category or parent-category names. Omit for all.'),
+    merchant_contains: z.string().optional().describe('Case-insensitive substring of the merchant (or bank description while uncategorized).'),
+    min_amount_cents: z.number().int().nonnegative().optional().describe('On the absolute amount.'),
+    max_amount_cents: z.number().int().nonnegative().optional().describe('On the absolute amount.'),
+    direction: z.enum(['in', 'out', 'both']).default('both'),
+    include_transfers: z.boolean().default(true).describe('Transfers between your own accounts; marked with is_transfer.'),
+    ...sensitiveInput,
+    limit: z.number().int().min(1).max(1000).default(100),
+    order_by: z.enum(['date', 'amount']).default('date').describe('date: newest first. amount: largest absolute amount first.'),
+  },
+  handler: (ctx, a) => {
+    const w = new Where();
+    addRange(w, a.from, a.to);
+    w.in('t.account_id', a.account_ids);
+    w.in('t.category', expandCategories(ctx, a.categories));
+    if (a.min_amount_cents !== undefined) w.add('ABS(t.amount_cents) >= ?', a.min_amount_cents);
+    if (a.max_amount_cents !== undefined) w.add('ABS(t.amount_cents) <= ?', a.max_amount_cents);
+    if (a.direction === 'in') w.add('t.amount_cents > 0');
+    if (a.direction === 'out') w.add('t.amount_cents < 0');
+    if (!a.include_transfers) w.add('t.is_transfer = 0');
+
+    const redactAll = ctx.config.settings.redact_merchants && !a.include_sensitive_detail;
+    if (a.merchant_contains !== undefined) {
+      // A text filter must never match a redacted row, or it could be used to probe for one (doc 06 §3.1).
+      if (redactAll) w.add('0 = 1');
+      else {
+        w.add(`INSTR(UPPER(COALESCE(t.merchant, t.raw_description)), UPPER(?)) > 0`, a.merchant_contains);
+        if (!a.include_sensitive_detail) w.add(`${SENSITIVE_SQL} = 0`);
+      }
+    }
+
+    const order = a.order_by === 'amount' ? 'ABS(t.amount_cents) DESC, t.txn_date DESC, t.id' : 't.txn_date DESC, t.id';
+    const total = (ctx.db.prepare(`SELECT COUNT(*) AS n ${TXN_FROM} ${w.toSql()}`).get(...w.params) as { n: number }).n;
+    const rows = ctx.db
+      .prepare(
+        `SELECT t.id, t.account_id, t.txn_date, t.posted_date, t.amount_cents, t.raw_description, t.merchant,
+                t.category, c.parent, t.category_source, t.is_transfer, t.transfer_pair_id,
+                EXISTS (SELECT 1 FROM recurring_members m WHERE m.transaction_id = t.id) AS is_recurring,
+                ${SENSITIVE_SQL} AS sensitive
+         ${TXN_FROM} ${w.toSql()} ORDER BY ${order} LIMIT ?`,
+      )
+      .all(...w.params, a.limit) as Row[];
+
+    return {
+      transactions: rows.map((r) => {
+        const hideSensitive = r.sensitive === 1 && !a.include_sensitive_detail;
+        const redacted = hideSensitive || redactAll;
+        return {
+          id: r.id,
+          account_id: r.account_id,
+          date: r.txn_date,
+          posted_date: r.posted_date,
+          amount_cents: r.amount_cents,
+          amount_display: display(r.amount_cents),
+          raw_description: redacted ? null : r.raw_description,
+          merchant: redacted ? null : r.merchant,
+          category: hideSensitive ? (r.parent ?? r.category) : r.category,
+          category_source: hideSensitive ? null : r.category_source,
+          is_recurring: r.is_recurring === 1,
+          is_transfer: r.is_transfer === 1,
+          transfer_pair_id: r.transfer_pair_id,
+          redacted,
+        };
+      }),
+      total_matching: total,
+      returned: rows.length,
+      truncated: total > rows.length,
+      coverage_warning: coverageWarning(ctx, a.from, a.to, a.account_ids),
+    };
+  },
+});
+
+const GROUP_BY = ['month', 'category', 'merchant', 'account', 'month_category'] as const;
+
+export const getSpendingSummaryTool = defineTool({
+  name: 'get_spending_summary',
+  description:
+    'Returns pre-aggregated totals grouped by month, category, merchant, account, or month and category. Defaults to ' +
+    'money out (negative totals) and excludes transfers between your own accounts, reporting their total separately. ' +
+    'A non-null coverage_warning means a statement in the range did not reconcile and the totals may be wrong. ' +
+    'Sensitive (health) categories are reported under their parent category unless include_sensitive_detail is true.',
+  inputSchema: {
+    ...rangeInput,
+    group_by: z.enum(GROUP_BY),
+    categories: z.array(z.string()).optional().describe('Category or parent-category names. Omit for all.'),
+    account_ids: z.array(z.string()).optional(),
+    direction: z.enum(['in', 'out', 'both']).default('out'),
+    include_transfers: z.boolean().default(false),
+    ...sensitiveInput,
+  },
+  handler: (ctx, a) => {
+    const w = new Where();
+    addRange(w, a.from, a.to);
+    w.in('t.account_id', a.account_ids);
+    w.in('t.category', expandCategories(ctx, a.categories));
+    if (a.direction === 'in') w.add('t.amount_cents > 0');
+    if (a.direction === 'out') w.add('t.amount_cents < 0');
+
+    const hide = a.include_sensitive_detail ? '0' : SENSITIVE_SQL;
+    const redactAll = ctx.config.settings.redact_merchants && !a.include_sensitive_detail;
+    const categoryExpr = `CASE WHEN ${hide} = 1 THEN COALESCE(c.parent, t.category) ELSE COALESCE(t.category, 'Uncategorized') END`;
+    const merchantExpr = redactAll
+      ? categoryExpr
+      : `CASE WHEN ${hide} = 1 THEN COALESCE(c.parent, t.category) ELSE COALESCE(t.merchant, t.raw_description) END`;
+    const month = `substr(t.txn_date, 1, 7)`;
+
+    const keys: Record<(typeof GROUP_BY)[number], [string, string][]> = {
+      month: [['month', month]],
+      category: [['category', categoryExpr]],
+      merchant: [['merchant', merchantExpr]],
+      account: [['account_id', 't.account_id']],
+      month_category: [
+        ['month', month],
+        ['category', categoryExpr],
+      ],
+    };
+    const cols = keys[a.group_by];
+    const select = cols.map(([name, expr]) => `${expr} AS ${name}`).join(', ');
+    const groupBy = cols.map(([name]) => name).join(', ');
+
+    const spendWhere = new Where();
+    spendWhere.clauses.push(...w.clauses);
+    spendWhere.params.push(...w.params);
+    if (!a.include_transfers) spendWhere.add('t.is_transfer = 0');
+
+    const rows = ctx.db
+      .prepare(
+        `SELECT ${select}, SUM(t.amount_cents) AS total_cents, COUNT(*) AS txn_count
+         ${TXN_FROM} ${spendWhere.toSql()}
+         GROUP BY ${groupBy}
+         ORDER BY ${a.group_by.startsWith('month') ? 'month, ' : ''}ABS(SUM(t.amount_cents)) DESC`,
+      )
+      .all(...spendWhere.params) as (Record<string, string> & { total_cents: number; txn_count: number })[];
+
+    let transfersExcluded: { total_cents: number; total_display: string; txn_count: number } | null = null;
+    if (!a.include_transfers) {
+      const tw = new Where();
+      tw.clauses.push(...w.clauses, 't.is_transfer = 1');
+      tw.params.push(...w.params);
+      const t = ctx.db.prepare(`SELECT COALESCE(SUM(t.amount_cents), 0) AS s, COUNT(*) AS n ${TXN_FROM} ${tw.toSql()}`).get(...tw.params) as {
+        s: number;
+        n: number;
+      };
+      transfersExcluded = { total_cents: t.s, total_display: display(t.s), txn_count: t.n };
+    }
+
+    const grand = rows.reduce((s, r) => s + r.total_cents, 0);
+    return {
+      group_by: a.group_by,
+      direction: a.direction,
+      period: { from: a.from ?? null, to: a.to ?? null },
+      rows: rows.map((r) => ({ ...r, total_display: display(r.total_cents) })),
+      grand_total_cents: grand,
+      grand_total_display: display(grand),
+      transfers_excluded: transfersExcluded,
+      coverage_warning: coverageWarning(ctx, a.from, a.to, a.account_ids),
+    };
+  },
+});

@@ -1,0 +1,223 @@
+# 04 — Statement Parser Architecture
+
+The parsers are the reusable public value of this project. Everything else is
+plumbing or arithmetic; this is the part nobody has done well for Canada.
+
+## 1. The parser contract
+
+Every parser implements one interface. No exceptions — this is what makes the
+registry and the test harness work.
+
+```ts
+export interface StatementParser {
+  readonly id: string;              // 'td-visa-pdf'
+  readonly version: number;         // bump on any behaviour change
+  readonly institution: Institution;
+  readonly format: StatementFormat;
+
+  /** Cheap check: could this parser handle this file? 0..1 confidence. */
+  detect(input: ParserInput): Promise<DetectionResult>;
+
+  /** Full parse. Must be pure: same bytes in, same rows out. */
+  parse(input: ParserInput): Promise<ParseResult>;
+}
+
+export interface ParserInput {
+  bytes: Buffer;
+  filename: string;
+  text?: string;            // pre-extracted text layer for PDFs
+}
+
+export interface ParseResult {
+  accountHint: {
+    institution: Institution;
+    kind: AccountKind;
+    mask?: string;          // last 4 digits ONLY
+  };
+  period: { from: string; to: string } | null;
+  /** 'statement' = printed on the document; 'derived_from_rows' = first/last
+   *  row date of a date-range export. Drives the overlap rule (doc 02). */
+  periodSource: 'statement' | 'derived_from_rows';
+  openingBalanceCents: number | null;
+  closingBalanceCents: number | null;
+  rows: ParsedRow[];
+  failedRows: FailedRow[];
+  warnings: ParserWarning[];
+}
+
+export interface ParsedRow {
+  txnDate: string;          // YYYY-MM-DD
+  postedDate?: string;
+  amountCents: number;      // NEGATIVE = money out, normalized by the parser
+  rawDescription: string;
+}
+```
+
+### 1.1 Parser responsibilities
+
+A parser **must**:
+- Normalize sign so outflow is negative, *regardless of source convention*
+- Resolve dates to full ISO, inferring the year from the statement period when
+  the row only shows `MMM DD` (a very common Canadian PDF pattern)
+- Return `openingBalanceCents` and `closingBalanceCents` from the statement
+  header/footer when present
+- Put every row it could not parse into `failedRows` with the raw line — never
+  silently drop a line
+
+A parser **must not**:
+- Categorize anything (that's `categorize/`)
+- Touch the database
+- Capture full account numbers, names, addresses, or any identifier beyond a
+  4-digit mask
+
+## 2. Reconciliation — the correctness gate
+
+```
+openingBalanceCents + Σ rows.amountCents === closingBalanceCents
+```
+
+This single assertion catches almost every parser bug: a missed row, a
+sign flip, a decimal misread, a duplicated page. The ingest pipeline computes it
+and stores `balance_reconciles`.
+
+**When it fails, the ingest still stores the data but flags the batch**, and
+every aggregate tool that includes that batch returns a
+`coverage_warning`. The model must surface this. A finance tool that quietly
+reports wrong totals is worse than one that reports nothing.
+
+The credit card exception: some card statements express the closing balance as a
+positive amount owing. The parser normalizes to the convention that a credit
+card balance is **negative** (a liability) before reconciling.
+
+## 3. Bank format registry
+
+Each cell is a separate parser module with its own fixtures. Cells name the
+**roadmap task** (doc 07) that builds the parser, so this table and the roadmap
+cannot disagree. "post-v1" means planned but not scheduled, and a good first
+contribution. "—" means not planned.
+
+| Institution | Chequing CSV | Chequing PDF | Card CSV | Card PDF |
+|---|---|---|---|---|
+| **TD** | **1.5** | post-v1 | **2.1** | 4.2 |
+| RBC | 4.3 | post-v1 | 4.3 | post-v1 |
+| Scotiabank | 4.3 | post-v1 | 4.3 | post-v1 |
+| BMO | 4.5 | post-v1 | 4.5 | post-v1 |
+| CIBC | 4.5 | post-v1 | 4.5 | post-v1 |
+| Tangerine | post-v1 | — | — | — |
+| Generic OFX/QFX | 4.4 (all account kinds) | — | — | — |
+
+TD card CSV is in Phase 2 because subscriptions mostly bill to the credit card:
+the Phase 2 exit criteria ("list your subscriptions") cannot be met from
+chequing alone. TD chequing PDF is post-v1 because the CSV covers the same
+data.
+
+**Start with TD CSV.** It is the simplest format, it's the user's own bank, and
+it proves the whole pipeline end to end before PDF extraction complexity enters.
+
+### 3.1 Known TD CSV characteristics
+
+TD's chequing CSV export is headerless with separate debit and credit columns:
+
+```
+11/14/2026,LONGO'S #27 BRAMPTON ON,89.30,,4823.10
+```
+
+- Column order: `date, description, debit, credit, running_balance`
+- **No header row** — format must be inferred from shape
+- Date format `MM/DD/YYYY`
+- Debit and credit in separate columns, both positive; exactly one populated
+- Running balance in the final column — *free reconciliation on every row*, a
+  significant advantage worth exploiting in this parser's tests
+
+**Period and balances.** A CSV export is a date range the user picked, not a
+statement, so it has no printed period and no opening/closing balance. The
+parser derives them from the rows, after putting them in date order (verify
+whether TD exports oldest-first or newest-first):
+
+- `period` = `{ from: first row's date, to: last row's date }`,
+  `periodSource: 'derived_from_rows'`
+- `openingBalanceCents` = first row's running balance − first row's amount
+- `closingBalanceCents` = last row's running balance
+- **Per-row check:** `balance[i] === balance[i-1] + amount[i]` for every row. A
+  row that breaks the chain goes into `warnings` with its line number, because
+  it points at the exact row that was misread.
+
+Deriving the opening balance from the first row means the whole-file
+reconciliation can pass even if the first row's amount was misread. The
+per-row check is what catches that case, so it is required, not optional.
+
+> ⚠️ **Verify against a real export before coding.** Bank formats change without
+> notice and the above is from memory, not a spec sheet. First development task
+> is to export one real statement and write the fixture from it.
+
+### 3.2 PDF strategy
+
+Three tiers, in order of preference:
+
+1. **Text layer extraction** (`pdfjs-dist`) — works for most modern Canadian
+   bank statements, which are generated not scanned. Positional text with x/y
+   coordinates lets the parser reconstruct columns reliably.
+2. **Layout-aware line grouping** — cluster text items by y-coordinate into
+   rows, then by x-ranges into columns. Needed because naive text extraction
+   interleaves columns.
+3. **OCR** (`tesseract.js`) — deferred to Phase 4. Only needed for scanned
+   statements, which are rare for recent periods.
+
+Do not attempt generic "any PDF" parsing. Per-bank, per-format parsers with
+tight fixtures are more work up front and dramatically more reliable.
+
+## 4. Detection pipeline
+
+```
+file → sniff extension
+     → extract text (if PDF)
+     → run all parsers' detect() in parallel
+     → rank by confidence
+     → if top confidence < 0.6 → ask the user which bank, don't guess
+     → parse with winner
+     → reconcile
+     → store
+```
+
+`detect()` should be cheap: look for the institution's name, a known header
+signature, a characteristic column count. It must not do a full parse.
+
+## 5. Merchant normalization
+
+Separate from categorization and reusable on its own. Bank descriptions are
+hostile:
+
+```
+"LONGO'S #27 BRAMPTON ON"        → Longo's
+"SQ *THE COFFEE PLACE"           → The Coffee Place
+"AMZN MKTP CA*2H4XY1"            → Amazon
+"TIM HORTONS #4821 BRAMPTON ON"  → Tim Hortons
+"PAYPAL *NETFLIX"                → Netflix
+```
+
+Pipeline:
+1. Strip known processor prefixes — `SQ *`, `PAYPAL *`, `POS `, `IDP PURCHASE`
+2. Strip trailing store numbers — `#\d+`
+3. Strip trailing `CITY PROV` where PROV is a Canadian province code
+4. Strip transaction reference noise — trailing alphanumeric blobs
+5. Look up a curated **Canadian merchant alias table** (ships with the repo —
+   this is a genuinely valuable community asset)
+6. Title-case the remainder
+
+Keep the alias table as a plain JSON file so contributors can PR additions
+without touching code.
+
+## 6. Testing requirements
+
+Non-negotiable for every parser:
+
+- **At least 3 fixtures** per parser: a typical statement, an edge case
+  (period boundary, year rollover), and a known-malformed input
+- **Reconciliation asserted** on every non-malformed fixture
+- **Fixtures are redacted** — synthetic amounts, fake merchants, no real
+  account masks, no real names. See doc 06. Fixtures live only under
+  `test/fixtures/`, the one place `.gitignore` and the pre-commit hook allow
+  `*.csv` / `*.pdf` / `*.ofx` files (doc 06 §4.1).
+- **Golden-file tests**: parse → compare to committed expected JSON. Any
+  behaviour change must bump `parser.version` and update the golden file in the
+  same commit.

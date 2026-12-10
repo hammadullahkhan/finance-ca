@@ -1,0 +1,122 @@
+{
+  "accountHint": {
+    "institution": "TD",
+    "kind": "chequing"
+  },
+  "period": {
+    "from": "2026-11-01",
+    "to": "2026-11-30"
+  },
+  "periodSource": "derived_from_rows",
+  "openingBalanceCents": 250000,
+  "closingBalanceCents": 546002,
+  "rows": [
+    {
+      "txnDate": "2026-11-01",
+      "amountCents": -8540,
+      "rawDescription": "FAKE GROCER #12 TORONTO ON",
+      "line": 1,
+      "balanceCents": 241460
+    },
+    {
+      "txnDate": "2026-11-02",
+      "amountCents": -450,
+      "rawDescription": "SAMPLE COFFEE CO",
+      "line": 2,
+      "balanceCents": 241010
+    },
+    {
+      "txnDate": "2026-11-02",
+      "amountCents": -450,
+      "rawDescription": "SAMPLE COFFEE CO",
+      "line": 3,
+      "balanceCents": 240560
+    },
+    {
+      "txnDate": "2026-11-03",
+      "amountCents": -3215,
+      "rawDescription": "ACME HARDWARE, UNIT 4",
+      "line": 4,
+      "balanceCents": 237345
+    },
+    {
+      "txnDate": "2026-11-05",
+      "amountCents": 215000,
+      "rawDescription": "PAYROLL SAMPLE EMPLOYER",
+      "line": 5,
+      "balanceCents": 452345
+    },
+    {
+      "txnDate": "2026-11-07",
+      "amountCents": -12000,
+      "rawDescription": "EXAMPLE UTILITY BILL PAY",
+      "line": 6,
+      "balanceCents": 440345
+    },
+    {
+      "txnDate": "2026-11-10",
+      "amountCents": -64025,
+      "rawDescription": "TD VISA PAYMENT",
+      "line": 7,
+      "balanceCents": 376320
+    },
+    {
+      "txnDate": "2026-11-12",
+      "amountCents": -1899,
+      "rawDescription": "FAKE PHARMACY #3",
+      "line": 8,
+      "balanceCents": 374421
+    },
+    {
+      "txnDate": "2026-11-15",
+      "amountCents": -1699,
+      "rawDescription": "EXAMPLE STREAMING SVC",
+      "line": 9,
+      "balanceCents": 372722
+    },
+    {
+      "txnDate": "2026-11-19",
+      "amountCents": 215000,
+      "rawDescription": "PAYROLL SAMPLE EMPLOYER",
+      "line": 10,
+      "balanceCents": 587722
+    },
+    {
+      "txnDate": "2026-11-20",
+      "amountCents": -20000,
+      "rawDescription": "E-TRANSFER SENT",
+      "line": 11,
+      "balanceCents": 567722
+    },
+    {
+      "txnDate": "2026-11-22",
+      "amountCents": -11237,
+      "rawDescription": "FAKE GROCER #12 TORONTO ON",
+      "line": 12,
+      "balanceCents": 556485
+    },
+    {
+      "txnDate": "2026-11-25",
+      "amountCents": -10000,
+      "rawDescription": "ATM WITHDRAWAL",
+      "line": 13,
+      "balanceCents": 546485
+    },
+    {
+      "txnDate": "2026-11-28",
+      "amountCents": -495,
+      "rawDescription": "MONTHLY ACCOUNT FEE",
+      "line": 14,
+      "balanceCents": 545990
+    },
+    {
+      "txnDate": "2026-11-30",
+      "amountCents": 12,
+      "rawDescription": "INTEREST",
+      "line": 15,
+      "balanceCents": 546002
+    }
+  ],
+  "failedRows": [],
+  "warnings": []
+}

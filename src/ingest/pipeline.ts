@@ -1,0 +1,288 @@
+/**
+ * Ingestion pipeline (doc 04 §4, doc 02 `ingest_statement`).
+ *
+ * file → path check → hash (idempotency) → detect → parse → overlap guard
+ * → store in ONE SQLite transaction → reconcile flag.
+ */
+import { readFileSync } from 'node:fs';
+import { basename } from 'node:path';
+import type { AppContext } from '../server/context.js';
+import { ensureAccount, getAccount, makeAccountId } from '../store/repositories/accounts.js';
+import { deleteBatch, findBatchBySha, findOverlappingBatches, getBatch, insertBatch, updateBatchCounts, type BatchRow } from '../store/repositories/batches.js';
+import { upsertStatementBalance } from '../store/repositories/balances.js';
+import { insertTransaction, naturalKeysInRange } from '../store/repositories/transactions.js';
+import { sumCents } from '../money.js';
+import type { DateRange, Institution, StatementFormat } from '../types.js';
+import { naturalKeys, sha256 } from './natural-key.js';
+import { resolveStatementPath } from './paths.js';
+import { PARSERS, resolveParser } from './registry.js';
+import type { ParseResult, ParserWarning, StatementParser } from './types.js';
+
+export interface IngestRequest {
+  path: string;
+  bank?: Institution | undefined;
+  format?: StatementFormat | undefined;
+  accountId?: string | undefined;
+  replaceBatchId?: string | undefined;
+}
+
+/** Derived fields for a row, filled by the categorizer (Phase 2). */
+export interface Enrichment {
+  merchant: string | null;
+  category: string | null;
+  category_source: string | null;
+}
+export type Enricher = (rawDescription: string, amountCents: number) => Enrichment;
+const noEnrichment: Enricher = () => ({ merchant: null, category: null, category_source: null });
+
+export class IngestError extends Error {
+  override name = 'IngestError';
+}
+
+interface OverlapInfo {
+  batch_id: string;
+  period: DateRange;
+  source_path: string;
+}
+
+export type IngestResult =
+  | {
+      status: 'ok';
+      batch_id: string;
+      account_id: string;
+      period: DateRange | null;
+      period_source: ParseResult['periodSource'];
+      transactions_parsed: number;
+      transactions_inserted: number;
+      transactions_skipped_duplicate: number;
+      transactions_failed: number;
+      opening_balance_cents: number | null;
+      closing_balance_cents: number | null;
+      balance_reconciles: boolean;
+      uncategorized_count: number;
+      replaced_batch_id: string | null;
+      warnings: ParserWarning[];
+    }
+  | { status: 'already_ingested'; batch_id: string; account_id: string; source_path: string; ingested_at: string }
+  | {
+      status: 'needs_bank';
+      message: string;
+      candidates: { parser_id: string; institution: Institution; format: StatementFormat; confidence: number }[];
+    }
+  | {
+      status: 'period_overlap';
+      account_id: string;
+      period: DateRange;
+      overlapping_batches: OverlapInfo[];
+      message: string;
+      comparison?: { overlap: DateRange; rows_only_in_file: number; rows_only_stored: number };
+    };
+
+export function ingestStatement(
+  ctx: AppContext,
+  req: IngestRequest,
+  enrich: Enricher = noEnrichment,
+  parsers: readonly StatementParser[] = PARSERS,
+): IngestResult {
+  const { abs, display } = resolveStatementPath(req.path, ctx.config.home, ctx.config.statementsDir);
+  const bytes = readFileSync(abs);
+  const hash = sha256(bytes);
+
+  // 1. Idempotency: the same bytes were ingested before.
+  const existing = findBatchBySha(ctx.db, hash);
+  if (existing) {
+    return {
+      status: 'already_ingested',
+      batch_id: existing.batch_id,
+      account_id: existing.account_id,
+      source_path: existing.source_path,
+      ingested_at: existing.ingested_at,
+    };
+  }
+
+  // 2. Pick a parser; below the confidence bar, ask rather than guess.
+  const input = { bytes, filename: basename(abs) };
+  const resolution = resolveParser(input, { bank: req.bank, format: req.format }, parsers);
+  if (resolution.kind === 'needs_bank') {
+    return {
+      status: 'needs_bank',
+      message:
+        resolution.candidates.length === 0
+          ? 'No parser recognises this file. Supported formats are listed in doc 04 §3.'
+          : 'More than one format fits, or none fits confidently. Call again with `bank` and `format`.',
+      candidates: resolution.candidates,
+    };
+  }
+  const parser = resolution.parser;
+  const parsed = parser.parse(input);
+
+  // 3. Account.
+  const accountId = req.accountId ?? makeAccountId(parsed.accountHint.institution, parsed.accountHint.kind, parsed.accountHint.mask);
+  const known = getAccount(ctx.db, accountId);
+  if (known && known.kind !== parsed.accountHint.kind) {
+    throw new IngestError(`account ${accountId} is a ${known.kind} account but this file is a ${parsed.accountHint.kind} statement`);
+  }
+
+  if (req.replaceBatchId !== undefined) {
+    const target = getBatch(ctx.db, req.replaceBatchId);
+    if (!target) throw new IngestError(`replace_batch_id ${req.replaceBatchId} does not exist`);
+    if (target.account_id !== accountId) {
+      throw new IngestError(`replace_batch_id ${req.replaceBatchId} belongs to ${target.account_id}, not ${accountId}`);
+    }
+  }
+
+  // 4. Overlap guard (doc 02 "Period overlap", doc 03 "Known limitation").
+  const keys = naturalKeys(parsed.rows);
+  let skipKeys = new Set<string>();
+  const warnings: ParserWarning[] = [...parsed.warnings];
+
+  if (parsed.period) {
+    const overlapping = findOverlappingBatches(ctx.db, accountId, parsed.period.from, parsed.period.to).filter(
+      (b) => b.batch_id !== req.replaceBatchId,
+    );
+    if (overlapping.length > 0) {
+      const info = overlapping.map(toOverlapInfo);
+      if (parsed.periodSource === 'statement') {
+        return {
+          status: 'period_overlap',
+          account_id: accountId,
+          period: parsed.period,
+          overlapping_batches: info,
+          message: 'This statement covers dates already stored. Nothing was written. To replace a stored batch, call again with replace_batch_id.',
+        };
+      }
+      // Date-range export: within each stored batch's overlap with this file,
+      // the rows must match exactly. Compared per batch, so a gap between two
+      // stored batches is not mistaken for missing rows.
+      const period = parsed.period;
+      const windows: DateRange[] = overlapping.map((b) => ({
+        from: maxDate(period.from, b.period_from ?? period.from),
+        to: minDate(period.to, b.period_to ?? period.to),
+      }));
+      const inWindow = (d: string): boolean => windows.some((w) => d >= w.from && d <= w.to);
+      const stored = new Set<string>();
+      for (const w of windows) for (const k of naturalKeysInRange(ctx.db, accountId, w.from, w.to)) stored.add(k);
+      const inFile = new Set(parsed.rows.flatMap((r, i) => (inWindow(r.txnDate) ? [keys[i] ?? ''] : [])));
+      const overlap: DateRange = { from: minDate(...windows.map((w) => w.from)), to: maxDate(...windows.map((w) => w.to)) };
+      const onlyInFile = [...inFile].filter((k) => !stored.has(k)).length;
+      const onlyStored = [...stored].filter((k) => !inFile.has(k)).length;
+      if (onlyInFile > 0 || onlyStored > 0) {
+        return {
+          status: 'period_overlap',
+          account_id: accountId,
+          period: parsed.period,
+          overlapping_batches: info,
+          comparison: { overlap, rows_only_in_file: onlyInFile, rows_only_stored: onlyStored },
+          message:
+            'This export overlaps stored data and the overlapping dates do not match row for row. Nothing was written. To replace a stored batch, call again with replace_batch_id.',
+        };
+      }
+      skipKeys = inFile;
+      warnings.push({
+        code: 'period_overlap_deduplicated',
+        message: `${inFile.size} rows from ${overlap.from} to ${overlap.to} were already stored and were skipped.`,
+      });
+    }
+  }
+
+  // 5. Reconciliation: opening + Σ amounts === closing (doc 04 §2).
+  const total = sumCents(parsed.rows.map((r) => r.amountCents));
+  const reconciles =
+    parsed.openingBalanceCents !== null && parsed.closingBalanceCents !== null && parsed.openingBalanceCents + total === parsed.closingBalanceCents;
+  if (!reconciles) {
+    warnings.push({
+      code: 'balance_does_not_reconcile',
+      message: 'opening balance + sum of transactions does not equal the closing balance. Totals that include this batch are unreliable.',
+    });
+  }
+
+  // 6. Store everything in one transaction.
+  const batchId = `b_${hash.slice(0, 16)}`;
+  let inserted = 0;
+  let skipped = 0;
+  let uncategorized = 0;
+
+  ctx.db.transaction(() => {
+    if (req.replaceBatchId !== undefined) deleteBatch(ctx.db, req.replaceBatchId);
+    const hint = parsed.accountHint;
+    ensureAccount(ctx.db, ctx.clock, { accountId, institution: hint.institution, kind: hint.kind, mask: hint.mask ?? null });
+
+    const batch: BatchRow = {
+      batch_id: batchId,
+      account_id: accountId,
+      source_path: display,
+      source_sha256: hash,
+      parser_id: `${parser.id}@${parser.version}`,
+      parser_version: parser.version,
+      period_from: parsed.period?.from ?? null,
+      period_to: parsed.period?.to ?? null,
+      period_source: parsed.periodSource,
+      opening_balance_cents: parsed.openingBalanceCents,
+      closing_balance_cents: parsed.closingBalanceCents,
+      balance_reconciles: reconciles ? 1 : 0,
+      rows_parsed: parsed.rows.length,
+      rows_inserted: 0,
+      rows_failed: parsed.failedRows.length,
+      warnings_json: JSON.stringify(warnings),
+      failed_rows_json: JSON.stringify(parsed.failedRows),
+      ingested_at: ctx.clock(),
+    };
+    insertBatch(ctx.db, batch);
+
+    parsed.rows.forEach((row, i) => {
+      const nk = keys[i] ?? '';
+      if (skipKeys.has(nk)) {
+        skipped++;
+        return;
+      }
+      const e = enrich(row.rawDescription, row.amountCents);
+      const ok = insertTransaction(ctx.db, {
+        id: `t_${sha256(`${accountId}|${nk}`).slice(0, 20)}`,
+        account_id: accountId,
+        batch_id: batchId,
+        txn_date: row.txnDate,
+        posted_date: row.postedDate ?? null,
+        amount_cents: row.amountCents,
+        raw_description: row.rawDescription,
+        natural_key: nk,
+        ...e,
+      });
+      if (ok) {
+        inserted++;
+        if (e.category === null) uncategorized++;
+      } else {
+        skipped++;
+      }
+    });
+    updateBatchCounts(ctx.db, batchId, inserted);
+
+    if (parsed.period && parsed.closingBalanceCents !== null) {
+      upsertStatementBalance(ctx.db, accountId, parsed.period.to, parsed.closingBalanceCents, batchId);
+    }
+  })();
+
+  return {
+    status: 'ok',
+    batch_id: batchId,
+    account_id: accountId,
+    period: parsed.period,
+    period_source: parsed.periodSource,
+    transactions_parsed: parsed.rows.length,
+    transactions_inserted: inserted,
+    transactions_skipped_duplicate: skipped,
+    transactions_failed: parsed.failedRows.length,
+    opening_balance_cents: parsed.openingBalanceCents,
+    closing_balance_cents: parsed.closingBalanceCents,
+    balance_reconciles: reconciles,
+    uncategorized_count: uncategorized,
+    replaced_batch_id: req.replaceBatchId ?? null,
+    warnings,
+  };
+}
+
+function toOverlapInfo(b: BatchRow): OverlapInfo {
+  return { batch_id: b.batch_id, period: { from: b.period_from ?? '', to: b.period_to ?? '' }, source_path: b.source_path };
+}
+
+const maxDate = (...ds: string[]): string => ds.reduce((a, b) => (b > a ? b : a));
+const minDate = (...ds: string[]): string => ds.reduce((a, b) => (b < a ? b : a));

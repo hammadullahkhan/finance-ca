@@ -1,0 +1,168 @@
+/**
+ * Schema migrations (doc 03). Kept as TypeScript strings rather than .sql
+ * files so the build needs no asset copying.
+ *
+ * Every table is STRICT: SQLite rejects a REAL in an INTEGER column, so the
+ * "money is integer cents" rule is enforced by the database, not only by
+ * review. CHECKs enforce date shape, sign-independent invariants and the
+ * 4-digit mask rule.
+ */
+
+const DATE = (col: string): string =>
+  `CHECK (${col} GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]')`;
+const OPT_DATE = (col: string): string =>
+  `CHECK (${col} IS NULL OR ${col} GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]')`;
+
+export interface Migration {
+  version: number;
+  description: string;
+  sql: string;
+}
+
+export const MIGRATIONS: readonly Migration[] = [
+  {
+    version: 1,
+    description: 'initial schema (doc 03)',
+    sql: `
+CREATE TABLE accounts (
+  account_id   TEXT PRIMARY KEY,
+  institution  TEXT NOT NULL,
+  kind         TEXT NOT NULL,
+  nickname     TEXT,
+  currency     TEXT NOT NULL DEFAULT 'CAD',
+  mask         TEXT,
+  opened_date  TEXT,
+  closed_date  TEXT,
+  created_at   TEXT NOT NULL,
+  CHECK (kind IN ('chequing','savings','credit_card','line_of_credit','mortgage',
+                  'rrsp','tfsa','resp','fhsa','non_registered','other')),
+  CHECK (mask IS NULL OR mask GLOB '[0-9][0-9][0-9][0-9]'),
+  ${OPT_DATE('opened_date')},
+  ${OPT_DATE('closed_date')}
+) STRICT;
+
+CREATE TABLE categories (
+  name              TEXT PRIMARY KEY,
+  parent            TEXT REFERENCES categories(name),
+  is_discretionary  INTEGER NOT NULL DEFAULT 1 CHECK (is_discretionary IN (0,1)),
+  is_transfer       INTEGER NOT NULL DEFAULT 0 CHECK (is_transfer IN (0,1)),
+  is_sensitive      INTEGER NOT NULL DEFAULT 0 CHECK (is_sensitive IN (0,1)),
+  cra_line          TEXT,
+  created_at        TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE category_rules (
+  rule_id          TEXT PRIMARY KEY,
+  match_type       TEXT NOT NULL CHECK (match_type IN ('merchant_exact','merchant_contains','description_regex')),
+  pattern          TEXT NOT NULL,
+  category         TEXT NOT NULL REFERENCES categories(name),
+  priority         INTEGER NOT NULL DEFAULT 100,
+  is_user_defined  INTEGER NOT NULL DEFAULT 1 CHECK (is_user_defined IN (0,1)),
+  created_at       TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE ingest_batches (
+  batch_id               TEXT PRIMARY KEY,
+  account_id             TEXT NOT NULL REFERENCES accounts(account_id),
+  source_path            TEXT NOT NULL,
+  source_sha256          TEXT NOT NULL UNIQUE,
+  parser_id              TEXT NOT NULL,
+  parser_version         INTEGER NOT NULL,
+  period_from            TEXT,
+  period_to              TEXT,
+  period_source          TEXT NOT NULL CHECK (period_source IN ('statement','derived_from_rows')),
+  opening_balance_cents  INTEGER,
+  closing_balance_cents  INTEGER,
+  balance_reconciles     INTEGER NOT NULL CHECK (balance_reconciles IN (0,1)),
+  rows_parsed            INTEGER NOT NULL,
+  rows_inserted          INTEGER NOT NULL,
+  rows_failed            INTEGER NOT NULL,
+  warnings_json          TEXT NOT NULL DEFAULT '[]',
+  failed_rows_json       TEXT NOT NULL DEFAULT '[]',
+  ingested_at            TEXT NOT NULL,
+  ${OPT_DATE('period_from')},
+  ${OPT_DATE('period_to')}
+) STRICT;
+
+CREATE TABLE transactions (
+  id                TEXT PRIMARY KEY,
+  account_id        TEXT NOT NULL REFERENCES accounts(account_id),
+  batch_id          TEXT NOT NULL REFERENCES ingest_batches(batch_id),
+  txn_date          TEXT NOT NULL,
+  posted_date       TEXT,
+  amount_cents      INTEGER NOT NULL,
+  raw_description   TEXT NOT NULL,
+  merchant          TEXT,
+  category          TEXT REFERENCES categories(name),
+  category_source   TEXT,
+  is_transfer       INTEGER NOT NULL DEFAULT 0 CHECK (is_transfer IN (0,1)),
+  transfer_pair_id  TEXT REFERENCES transactions(id),
+  transfer_source   TEXT,
+  natural_key       TEXT NOT NULL,
+  UNIQUE (account_id, natural_key),
+  ${DATE('txn_date')},
+  ${OPT_DATE('posted_date')}
+) STRICT;
+
+CREATE INDEX idx_txn_date      ON transactions(txn_date);
+CREATE INDEX idx_txn_acct_date ON transactions(account_id, txn_date);
+CREATE INDEX idx_txn_category  ON transactions(category, txn_date);
+CREATE INDEX idx_txn_merchant  ON transactions(merchant);
+CREATE INDEX idx_txn_batch     ON transactions(batch_id);
+
+CREATE TABLE balances (
+  account_id     TEXT NOT NULL REFERENCES accounts(account_id),
+  as_of_date     TEXT NOT NULL,
+  balance_cents  INTEGER NOT NULL,
+  source         TEXT NOT NULL CHECK (source IN ('statement','user_stated')),
+  batch_id       TEXT REFERENCES ingest_batches(batch_id),
+  PRIMARY KEY (account_id, as_of_date, source),
+  ${DATE('as_of_date')}
+) STRICT;
+
+CREATE TABLE account_facts (
+  account_id  TEXT NOT NULL REFERENCES accounts(account_id),
+  fact_key    TEXT NOT NULL,
+  fact_value  TEXT NOT NULL,
+  value_type  TEXT NOT NULL CHECK (value_type IN ('int_cents','percent','date','string','enum')),
+  source      TEXT NOT NULL CHECK (source IN ('user_stated','document')),
+  as_of_date  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL,
+  PRIMARY KEY (account_id, fact_key),
+  ${DATE('as_of_date')}
+) STRICT;
+
+CREATE TABLE resp_beneficiaries (
+  beneficiary_id               TEXT PRIMARY KEY,
+  label                        TEXT NOT NULL,
+  birth_year                   INTEGER NOT NULL,
+  account_id                   TEXT REFERENCES accounts(account_id),
+  contributions_to_date_cents  INTEGER,
+  cesg_received_to_date_cents  INTEGER,
+  facts_as_of                  TEXT,
+  ${OPT_DATE('facts_as_of')}
+) STRICT;
+
+CREATE TABLE recurring_charges (
+  recurring_id          TEXT PRIMARY KEY,
+  merchant              TEXT NOT NULL,
+  category              TEXT,
+  cadence               TEXT NOT NULL CHECK (cadence IN ('weekly','biweekly','monthly','quarterly','annual')),
+  typical_amount_cents  INTEGER NOT NULL,
+  first_seen            TEXT NOT NULL,
+  last_seen             TEXT NOT NULL,
+  occurrences           INTEGER NOT NULL,
+  appears_active        INTEGER NOT NULL CHECK (appears_active IN (0,1)),
+  detected_at           TEXT NOT NULL,
+  ${DATE('first_seen')},
+  ${DATE('last_seen')}
+) STRICT;
+
+CREATE TABLE recurring_members (
+  recurring_id    TEXT NOT NULL REFERENCES recurring_charges(recurring_id) ON DELETE CASCADE,
+  transaction_id  TEXT NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
+  PRIMARY KEY (recurring_id, transaction_id)
+) STRICT;
+`,
+  },
+];

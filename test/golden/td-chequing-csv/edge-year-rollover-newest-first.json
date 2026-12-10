@@ -1,0 +1,59 @@
+{
+  "accountHint": {
+    "institution": "TD",
+    "kind": "chequing"
+  },
+  "period": {
+    "from": "2026-12-28",
+    "to": "2027-01-04"
+  },
+  "periodSource": "derived_from_rows",
+  "openingBalanceCents": 100000,
+  "closingBalanceCents": 266504,
+  "rows": [
+    {
+      "txnDate": "2026-12-28",
+      "amountCents": -4321,
+      "rawDescription": "FAKE GROCER #12 TORONTO ON",
+      "line": 6,
+      "balanceCents": 95679
+    },
+    {
+      "txnDate": "2026-12-30",
+      "amountCents": -2599,
+      "rawDescription": "SAMPLE ONLINE STORE",
+      "line": 5,
+      "balanceCents": 93080
+    },
+    {
+      "txnDate": "2026-12-31",
+      "amountCents": 2599,
+      "rawDescription": "SAMPLE ONLINE STORE REFUND",
+      "line": 4,
+      "balanceCents": 95679
+    },
+    {
+      "txnDate": "2027-01-01",
+      "amountCents": -375,
+      "rawDescription": "SAMPLE COFFEE CO",
+      "line": 3,
+      "balanceCents": 95304
+    },
+    {
+      "txnDate": "2027-01-02",
+      "amountCents": 180000,
+      "rawDescription": "PAYROLL SAMPLE EMPLOYER",
+      "line": 2,
+      "balanceCents": 275304
+    },
+    {
+      "txnDate": "2027-01-04",
+      "amountCents": -8800,
+      "rawDescription": "EXAMPLE INSURANCE CO",
+      "line": 1,
+      "balanceCents": 266504
+    }
+  ],
+  "failedRows": [],
+  "warnings": []
+}

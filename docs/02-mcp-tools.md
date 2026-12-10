@@ -1,0 +1,432 @@
+# 02 — MCP Tool Surface
+
+This is the contract between the server and the model. It is the most important
+document in the spec set: the tool names and descriptions are what the model
+reads to decide what to call, so they are part of the product, not an
+implementation detail.
+
+## Conventions
+
+- **Money is integer cents** in every input and output field named `*_cents`.
+  Tools additionally return a `*_display` string (e.g. `"$1,204.55"`) for
+  convenience, but the model should compute from cents.
+- **Dates are `YYYY-MM-DD`.** Any tool taking a range accepts `from` / `to`,
+  both inclusive, both optional (open-ended if omitted).
+- **Outgoing money is negative, incoming is positive.** Always.
+- Every tool is **read-only except** `ingest_statement`, `set_category_rule`,
+  `recategorize`, and `upsert_account_facts`. Those four are the only writers.
+- Tool descriptions must state what the tool returns, **not** what the user
+  should do with it.
+- **Transfers are excluded from spending by default.** Every aggregate tool
+  (`get_spending_summary`, `get_cash_flow`, `get_recurring_charges`,
+  `find_anomalies`, `list_potential_deductions`) ignores rows with
+  `is_transfer = 1` unless called with `include_transfers: true`.
+  `query_transactions` returns them, marked. See doc 03 §"Transfers".
+- **Sensitive categories are redacted by default.** Any tool that returns a
+  `merchant` or `raw_description` accepts `include_sensitive_detail` (bool,
+  default `false`). When false, rows in a sensitive category (doc 06 §3.1)
+  come back with `merchant` and `raw_description` set to `null`, `category`
+  set to the parent (`"Health"`), and `redacted: true`. Text filters
+  (`merchant_contains`) never match a redacted row, so a filter cannot be used
+  to probe for a pharmacy or clinic name. When the `redact_merchants` setting
+  is on, every row has `merchant` and `raw_description` set to `null` and
+  text filters match nothing; non-sensitive rows keep their own category, so
+  category-level analysis still works.
+- **Any aggregate that includes a batch with `balance_reconciles = false`**
+  returns a non-null `coverage_warning` naming the batch and its period.
+
+## Tool naming discipline
+
+Tools are named `verb_noun`. No tool is named `advise_*`, `suggest_*`,
+`recommend_*`, or `should_i_*`. If a proposed tool name contains those words,
+the tool is doing the model's job — split it into the data retrieval it would
+have needed.
+
+---
+
+## A. Ingestion
+
+### `list_pending_statements`
+Lists files in the configured inbox directory that have not yet been ingested.
+
+**Input:** none
+
+**Returns:**
+```json
+{
+  "pending": [
+    { "path": "statements/inbox/td-visa-2026-11.pdf",
+      "detected_bank": "TD",
+      "detected_type": "credit_card_pdf",
+      "detection_confidence": 0.94,
+      "size_bytes": 184203 }
+  ],
+  "already_ingested_count": 37
+}
+```
+
+### `ingest_statement`
+Parses one statement file and stores its transactions. Idempotent: re-ingesting
+the same file is a no-op based on content hash.
+
+**Input:**
+| Field | Type | Req | Notes |
+|---|---|---|---|
+| `path` | string | yes | Path within the configured statements directory. Paths outside it are rejected. |
+| `bank` | enum | no | `TD`\|`RBC`\|`BMO`\|`Scotiabank`\|`CIBC`\|`Tangerine`\|`Other`. Auto-detected if omitted. |
+| `format` | enum | no | `chequing_csv`\|`chequing_pdf`\|`credit_card_csv`\|`credit_card_pdf`\|`ofx`. Auto-detected if omitted. |
+| `account_id` | string | no | Links to an existing account; created if new. |
+| `replace_batch_id` | string | no | Required to proceed after a `period_overlap` result. Deletes that batch and all its transactions, then ingests this file, in one SQLite transaction. |
+
+`status` ∈ `ok` | `already_ingested` (same content hash; nothing written) |
+`period_overlap` (nothing written; see below) | `needs_bank` (detection
+confidence < 0.6; nothing written, call again with `bank` and `format`).
+
+**Period overlap.** The rules differ by whether the file states its own period:
+
+- **Statement files** (PDF, and any format with a printed statement period):
+  any overlap with an existing batch for the same account returns
+  `status: "period_overlap"` with `overlapping_batch_ids`. Nothing is written
+  until the call is repeated with `replace_batch_id`.
+- **Date-range exports** (CSV and OFX downloads, where the period is derived
+  from the rows; doc 04 §3.1): in the overlapping date range, the new file's
+  rows are compared with the stored rows by natural key. If they match exactly,
+  the overlapping rows are skipped, the rest are inserted, and the response
+  carries a `period_overlap_deduplicated` warning. If they differ, the result
+  is `period_overlap` as above.
+
+**Returns:**
+```json
+{
+  "batch_id": "b_01HX…",
+  "status": "ok",
+  "account_id": "td-visa-4417",
+  "period": { "from": "2026-11-01", "to": "2026-11-30" },
+  "period_source": "statement",
+  "transactions_parsed": 84,
+  "transactions_inserted": 84,
+  "transactions_skipped_duplicate": 0,
+  "opening_balance_cents": -213455,
+  "closing_balance_cents": -189022,
+  "balance_reconciles": true,
+  "uncategorized_count": 6,
+  "warnings": []
+}
+```
+
+> **`balance_reconciles` is the single most important field in this response.**
+> It asserts `opening + sum(transactions) == closing`. If false, the parse is
+> untrustworthy and the model must say so rather than reporting totals.
+
+### `get_ingest_report`
+Full detail for a past batch, including every row that failed to parse.
+
+**Input:** `batch_id` (string)
+
+---
+
+## B. Accounts & balances
+
+### `list_accounts`
+**Returns:**
+```json
+{
+  "accounts": [
+    { "account_id": "td-chequing-0012",
+      "institution": "TD",
+      "kind": "chequing",
+      "nickname": "Main chequing",
+      "currency": "CAD",
+      "latest_balance_cents": 482310,
+      "latest_balance_date": "2026-11-30",
+      "statements_ingested": 14,
+      "coverage": { "from": "2025-10-01", "to": "2026-11-30" } }
+  ]
+}
+```
+
+`kind` ∈ `chequing` | `savings` | `credit_card` | `line_of_credit` | `mortgage` |
+`rrsp` | `tfsa` | `resp` | `fhsa` | `non_registered` | `other`
+
+### `get_balance_history`
+**Input:** `account_id`, `from?`, `to?`
+**Returns:** array of `{ date, balance_cents }` from statement closing balances.
+
+### `get_coverage_gaps`
+Reports months with no ingested statement per account. Prevents the model from
+reporting a misleadingly low "annual total" when three months are missing.
+
+**Returns:**
+```json
+{ "gaps": [ { "account_id": "td-visa-4417", "missing_months": ["2026-03","2026-04"] } ] }
+```
+
+---
+
+## C. Transactions & spending
+
+### `query_transactions`
+The general-purpose retrieval tool.
+
+**Input:**
+| Field | Type | Notes |
+|---|---|---|
+| `from`, `to` | date | inclusive |
+| `account_ids` | string[] | omit for all |
+| `categories` | string[] | omit for all |
+| `merchant_contains` | string | case-insensitive substring on normalized merchant |
+| `min_amount_cents`, `max_amount_cents` | int | on absolute value |
+| `direction` | `in`\|`out`\|`both` | default `both` |
+| `include_transfers` | bool | default `true` here (rows carry `is_transfer`); `false` in aggregates |
+| `include_sensitive_detail` | bool | default `false`; see Conventions |
+| `limit` | int | default 100, max 1000 |
+| `order_by` | `date`\|`amount` | default `date` desc |
+
+**Returns:** `{ transactions: [...], total_matching: n, returned: m, truncated: bool }`
+
+Each transaction:
+```json
+{ "id": "t_…", "account_id": "td-visa-4417", "date": "2026-11-14",
+  "posted_date": "2026-11-16", "amount_cents": -8930,
+  "raw_description": "LONGO'S #27 BRAMPTON ON",
+  "merchant": "Longo's", "category": "Groceries",
+  "category_source": "rule:r_0007", "is_recurring": false,
+  "is_transfer": false, "transfer_pair_id": null, "redacted": false }
+```
+
+> `truncated: true` obliges the model to say the list is partial rather than
+> summing it as if complete.
+
+### `get_spending_summary`
+Pre-aggregated totals. Use this instead of pulling thousands of rows.
+
+**Input:** `from`, `to`, `group_by` ∈ `month` | `category` | `merchant` |
+`account` | `month_category`; `categories?`, `account_ids?`,
+`direction?` (default `out`), `include_transfers?` (default `false`),
+`include_sensitive_detail?` (default `false`; affects `group_by: merchant`,
+where sensitive rows are grouped under their parent category name instead)
+
+**Returns:**
+```json
+{
+  "group_by": "month_category",
+  "rows": [ { "month": "2026-11", "category": "Dining", "total_cents": -61240, "txn_count": 23 } ],
+  "grand_total_cents": -1842300,
+  "coverage_warning": null
+}
+```
+
+### `get_recurring_charges`
+Detects subscriptions and recurring bills by clustering same-merchant,
+similar-amount, regular-interval transactions.
+
+**Input:** `lookback_months` (default 12), `min_occurrences` (default 3)
+
+**Returns:**
+```json
+{
+  "recurring": [
+    { "merchant": "Netflix", "category": "Subscriptions",
+      "cadence": "monthly", "occurrences": 12,
+      "typical_amount_cents": -2099,
+      "first_seen": "2025-12-03", "last_seen": "2026-11-03",
+      "amount_changes": [ { "date": "2026-06-03", "from_cents": -1899, "to_cents": -2099 } ],
+      "appears_active": true,
+      "annualized_cost_cents": -25188 }
+  ]
+}
+```
+
+`appears_active` is `false` when the expected next occurrence is more than
+1.5 cadences overdue — the signal for "you may have cancelled this" or
+"a payment failed".
+
+### `find_anomalies`
+Purely statistical, no judgement. Flags transactions that are unusual against
+the user's own history.
+
+**Input:** `from`, `to`, `sensitivity` ∈ `low`|`medium`|`high`
+
+**Returns:** transactions with `{ reason, z_score, category_median_cents }`
+where `reason` ∈ `amount_outlier_for_category` | `new_merchant_large_amount` |
+`possible_duplicate_charge` | `recurring_amount_jump`
+
+### `get_cash_flow`
+**Input:** `from`, `to`, `granularity` ∈ `month`|`quarter`|`year`
+**Returns:** per period `{ inflow_cents, outflow_cents, net_cents, savings_rate }`
+where `savings_rate` is `net / inflow` — a computed ratio, not an opinion.
+
+---
+
+## D. Categorization
+
+### `list_categories`
+Returns the category tree with transaction counts.
+
+### `get_uncategorized`
+**Input:** `limit?`
+Returns transactions with no category, grouped by normalized merchant so the
+model can propose rules in bulk rather than one at a time.
+
+### `set_category_rule`
+**Input:**
+| Field | Type | Notes |
+|---|---|---|
+| `match_type` | `merchant_exact`\|`merchant_contains`\|`description_regex` | |
+| `pattern` | string | |
+| `category` | string | must exist, or `create_category: true` |
+| `apply_to_existing` | bool | default `true` |
+
+**Returns:** `{ rule_id, transactions_affected, preview: [...] }`
+
+### `recategorize`
+Re-runs the full rule set. **Input:** `dry_run` (default `true`).
+A dry run returns the diff without writing.
+
+---
+
+## E. Bills & mortgage
+
+### `get_mortgage_summary`
+Reads stored mortgage facts (entered via `upsert_account_facts`, not parsed).
+
+**Returns:**
+```json
+{
+  "lender": "TD",
+  "original_principal_cents": 62000000,
+  "current_balance_cents": 48213400,
+  "balance_as_of": "2026-11-30",
+  "rate_percent": 4.89,
+  "rate_type": "fixed",
+  "compounding": "semi_annual",
+  "payment_cents": -289400,
+  "payment_frequency": "biweekly",
+  "term_end_date": "2028-07-01",
+  "amortization_months_remaining": 241,
+  "prepayment_privilege_percent": 15,
+  "prepayment_used_this_year_cents": 0
+}
+```
+
+### `project_mortgage`
+Deterministic amortization math. No recommendation.
+
+**Input:** `extra_monthly_cents?`, `lump_sum_cents?`, `lump_sum_date?`,
+`rate_at_renewal_percent?` (model supplies scenarios to compare)
+
+**Returns:** `{ balance_at_term_end_cents, total_interest_to_term_cents,
+months_saved_vs_baseline, interest_saved_vs_baseline_cents, schedule: [...] }`
+
+### `get_bills`
+Recurring non-subscription obligations detected from transactions or entered
+manually: utilities, property tax, insurance, phone.
+
+**Input:** `bill_id?`, `from?`, `to?`. Without `bill_id`, returns every bill
+with its latest amount; with it, the full amount history so the model can spot
+increases. (One tool with a filter rather than a list/history pair; see "Tool
+count discipline".)
+
+---
+
+## F. Canadian registered accounts & tax
+
+All tools in this section read from the **versioned rules data** described in
+doc 05 and return the limit year they used, so stale data is visible.
+
+### `get_registered_room`
+**Input:** `account_type` ∈ `rrsp`|`tfsa`|`fhsa`, `tax_year`
+
+**Returns:**
+```json
+{
+  "account_type": "tfsa",
+  "tax_year": 2026,
+  "rules_data_version": "2026.1",
+  "rules_data_status": "verified",
+  "rules_data_retrieved_on": "2026-01-15",
+  "annual_limit_cents": null,
+  "cumulative_room_cents": null,
+  "contributions_ytd_cents": 420000,
+  "withdrawals_ytd_cents": 0,
+  "room_basis": null,
+  "staleness_days": null,
+  "room_remaining_cents": null,
+  "requires_user_input": ["cra_reported_room_cents"],
+  "note": "Authoritative room is the figure on the user's CRA Notice of Assessment or My Account. This tool reports contributions it can see and arithmetic against a user-supplied starting room; it does not reconstruct room from scratch."
+}
+```
+
+The example above is the state before the user has supplied a CRA figure, so
+the room fields are `null`. Once `cra_reported_room_cents` is stored, the
+response fills them in and carries
+`"room_basis": { "cra_figure_cents": …, "as_of_date": "YYYY-MM-DD" }` and
+`staleness_days` (days since that `as_of_date`). The four `rules_data_*`
+fields are present in every response from this section, as doc 05 §1 requires.
+
+> **Design decision:** the server never *guesses* contribution room. Room
+> depends on lifetime history the server cannot see. It asks for the CRA figure
+> once (`upsert_account_facts`), then does arithmetic from there. Guessing
+> room is how a tool gets someone an over-contribution penalty.
+
+### `get_resp_status`
+**Input:** `beneficiary_id?`
+
+**Returns:** per beneficiary — contributions to date, lifetime contribution
+limit, CESG received to date, CESG lifetime maximum, current-year grant room,
+and `carry_forward_grant_room_cents`. Plus `contribution_for_max_grant_this_year_cents`:
+the arithmetic answer to "what do I need to put in to capture the full match",
+which is a calculation, not advice.
+
+### `estimate_tax`
+**Input:** `tax_year`, `province` (default from config), `employment_income_cents`,
+`other_income_cents?`, `rrsp_deduction_cents?`, `credits?`
+
+**Returns:** federal and provincial tax, combined marginal and average rate,
+and `marginal_savings_per_1000_rrsp_cents`.
+
+Flagged in the response: `"estimate_only": true` plus the bracket data version.
+
+### `list_potential_deductions`
+Returns **categories of spending the user actually has** that commonly map to
+Canadian deductions or credits — childcare, medical, moving, union dues, home
+office, donations, tuition — with the user's own totals attached and a pointer
+to the relevant CRA line number.
+
+It returns *data and line numbers*, not "you should claim this." Eligibility
+is a question for the model and ultimately for an accountant.
+
+---
+
+## G. Facts the server cannot parse
+
+### `upsert_account_facts`
+The escape hatch for everything not in a statement: mortgage terms, CRA-reported
+contribution room, RESP beneficiaries and their birth years, account nicknames,
+property assessed value.
+
+**Input:** `account_id`, `facts` (object), `source` ∈ `user_stated`|`document`
+**Returns:** the stored record plus `fields_updated`.
+
+Stored with `source` and `as_of_date` so the model can tell the user when a
+number is getting stale.
+
+---
+
+## H. Net worth
+
+### `get_net_worth`
+**Input:** `as_of?`
+**Returns:** assets and liabilities by account, total, and
+`excluded_accounts` — accounts with no recent balance, listed explicitly so a
+missing account never silently deflates the total.
+
+---
+
+## Tool count discipline
+
+v1 has **24 tools** (sections A–H above). The ceiling is **30**: beyond
+roughly that, tool selection accuracy degrades and descriptions start competing
+with each other. Prefer one tool with a good filter set over five narrow tools.
+Any new tool that would push the count past 30 must replace or merge an
+existing one.

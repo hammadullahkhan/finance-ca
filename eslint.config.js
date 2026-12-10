@@ -1,0 +1,24 @@
+import js from '@eslint/js';
+import tseslint from 'typescript-eslint';
+
+export default tseslint.config(
+  { ignores: ['dist/', 'coverage/', 'node_modules/', 'data/', 'statements/'] },
+  js.configs.recommended,
+  ...tseslint.configs.strict,
+  {
+    rules: {
+      // CLAUDE.md: strict TS, no `any`.
+      '@typescript-eslint/no-explicit-any': 'error',
+      // Money must never be a float: parseFloat on amounts is a bug. Use money.ts.
+      'no-restricted-globals': ['error', { name: 'parseFloat', message: 'Parse money with parseCents() in src/money.ts.' }],
+      'no-restricted-properties': [
+        'error',
+        { object: 'Number', property: 'parseFloat', message: 'Parse money with parseCents() in src/money.ts.' },
+      ],
+    },
+  },
+  {
+    files: ['scripts/**/*.mjs'],
+    languageOptions: { globals: { process: 'readonly', console: 'readonly' } },
+  },
+);

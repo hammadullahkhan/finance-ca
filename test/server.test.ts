@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { FORBIDDEN_TOOL_NAME } from '../src/server/register.js';
+import { ALL_TOOLS } from '../src/server/tools/index.js';
+import { createHarness } from './helpers/harness.js';
+
+describe('MCP server', () => {
+  it('lists its tools to a client', async () => {
+    const h = await createHarness();
+    const { tools } = await h.client.listTools();
+    expect(tools.map((t) => t.name)).toEqual(ALL_TOOLS.map((t) => t.name));
+  });
+
+  it('answers list_categories', async () => {
+    const h = await createHarness();
+    const res = (await h.call('list_categories')) as { categories: { name: string; children: { name: string }[] }[] };
+    const health = res.categories.find((c) => c.name === 'Health');
+    expect(health?.children.map((c) => c.name)).toEqual(['Pharmacy', 'Dental', 'Vision', 'Practitioners']);
+  });
+
+  it('rejects unknown sensitive_categories in settings', async () => {
+    await expect(createHarness({ sensitive_categories: ['NotACategory'] })).rejects.toThrow(/NotACategory/);
+  });
+});
+
+describe('tool naming discipline (CLAUDE.md rule 1)', () => {
+  it.each(ALL_TOOLS.map((t) => [t.name]))('%s is verb_noun and not advice', (name) => {
+    expect(name).toMatch(/^[a-z]+(_[a-z]+)+$/);
+    expect(name).not.toMatch(FORBIDDEN_TOOL_NAME);
+  });
+
+  it('no tool description tells the user what to do', () => {
+    for (const t of ALL_TOOLS) {
+      expect(t.description).not.toMatch(/\byou should\b|\bwe recommend\b|\bconsider\b/i);
+    }
+  });
+});

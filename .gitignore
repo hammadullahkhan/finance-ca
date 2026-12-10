@@ -1,0 +1,39 @@
+# ---------------------------------------------------------------
+# PRIVATE DATA — never commit anything below this line
+# ---------------------------------------------------------------
+data/
+*.db
+*.sqlite
+*.sqlite3
+statements/
+inbox/
+*.pdf
+*.csv
+*.ofx
+*.qfx
+config/*
+.env
+.env.*
+!.env.example
+
+# Exceptions — synthetic fixtures and example config only (doc 06 §4–5).
+# The pre-commit hook still scans fixture content.
+!config/*.example.json
+!test/fixtures/**/*.csv
+!test/fixtures/**/*.pdf
+!test/fixtures/**/*.ofx
+!test/fixtures/**/*.qfx
+
+# ---------------------------------------------------------------
+# Build / tooling
+# ---------------------------------------------------------------
+node_modules/
+dist/
+build/
+coverage/
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

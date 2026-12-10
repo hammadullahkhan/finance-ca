@@ -1,0 +1,70 @@
+{
+  "accountHint": {
+    "institution": "TD",
+    "kind": "chequing"
+  },
+  "period": {
+    "from": "2026-10-01",
+    "to": "2026-10-07"
+  },
+  "periodSource": "derived_from_rows",
+  "openingBalanceCents": 50000,
+  "closingBalanceCents": 147150,
+  "rows": [
+    {
+      "txnDate": "2026-10-01",
+      "amountCents": -2000,
+      "rawDescription": "FAKE GROCER #12 TORONTO ON",
+      "line": 1,
+      "balanceCents": 48000
+    },
+    {
+      "txnDate": "2026-10-04",
+      "amountCents": -450,
+      "rawDescription": "SAMPLE COFFEE CO",
+      "line": 4,
+      "balanceCents": 47350
+    },
+    {
+      "txnDate": "2026-10-07",
+      "amountCents": 100000,
+      "rawDescription": "PAYROLL SAMPLE EMPLOYER",
+      "line": 7,
+      "balanceCents": 147150
+    }
+  ],
+  "failedRows": [
+    {
+      "line": 2,
+      "raw": "13/45/2026,BAD DATE ROW,1.00,,479.00",
+      "reason": "invalid date \"13/45/2026\" (expected MM/DD/YYYY)"
+    },
+    {
+      "line": 3,
+      "raw": "10/03/2026,BOTH COLUMNS ROW,1.00,1.00,478.00",
+      "reason": "exactly one of debit / credit must be filled in"
+    },
+    {
+      "line": 5,
+      "raw": "10/05/2026,TOO FEW COLUMNS,1.00",
+      "reason": "expected 5 columns, got 3"
+    },
+    {
+      "line": 6,
+      "raw": "10/06/2026,NOT A NUMBER ROW,abc,,471.50",
+      "reason": "not a money amount: \"abc\""
+    }
+  ],
+  "warnings": [
+    {
+      "code": "running_balance_mismatch",
+      "message": "previous balance + this amount does not equal this row’s balance; a row may be missing or misread",
+      "line": 4
+    },
+    {
+      "code": "running_balance_mismatch",
+      "message": "previous balance + this amount does not equal this row’s balance; a row may be missing or misread",
+      "line": 7
+    }
+  ]
+}
