@@ -43,13 +43,43 @@ export function openDatabase(path: string): DB {
           `backup copy sits next to it (${name}.pre-v<N>.bak), renaming that copy to ${name} restores it instead.`,
       );
     }
+    if (typeof code === 'string' && (code.startsWith('SQLITE_CANTOPEN') || ['ENOTDIR', 'EACCES', 'EPERM', 'EROFS', 'EISDIR'].includes(code))) {
+      throw new StorageError(
+        `cannot open the database at ${path} (${err instanceof Error ? err.message : code}). The data folder must be a folder this ` +
+          'user can create and write files in: check --home (or MCF_HOME) and its permissions.',
+      );
+    }
     throw err;
   }
 }
 
+/** A storage problem the user fixes (a path, a permission, a damaged file): printed without a stack trace. */
+export class StorageError extends Error {
+  override name = 'StorageError';
+}
+
 /** The database file exists but is not a readable SQLite database (truncated, overwritten, not a database). */
-export class DamagedDatabaseError extends Error {
+export class DamagedDatabaseError extends StorageError {
   override name = 'DamagedDatabaseError';
+}
+
+/**
+ * Plain words for an SQLite failure during a tool call, or null if it is not
+ * one of these. Every write runs in a transaction, so the failed change is not
+ * stored. Shown to the model in place of SQLite's own terse message.
+ */
+export function storageErrorMessage(err: unknown): string | null {
+  const code = (err as { code?: unknown }).code;
+  if (typeof code !== 'string') return null;
+  if (code.startsWith('SQLITE_READONLY')) {
+    return 'the database file is read-only, so this change was not stored. Reading still works; writing needs write permission on the data folder and its finance.db files.';
+  }
+  if (code === 'SQLITE_FULL') return 'the disk is full, so this change was not stored. Free some space and call again.';
+  if (code === 'SQLITE_CORRUPT' || code === 'SQLITE_NOTADB') {
+    return 'the database file is damaged (SQLite reports a malformed database). Statement files are untouched; restart the server for the steps to start again or restore a backup.';
+  }
+  if (code.startsWith('SQLITE_IOERR')) return `the disk reported an error reading or writing the database (${code}), so this call did not complete. Nothing partial was stored.`;
+  return null;
 }
 
 function openOrCreate(path: string): DB {

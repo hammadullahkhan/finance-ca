@@ -7,8 +7,13 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { DamagedDatabaseError, openDatabase } from '../src/store/db.js';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { describe, expect, it, vi } from 'vitest';
+import { createApp } from '../src/app.js';
+import { createServer } from '../src/server/register.js';
+import { defineTool } from '../src/server/tool.js';
+import { DamagedDatabaseError, openDatabase, StorageError, storageErrorMessage } from '../src/store/db.js';
 
 const fresh = (): string => join(mkdtempSync(join(tmpdir(), 'mcf-dmg-')), 'finance.db');
 
@@ -45,5 +50,54 @@ describe('a damaged database file', () => {
     const db = openDatabase(p);
     expect(db.prepare("SELECT COUNT(*) FROM sqlite_master WHERE name = 'transactions'").pluck().get()).toBe(1);
     db.close();
+  });
+});
+
+describe('other storage failures', () => {
+  it.each([
+    ['a parent that is a file', (d: string) => (writeFileSync(join(d, 'afile'), 'x'), join(d, 'afile', 'data', 'finance.db'))],
+    ['a path that is a folder', (d: string) => d],
+  ])('%s: a plain StorageError naming --home', (_label, make) => {
+    const p = make(mkdtempSync(join(tmpdir(), 'mcf-open-')));
+    expect(() => openDatabase(p)).toThrow(StorageError);
+    expect(() => openDatabase(p)).toThrow(/^cannot open the database at .* check --home \(or MCF_HOME\) and its permissions\.$/);
+  });
+
+  it.each([
+    ['SQLITE_READONLY', /read-only, so this change was not stored\. Reading still works/],
+    ['SQLITE_READONLY_DBMOVED', /read-only/],
+    ['SQLITE_FULL', /disk is full, so this change was not stored/],
+    ['SQLITE_CORRUPT', /damaged .* Statement files are untouched/],
+    ['SQLITE_IOERR_WRITE', /disk reported an error .*SQLITE_IOERR_WRITE/],
+  ])('%s during a tool call reads plainly', (code, msg) => {
+    expect(storageErrorMessage(Object.assign(new Error('x'), { code }))).toMatch(msg);
+  });
+
+  it('other errors are left alone', () => {
+    expect(storageErrorMessage(Object.assign(new Error('x'), { code: 'SQLITE_CONSTRAINT' }))).toBeNull();
+    expect(storageErrorMessage(new Error('x'))).toBeNull();
+  });
+
+  it('a tool that hits a full disk returns the plain message', async () => {
+    const internal = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const home = mkdtempSync(join(tmpdir(), 'mcf-full-'));
+    const ctx = createApp(home, { dbPath: ':memory:' });
+    const failing = defineTool({
+      name: 'failing_write',
+      description: 'test',
+      writes: true,
+      inputSchema: {},
+      handler: () => {
+        throw Object.assign(new Error('database or disk is full'), { code: 'SQLITE_FULL' });
+      },
+    });
+    const server = createServer(ctx, [failing]);
+    const client = new Client({ name: 't', version: '0' });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(b), client.connect(a)]);
+    const res = await client.callTool({ name: 'failing_write', arguments: {} });
+    expect(res.isError).toBe(true);
+    expect((res.content as { text: string }[])[0]?.text).toMatch(/^the disk is full, so this change was not stored/);
+    internal.mockRestore();
   });
 });
