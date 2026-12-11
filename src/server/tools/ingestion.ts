@@ -9,7 +9,9 @@ import { MAX_STATEMENT_BYTES } from '../../ingest/types.js';
 import { findBatchBySha, getBatch } from '../../store/repositories/batches.js';
 import { INSTITUTIONS, STATEMENT_FORMATS } from '../../types.js';
 import { defineTool, ToolError } from '../tool.js';
-import { idInput } from './shared.js';
+import { Categorizer } from '../../categorize/engine.js';
+import type { FailedRow } from '../../ingest/types.js';
+import { idInput, redactor, sensitiveInput } from './shared.js';
 
 export const ingestStatementTool = defineTool({
   name: 'ingest_statement',
@@ -52,12 +54,22 @@ export const getIngestReportTool = defineTool({
   name: 'get_ingest_report',
   description:
     'Returns full detail for one past ingest batch: source file, parser and version, period, balances, whether it ' +
-    'reconciled, every warning, and every row that failed to parse with its raw line.',
-  inputSchema: { batch_id: idInput },
+    'reconciled, every warning, and the rows that failed to parse with their raw line. A failed line that looks like ' +
+    'a sensitive (health) purchase has its text withheld (redacted: true) unless include_sensitive_detail is true; ' +
+    'with the redact_merchants setting on, every failed line\'s text is withheld. Line numbers and reasons are always shown.',
+  inputSchema: { batch_id: idInput, ...sensitiveInput },
   handler: (ctx, args) => {
     const b = getBatch(ctx.db, args.batch_id);
     if (!b) throw new ToolError(`no batch ${args.batch_id}`);
-    const failed = JSON.parse(b.failed_rows_json) as unknown[];
+    // A failed row was never categorized, so redaction cannot rely on a stored category:
+    // the line and each of its fields are categorized now, and any sensitive match hides it.
+    const redact = redactor(ctx, args.include_sensitive_detail);
+    const categorizer = Categorizer.load(ctx.db);
+    const failed = (JSON.parse(b.failed_rows_json) as FailedRow[]).map((f) => {
+      const hits = [f.raw, ...f.raw.split(/[,;\t|]/)].map((t) => redact(categorizer.categorize(t.trim()).category));
+      const hide = redact.redactAll || hits.some((r) => r.redacted);
+      return hide ? { line: f.line, raw: null, reason: f.reason, redacted: true } : { ...f, redacted: false };
+    });
     return {
       batch_id: b.batch_id,
       account_id: b.account_id,

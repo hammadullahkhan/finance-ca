@@ -26,6 +26,8 @@ function csv(): string {
   }
   add('08/05/2026', 'REXALL #1234 TORONTO ON', -4250); // same-day duplicate: anomaly
   add('08/20/2026', 'REXALL #9999 OTTAWA ON', -98000); // unusually large: anomaly
+  // A pharmacy line that fails to parse: never categorized, so redaction must not rely on its category.
+  lines.push('08/25/2026,REXALL #1234 TORONTO ON,4X.50,,123.45');
   return lines.join('\n') + '\n';
 }
 
@@ -34,14 +36,21 @@ const range = { from: '2026-01-01', to: '2026-08-31' };
 
 /** Seeds the data, calls every tool, and returns "tool: context" for each output matching `secret`. */
 async function sweep(h: H, secret: RegExp): Promise<string[]> {
-    const r = (await h.call('ingest_statement', { path: h.putStatement('td.csv', csv()), bank: 'TD', format: 'chequing_csv' })) as { account_id: string };
+    const r = (await h.call('ingest_statement', { path: h.putStatement('td.csv', csv()), bank: 'TD', format: 'chequing_csv' })) as { account_id: string; batch_id: string; transactions_failed: number };
+    expect(r.transactions_failed).toBe(1); // the pharmacy line that fails to parse
     const acct = r.account_id;
     // Seed one more thing for the tools that read facts.
+    await h.call('upsert_account_facts', {
+      account_id: 'home',
+      create_account: { institution: 'TD', kind: 'mortgage' },
+      as_of_date: '2026-01-01',
+      facts: { original_principal_cents: 50000000, term_start_date: '2026-01-01', amortization_months: 300, rate_percent: 5, rate_type: 'fixed', payment_frequency: 'monthly', term_end_date: '2030-12-31' },
+    });
     await h.call('upsert_account_facts', { account_id: 'tfsa', create_account: { institution: 'TD', kind: 'tfsa', mask: '0002' }, facts: { cra_reported_room_cents: 100000 }, as_of_date: '2026-01-01' });
 
     const overrides: Record<string, Record<string, unknown>> = {
       ingest_statement: { path: 'statements/td.csv' },
-      get_ingest_report: {},
+      get_ingest_report: { batch_id: r.batch_id },
       get_balance_history: { account_id: acct },
       find_anomalies: range,
       get_cash_flow: range,
@@ -56,12 +65,15 @@ async function sweep(h: H, secret: RegExp): Promise<string[]> {
       get_mortgage_summary: {},
       project_mortgage: {},
       get_bills: range,
+      get_registered_room: { account_type: 'tfsa' },
     };
     const { tools } = await h.client.listTools();
     const leaks: string[] = [];
     for (const t of tools) {
       const res = await h.client.callTool({ name: t.name, arguments: overrides[t.name] ?? {} });
       const text = (res.content as { text: string }[]).map((c) => c.text).join('\n');
+      // A tool that errors shows nothing, so it would pass without being swept.
+      if (res.isError) leaks.push(`${t.name}: call failed, so it was not swept: ${text.slice(0, 120)}`);
       if (secret.test(text)) leaks.push(`${t.name}: ${text.slice(Math.max(0, text.search(secret) - 80), text.search(secret) + 40)}`);
     }
     return leaks;
@@ -80,6 +92,12 @@ describe('no tool reveals a sensitive merchant by default', () => {
     expect(recurring.recurring).toContainEqual(expect.objectContaining({ category: 'Health', redacted: true }));
     const anomalies = (await h.call('find_anomalies', range)) as { anomalies: { reason: string; redacted: boolean }[] };
     expect(anomalies.anomalies.filter((x) => x.redacted).map((x) => x.reason).sort()).toEqual(['possible_duplicate_charge', 'recurring_amount_jump']);
+    // ...and the failed pharmacy line is withheld by default but shown on request, with its line number either way.
+    const batch = (h.ctx.db.prepare('SELECT batch_id FROM ingest_batches').get() as { batch_id: string }).batch_id;
+    const quiet = (await h.call('get_ingest_report', { batch_id: batch })) as { failed_rows: { line: number; raw: string | null; redacted: boolean }[] };
+    expect(quiet.failed_rows).toEqual([expect.objectContaining({ line: 27, raw: null, redacted: true })]);
+    const shown = (await h.call('get_ingest_report', { batch_id: batch, include_sensitive_detail: true })) as { failed_rows: { raw: string }[] };
+    expect(shown.failed_rows[0]?.raw).toMatch(SECRET);
   });
 
   it('with redact_merchants on, no merchant of any kind appears', async () => {

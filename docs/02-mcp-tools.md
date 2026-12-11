@@ -153,7 +153,13 @@ failed. Descriptions longer than 200 characters are shortened at ingest
 (warning `description_truncated`), so a hostile file cannot inflate every
 query result.
 
-**Input:** `batch_id` (string)
+**Input:** `batch_id` (string), `include_sensitive_detail?`
+
+A failed row was never categorized, so its line and each of its fields are
+categorized when the report is read: a line that matches a sensitive (health)
+category has `raw: null, redacted: true` unless `include_sensitive_detail` is
+true, and with `redact_merchants` on every failed line's text is withheld.
+Line numbers and reasons are always shown.
 
 ---
 

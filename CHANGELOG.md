@@ -30,6 +30,10 @@ contract a major. Parser output changes also bump that parser's `version`.
   response, same content.
 
 ### Fixed
+- `get_ingest_report` returned a failed row's raw line as is, so a pharmacy line that failed to parse
+  showed the merchant despite health redaction (and despite `redact_merchants`). Failed lines are now
+  categorized when read and withheld when sensitive; `include_sensitive_detail` shows them. The redaction
+  sweep had never swept this tool (or the mortgage tools, or room): it now fails if any tool call errors.
 - An unexpected tool error was logged to stderr as a whole object, which prints its properties and its
   cause: a CSV parse error carries the offending row (merchant, any card number). MCP hosts keep stderr on
   disk. Errors are now logged as name, masked message and stack frames only (`src/log.ts`).
