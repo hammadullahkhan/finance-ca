@@ -29,6 +29,7 @@ First public version. Local only: no network access at runtime.
   dates; rows of empty cells
 - Blank rows no longer stop a file being recognized; a TD card export with ISO dates is no longer
   mistaken for a CIBC card export
+- A merchant search reports how many redacted rows it did not search (`rows_not_searched`)
 - coverage_warning leads with `no_coverage` when no statement covers any of the range: its totals are unknown, not zero
 - Every tool refuses an argument it does not take, instead of silently ignoring it
 - Read tools refuse a reversed date range, an unknown account id and an unknown category name instead of returning empty results

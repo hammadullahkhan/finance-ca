@@ -270,7 +270,12 @@ The general-purpose retrieval tool.
 | `limit` | int | default 100, max 1000 |
 | `order_by` | `date`\|`amount` | default `date` desc |
 
-**Returns:** `{ transactions: [...], total_matching: n, returned: m, truncated: bool }`
+**Returns:** `{ transactions: [...], total_matching: n, returned: m, truncated: bool, rows_not_searched?: { count, reason }, coverage_warning }`
+
+`rows_not_searched` appears when `merchant_contains` skipped redacted rows
+(health categories, or every row under `redact_merchants`) and counts them
+over the other filters only, never the search text, so it cannot probe for a
+merchant. Without it "0 matches" would read as "no such purchases".
 
 Each transaction:
 ```json

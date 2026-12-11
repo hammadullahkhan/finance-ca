@@ -26,7 +26,9 @@ export const queryTransactionsTool = defineTool({
     'Returns individual transactions matching filters, newest first by default. Amounts are integer cents; money out is ' +
     'negative. For totals, get_spending_summary is cheaper and keeps individual transactions out of the conversation. ' +
     '`truncated: true` means more rows matched than were returned, so the list must not be summed as if complete. ' +
-    'Rows in sensitive categories come back with merchant and description set to null unless include_sensitive_detail is true.',
+    'Rows in sensitive categories come back with merchant and description set to null unless include_sensitive_detail is true, ' +
+    'and merchant_contains does not search them: `rows_not_searched.count` says how many rows in the other filters it skipped, ' +
+    'so 0 matches with rows_not_searched is not "no such purchases".',
   inputSchema: {
     ...rangeInput,
     account_ids: idListInput.optional().describe('Omit for all accounts.'),
@@ -52,6 +54,16 @@ export const queryTransactionsTool = defineTool({
     if (!a.include_transfers) w.add('t.is_transfer = 0');
 
     const redactAll = ctx.config.settings.redact_merchants && !a.include_sensitive_detail;
+    // Rows the text filter will not look at, counted over the other filters only (never the search text, so the
+    // count cannot probe for one merchant). Without it, "no Rexall purchases" would be the model's reading of 0.
+    let notSearched = 0;
+    if (a.merchant_contains !== undefined && !a.include_sensitive_detail) {
+      const hidden = new Where();
+      hidden.clauses.push(...w.clauses);
+      hidden.params.push(...w.params);
+      if (!redactAll) hidden.add(`${SENSITIVE_SQL} = 1`);
+      notSearched = (ctx.db.prepare(`SELECT COUNT(*) AS n ${TXN_FROM} ${hidden.toSql()}`).get(...hidden.params) as { n: number }).n;
+    }
     if (a.merchant_contains !== undefined) {
       // A text filter must never match a redacted row, or it could be used to probe for one (doc 06 §3.1).
       if (redactAll) w.add('0 = 1');
@@ -98,6 +110,16 @@ export const queryTransactionsTool = defineTool({
       total_matching: total,
       returned: rows.length,
       truncated: total > rows.length,
+      ...(notSearched > 0
+        ? {
+            rows_not_searched: {
+              count: notSearched,
+              reason: redactAll
+                ? 'merchant names are redacted (redact_merchants), so merchant_contains matched none of these rows; include_sensitive_detail: true searches them'
+                : 'rows in health categories have their merchant redacted, so merchant_contains did not search them; include_sensitive_detail: true does',
+            },
+          }
+        : {}),
       coverage_warning: coverageWarning(ctx, a.from, a.to, a.account_ids),
     };
   },
