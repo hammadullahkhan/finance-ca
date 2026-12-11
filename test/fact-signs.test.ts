@@ -66,3 +66,17 @@ describe('fact dates', () => {
     await h.call('upsert_account_facts', { ...resp, beneficiaries: [{ label: 'A', birth_year: 2026 }], facts: { opened_date: '2026-12-10' } });
   });
 });
+
+describe('RESP grant figures', () => {
+  it('refuses Additional CESG above the total it is part of, also across calls', async () => {
+    const h = await createHarness();
+    const resp = { account_id: 'resp', create_account: { institution: 'Other', kind: 'resp' } };
+    expect(await h.callError('upsert_account_facts', { ...resp, beneficiaries: [{ label: 'A', birth_year: 2018, cesg_received_to_date_cents: 10000, additional_cesg_received_to_date_cents: 50000 }] })).toBe(
+      'additional_cesg_received_to_date_cents (50000) is part of cesg_received_to_date_cents (10000) and cannot exceed it (beneficiary A)',
+    );
+    await h.call('upsert_account_facts', { ...resp, beneficiaries: [{ label: 'A', birth_year: 2018, cesg_received_to_date_cents: 60000, additional_cesg_received_to_date_cents: 5000 }] });
+    expect(await h.callError('upsert_account_facts', { account_id: 'resp', beneficiaries: [{ label: 'A', birth_year: 2018, cesg_received_to_date_cents: 1000 }] })).toMatch(/cannot exceed it/);
+    // The refused update changed nothing.
+    expect(h.ctx.db.prepare('SELECT cesg_received_to_date_cents FROM resp_beneficiaries').pluck().get()).toBe(60000);
+  });
+});

@@ -184,6 +184,19 @@ export const upsertAccountFactsTool = defineTool({
             updated.push(`beneficiary:${id}`);
           }
         }
+        // Checked on the stored rows, so a figure set in an earlier call counts too; throwing rolls the call back.
+        const inconsistent = ctx.db
+          .prepare(
+            `SELECT label, cesg_received_to_date_cents AS total, additional_cesg_received_to_date_cents AS additional FROM resp_beneficiaries
+             WHERE account_id = ? AND additional_cesg_received_to_date_cents > COALESCE(cesg_received_to_date_cents, 0)`,
+          )
+          .get(a.account_id) as { label: string | null; total: number | null; additional: number } | undefined;
+        if (inconsistent) {
+          throw new FactError(
+            `additional_cesg_received_to_date_cents (${String(inconsistent.additional)}) is part of cesg_received_to_date_cents ` +
+              `(${inconsistent.total === null ? 'not on file' : String(inconsistent.total)}) and cannot exceed it${inconsistent.label ? ` (beneficiary ${inconsistent.label})` : ''}`,
+          );
+        }
       }).immediate();
     } catch (err) {
       // A refused call leaves nothing behind, including an account it was about to create.
