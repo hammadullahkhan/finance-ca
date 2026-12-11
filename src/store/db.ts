@@ -74,6 +74,9 @@ export function storageErrorMessage(err: unknown): string | null {
   if (code.startsWith('SQLITE_READONLY')) {
     return 'the database file is read-only, so this change was not stored. Reading still works; writing needs write permission on the data folder and its finance.db files.';
   }
+  if (code === 'SQLITE_BUSY' || code.startsWith('SQLITE_BUSY_') || code === 'SQLITE_LOCKED') {
+    return 'another process using this data folder (a second MCP client, or a backup tool) held the database for more than a few seconds, so this call did not complete and nothing partial was stored. Call again.';
+  }
   if (code === 'SQLITE_FULL') return 'the disk is full, so this change was not stored. Free some space and call again.';
   if (code === 'SQLITE_CORRUPT' || code === 'SQLITE_NOTADB') {
     return 'the database file is damaged (SQLite reports a malformed database). Statement files are untouched; restart the server for the steps to start again or restore a backup.';

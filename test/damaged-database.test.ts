@@ -67,6 +67,8 @@ describe('other storage failures', () => {
     ['SQLITE_READONLY', /read-only, so this change was not stored\. Reading still works/],
     ['SQLITE_READONLY_DBMOVED', /read-only/],
     ['SQLITE_FULL', /disk is full, so this change was not stored/],
+    ['SQLITE_BUSY', /another process using this data folder .* Call again\.$/],
+    ['SQLITE_BUSY_SNAPSHOT', /another process/],
     ['SQLITE_CORRUPT', /damaged .* Statement files are untouched/],
     ['SQLITE_IOERR_WRITE', /disk reported an error .*SQLITE_IOERR_WRITE/],
   ])('%s during a tool call reads plainly', (code, msg) => {
