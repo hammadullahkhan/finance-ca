@@ -344,9 +344,9 @@ is stored after every write and drives `is_recurring` on transactions.
 Purely statistical, no judgement. Flags transactions that are unusual against
 the user's own history.
 
-**Input:** `from`, `to`, `sensitivity` ∈ `low`|`medium`|`high`, `include_transfers` (default `false`), `include_sensitive_detail` (default `false`)
+**Input:** `from`, `to`, `sensitivity` ∈ `low`|`medium`|`high`, `limit` (default 100, max 500), `include_transfers` (default `false`), `include_sensitive_detail` (default `false`)
 
-**Returns:** transactions with `{ reason, z_score, category_median_cents }`
+**Returns:** `{ total_flagged, returned, truncated, anomalies: [...] }`, newest first, each transaction with `{ reason, z_score, category_median_cents }`
 where `reason` ∈ `amount_outlier_for_category` | `new_merchant_large_amount` |
 `possible_duplicate_charge` | `recurring_amount_jump`, plus a `detail` object
 (percentile and cutoff, duplicate-of id, or the price change). Thresholds by

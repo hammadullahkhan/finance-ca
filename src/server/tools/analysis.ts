@@ -174,20 +174,27 @@ export const findAnomaliesTool = defineTool({
     'the category median), new_merchant_large_amount (first charge at a merchant above a high percentile of past ' +
     'charges), possible_duplicate_charge (same account, merchant and amount within a day), recurring_amount_jump (a ' +
     'recurring charge whose price rose). sensitivity high flags more, low flags fewer. Purely statistical: a flag is ' +
-    'not a finding of error.',
+    'not a finding of error. At most `limit` are returned, newest first; `truncated: true` means more were flagged ' +
+    '(`total_flagged`): narrow the range rather than treat the list as complete.',
   inputSchema: {
     from: rangeInput.from.unwrap().describe('First date, inclusive (YYYY-MM-DD).'),
     to: rangeInput.to.unwrap().describe('Last date, inclusive (YYYY-MM-DD).'),
     sensitivity: z.enum(['low', 'medium', 'high']).default('medium'),
+    limit: z.number().int().min(1).max(500).default(100), // not-a-figure: flags per call
     ...includeTransfersInput,
     ...sensitiveInput,
   },
   handler: (ctx, a) => {
     if (a.from > a.to) throw new ToolError('from is after to');
     const redact = redactor(ctx, a.include_sensitive_detail);
-    const found = findAnomalies(ctx.db, { from: a.from, to: a.to, sensitivity: a.sensitivity, includeTransfers: a.include_transfers });
+    const all = findAnomalies(ctx.db, { from: a.from, to: a.to, sensitivity: a.sensitivity, includeTransfers: a.include_transfers });
+    // Newest first, so a cut keeps the recent flags.
+    const found = [...all].sort((x, y) => (x.txn.txn_date < y.txn.txn_date ? 1 : x.txn.txn_date > y.txn.txn_date ? -1 : x.txn.id < y.txn.id ? -1 : 1)).slice(0, a.limit);
     return {
       sensitivity: a.sensitivity,
+      total_flagged: all.length,
+      returned: found.length,
+      truncated: all.length > found.length,
       anomalies: found.map((f) => {
         const r = redact(f.txn.category);
         return {

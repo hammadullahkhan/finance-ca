@@ -135,6 +135,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.68 Unknown argument names were silently dropped by the SDK's non-strict schemas: get_uncategorized given from/to answered unfiltered, which the model would read as filtered. Input schemas are now strict (`z.object(shape).strict()`), refused with "unrecognized key", and the listed schemas carry additionalProperties: false
 - [x] 5.69 A range no statement covers got the general missing_months warning ("totals cover less than the full range"), which understates a $0 that means unknown. New leading code `no_coverage` when no batch of the filtered accounts overlaps the range (`test/no-coverage.test.ts`; doc 02)
 - [x] 5.70 merchant_contains never matches a redacted row (by design), but said nothing, so 0 matches for "rexall" read as "no Rexall purchases". query_transactions now returns `rows_not_searched: { count, reason }`, counted over the other filters only so it cannot probe by text (`test/rows-not-searched.test.ts`; doc 02)
+- [x] 5.71 find_anomalies was the one list tool with no cap: its size grew with the data (13 KB over 5 synthetic years; more on real data at high sensitivity). Now `limit` (default 100, max 500), newest first, with total_flagged / returned / truncated (`test/anomaly-limit.test.ts`; doc 02)
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user

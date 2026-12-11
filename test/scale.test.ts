@@ -36,7 +36,7 @@ describe('scale', () => {
     const h = await createHarness();
     await h.call('ingest_statement', { path: h.putStatement('big.csv', syntheticChequing()), bank: 'TD', format: 'chequing_csv' });
     const t = performance.now();
-    const r = (await h.call('find_anomalies', { from: '2022-01-01', to: '2026-12-31', sensitivity: 'high' })) as { anomalies: { reason: string }[] };
+    const r = (await h.call('find_anomalies', { from: '2022-01-01', to: '2026-12-31', sensitivity: 'high', limit: 500 })) as { total_flagged: number; anomalies: { reason: string }[] };
     const ms = performance.now() - t;
     expect(r.anomalies.some((a) => a.reason === 'possible_duplicate_charge')).toBe(true);
     expect(r.anomalies.some((a) => a.reason === 'new_merchant_large_amount')).toBe(true);
