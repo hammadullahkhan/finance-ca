@@ -47,8 +47,10 @@ implementation detail.
   account whose balances do not chain (`balance_breaks`: the later opening
   balance differs from the earlier closing balance, so transactions between
   them are missing or a file is another account), when the days between them
-  fall in the range:
-  `{ codes: ["unreconciled_batches"|"missing_months"|"balance_breaks"], message, batches: [...], missing_months: [{ account_id, months }], balance_breaks: [...] }`.
+  fall in the range. When no stored statement (of the filtered accounts)
+  covers any day of the range, `no_coverage` comes first: an empty result or a
+  zero total there is unknown, not zero:
+  `{ codes: ["no_coverage"|"unreconciled_batches"|"missing_months"|"balance_breaks"], message, batches: [...], missing_months: [{ account_id, months }], balance_breaks: [...] }`.
   Which data each tool checks: tools that sum transactions check their range
   (and account filter); `get_registered_room` and `get_resp_status` check every
   account, since a chequing row naming the plan counts as a contribution and a

@@ -89,7 +89,7 @@ export function expandCategories(ctx: AppContext, names: readonly string[] | und
 }
 
 export interface CoverageWarning {
-  codes: ('unreconciled_batches' | 'missing_months' | 'balance_breaks')[];
+  codes: ('no_coverage' | 'unreconciled_batches' | 'missing_months' | 'balance_breaks')[];
   message: string;
   /** Batches in range that did not reconcile (opening + transactions ≠ closing). */
   batches: { batch_id: string; account_id: string; period: { from: string | null; to: string | null } }[];
@@ -114,6 +114,21 @@ export function coverageWarning(
     findUnreconciledBatches(ctx.db, from ?? null, to ?? null, accountIds),
     findCoverageGaps(ctx.db, { from, to, accountIds }),
     findBalanceBreaks(ctx.db, { from, to, accountIds }),
+    !anyBatchOverlaps(ctx, from, to, accountIds),
+  );
+}
+
+/** Whether any stored statement (of the given accounts) covers some day of the range. */
+function anyBatchOverlaps(ctx: AppContext, from: string | undefined, to: string | undefined, accountIds?: readonly string[]): boolean {
+  const ids = accountIds && accountIds.length > 0 ? accountIds : null;
+  return (
+    ctx.db
+      .prepare(
+        `SELECT 1 FROM ingest_batches WHERE period_from IS NOT NULL AND period_to IS NOT NULL
+           AND (? IS NULL OR period_to >= ?) AND (? IS NULL OR period_from <= ?)
+           ${ids ? `AND account_id IN (${ids.map(() => '?').join(',')})` : ''} LIMIT 1`,
+      )
+      .get(from ?? null, from ?? null, to ?? null, to ?? null, ...(ids ?? [])) !== undefined
   );
 }
 
@@ -134,15 +149,18 @@ export function balanceWarning(ctx: AppContext, batchIds: Iterable<string | null
 /** Last day of the month before `today`: the latest month a statement can already exist for. */
 export const lastClosedMonthEnd = (today: string): string => addDays(`${today.slice(0, 7)}-01`, -1);
 
-function buildWarning(bad: readonly BatchRow[], gaps: readonly AccountGap[], breaks: readonly BalanceBreak[] = []): CoverageWarning | null {
-  if (bad.length === 0 && gaps.length === 0 && breaks.length === 0) return null;
+function buildWarning(bad: readonly BatchRow[], gaps: readonly AccountGap[], breaks: readonly BalanceBreak[] = [], noCoverage = false): CoverageWarning | null {
+  if (!noCoverage && bad.length === 0 && gaps.length === 0 && breaks.length === 0) return null;
   const parts: string[] = [];
+  // First: with no statement in range, an empty answer is unknown, not zero.
+  if (noCoverage) parts.push('no stored statement covers any part of this range, so an empty result or a zero total here means unknown, not zero; get_coverage_gaps and list_accounts show what is stored');
   if (bad.length > 0) parts.push('some statements in this range did not reconcile (opening + transactions ≠ closing), so totals may be wrong; get_ingest_report shows the details');
   if (gaps.length > 0) parts.push('some accounts have months in this range with no statement ingested, so totals cover less than the full range');
   if (breaks.length > 0)
     parts.push("in some accounts a statement's opening balance does not continue from the previous one's closing balance, so transactions between them are missing (or a file belongs to another account)");
   return {
     codes: [
+      ...(noCoverage ? (['no_coverage'] as const) : []),
       ...(bad.length > 0 ? (['unreconciled_batches'] as const) : []),
       ...(gaps.length > 0 ? (['missing_months'] as const) : []),
       ...(breaks.length > 0 ? (['balance_breaks'] as const) : []),
