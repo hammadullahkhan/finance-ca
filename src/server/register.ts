@@ -14,7 +14,7 @@ export const FORBIDDEN_TOOL_NAME = /^(advise|suggest|recommend|should_i)_/;
 
 /**
  * Checks every read tool's arguments share, before its handler runs. Without
- * them a reversed range or a mistyped account id returns empty results, which
+ * them a reversed range, a mistyped account id or category name returns empty results, which
  * read exactly like "no spending" or "no transactions": a wrong answer, not an
  * error. Write tools are exempt: ingest_statement and upsert_account_facts
  * create accounts by id.
@@ -30,6 +30,7 @@ function checkCommonArgs(ctx: AppContext, args: unknown): void {
   const ids = [...(Array.isArray(a['account_ids']) ? a['account_ids'] : []), ...(typeof a['account_id'] === 'string' ? [a['account_id']] : [])].filter(
     (x): x is string => typeof x === 'string',
   );
+  checkCategories(ctx, Array.isArray(a['categories']) ? a['categories'].filter((x): x is string => typeof x === 'string') : []);
   if (ids.length === 0) return;
   const known = new Set((ctx.db.prepare('SELECT account_id FROM accounts ORDER BY account_id').pluck().all() as string[]));
   const unknown = ids.filter((id) => !known.has(id));
@@ -37,6 +38,28 @@ function checkCommonArgs(ctx: AppContext, args: unknown): void {
     const shown = unknown.slice(0, LISTED).map((u) => JSON.stringify(u)).join(', ') + (unknown.length > LISTED ? `, and ${String(unknown.length - LISTED)} more` : '');
     throw new ToolError(`unknown account_id ${shown}; stored accounts: ${known.size > 0 ? [...known].join(', ') : 'none'} (list_accounts)`);
   }
+}
+
+/** A likely intended name: same letters, one inside the other, or a shared start ("grocery" / "groceries"). */
+function close(a: string, b: string): boolean {
+  if (a.includes(b) || b.includes(a)) return true;
+  let n = 0;
+  while (n < a.length && a[n] === b[n]) n++;
+  return n >= 4 && n >= Math.min(a.length, b.length) - 2; // not-a-figure: letters of a shared start
+}
+
+function checkCategories(ctx: AppContext, names: readonly string[]): void {
+  if (names.length === 0) return;
+  const stored = ctx.db.prepare('SELECT name FROM categories ORDER BY name').pluck().all() as string[];
+  const known = new Set(stored);
+  const unknown = names.filter((n) => !known.has(n));
+  if (unknown.length === 0) return;
+  const parts = unknown.slice(0, LISTED).map((u) => {
+    const lower = u.toLowerCase();
+    const near = stored.filter((s) => close(s.toLowerCase(), lower)).slice(0, 3);
+    return JSON.stringify(u) + (near.length > 0 ? ` (did you mean ${near.map((n) => JSON.stringify(n)).join(' or ')}?)` : '');
+  });
+  throw new ToolError(`unknown category ${parts.join(', ')}${unknown.length > LISTED ? `, and ${String(unknown.length - LISTED)} more` : ''}; list_categories shows the names`);
 }
 
 export function createServer(ctx: AppContext, tools: readonly ToolDef[] = ALL_TOOLS): McpServer {

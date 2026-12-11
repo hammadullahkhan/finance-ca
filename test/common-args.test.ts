@@ -54,3 +54,19 @@ describe('an unknown account id is refused by every read tool that takes one', (
     expect(await h.call('query_transactions', { account_ids: ['td-chequing'] })).toMatchObject({ truncated: false });
   });
 });
+
+describe('an unknown category name is refused by every read tool that takes categories', () => {
+  const tools = takes('categories');
+  it('covers the category tools', () => {
+    expect(tools).toEqual(expect.arrayContaining(['query_transactions', 'get_spending_summary']));
+  });
+  it.each(tools)('%s', async (name) => {
+    const h = await harnessWithData();
+    expect(await h.callError(name, { ...REQUIRED[name], categories: ['Groceries', 'grocery'] })).toMatch(/^unknown category "grocery" \(did you mean "Groceries"\?\); list_categories/);
+  });
+  it('a known name, parent or leaf, still works', async () => {
+    const h = await harnessWithData();
+    expect(await h.call('get_spending_summary', { group_by: 'month', categories: ['Health', 'Groceries'] })).toMatchObject({ group_by: 'month' });
+  });
+});
+

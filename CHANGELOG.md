@@ -29,7 +29,7 @@ First public version. Local only: no network access at runtime.
   dates; rows of empty cells
 - Blank rows no longer stop a file being recognized; a TD card export with ISO dates is no longer
   mistaken for a CIBC card export
-- Read tools refuse a reversed date range and an unknown account id instead of returning empty results
+- Read tools refuse a reversed date range, an unknown account id and an unknown category name instead of returning empty results
 - Card and account numbers written with dashes, dots or several spaces are masked to their last 4 digits
 - Control and invisible characters removed from statement text before it is masked, categorized or
   stored (a card number split by zero-width spaces is now masked)
