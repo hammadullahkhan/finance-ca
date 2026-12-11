@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { findAnomalies } from '../../analysis/anomalies.js';
+import { findBalanceBreaks } from '../../analysis/balance-breaks.js';
 import { findCoverageGaps, periodLabel } from '../../analysis/coverage.js';
 import { dataEndByAccount, detectRecurring, loadRecurringCandidates } from '../../analysis/recurring.js';
 import { addMonths } from '../../ingest/dates.js';
@@ -125,13 +126,16 @@ export const getCoverageGapsTool = defineTool({
   description:
     'Returns, per account, the months with no ingested statement. Without from/to, only gaps between an account’s ' +
     'first and last statement count; with them, months in that range outside the ingested statements are reported too. ' +
-    'A total over a range with missing months covers less than the range.',
+    'A total over a range with missing months covers less than the range. balance_breaks lists consecutive statements ' +
+    'of one account whose balances do not chain (the later opening balance differs from the earlier closing balance): ' +
+    'transactions between them are missing, or one file is another account.',
   inputSchema: {
     ...rangeInput,
     account_ids: idListInput.optional(),
   },
   handler: (ctx, a) => ({
     gaps: findCoverageGaps(ctx.db, { from: a.from, to: a.to, accountIds: a.account_ids }),
+    balance_breaks: findBalanceBreaks(ctx.db, { from: a.from, to: a.to, accountIds: a.account_ids }),
   }),
 });
 

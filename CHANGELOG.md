@@ -41,7 +41,8 @@ First public version. Local only: no network access at runtime.
 - Reconciliation (`opening + Σ amounts = closing`) on every statement that prints both balances;
   a batch that fails is stored but flagged, and every tool that depends on statements returns
   `coverage_warning` naming it (`test/coverage-warning-sweep.test.ts` lists every tool as checked
-  or exempt). Missing months are reported the same way.
+  or exempt). Missing months are reported the same way, and so are consecutive statements whose
+  balances do not chain (transactions missing between them).
 - Month-end balances derived inside reconciled statements (`statement_month_end`).
 - The same files give the same answers whatever order they are ingested in, a replaced
   statement leaves no trace, and overlapping exports equal one export (natural-key dedup).

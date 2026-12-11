@@ -9,6 +9,7 @@ import { formatCents, MAX_INPUT_CENTS } from '../../money.js';
 import { findCoverageGaps, type AccountGap } from '../../analysis/coverage.js';
 import { findUnreconciledBatches, type BatchRow } from '../../store/repositories/batches.js';
 import type { AppContext } from '../context.js';
+import { findBalanceBreaks, type BalanceBreak } from '../../analysis/balance-breaks.js';
 
 export const isoDateSchema = z.string().refine(isIsoDate, { message: 'expected a real date as YYYY-MM-DD' });
 /** A non-negative money input in integer cents, bounded so sums stay exact. */
@@ -88,12 +89,14 @@ export function expandCategories(ctx: AppContext, names: readonly string[] | und
 }
 
 export interface CoverageWarning {
-  codes: ('unreconciled_batches' | 'missing_months')[];
+  codes: ('unreconciled_batches' | 'missing_months' | 'balance_breaks')[];
   message: string;
   /** Batches in range that did not reconcile (opening + transactions ≠ closing). */
   batches: { batch_id: string; account_id: string; period: { from: string | null; to: string | null } }[];
   /** Months in range with no ingested statement, per account. */
   missing_months: { account_id: string; months: string[] }[];
+  /** Consecutive batches of one account whose balances do not chain: rows missing between them, or another account. */
+  balance_breaks: BalanceBreak[];
 }
 
 /**
@@ -107,7 +110,11 @@ export function coverageWarning(
   to: string | undefined,
   accountIds?: readonly string[],
 ): CoverageWarning | null {
-  return buildWarning(findUnreconciledBatches(ctx.db, from ?? null, to ?? null, accountIds), findCoverageGaps(ctx.db, { from, to, accountIds }));
+  return buildWarning(
+    findUnreconciledBatches(ctx.db, from ?? null, to ?? null, accountIds),
+    findCoverageGaps(ctx.db, { from, to, accountIds }),
+    findBalanceBreaks(ctx.db, { from, to, accountIds }),
+  );
 }
 
 /**
@@ -127,16 +134,23 @@ export function balanceWarning(ctx: AppContext, batchIds: Iterable<string | null
 /** Last day of the month before `today`: the latest month a statement can already exist for. */
 export const lastClosedMonthEnd = (today: string): string => addDays(`${today.slice(0, 7)}-01`, -1);
 
-function buildWarning(bad: readonly BatchRow[], gaps: readonly AccountGap[]): CoverageWarning | null {
-  if (bad.length === 0 && gaps.length === 0) return null;
+function buildWarning(bad: readonly BatchRow[], gaps: readonly AccountGap[], breaks: readonly BalanceBreak[] = []): CoverageWarning | null {
+  if (bad.length === 0 && gaps.length === 0 && breaks.length === 0) return null;
   const parts: string[] = [];
   if (bad.length > 0) parts.push('some statements in this range did not reconcile (opening + transactions ≠ closing), so totals may be wrong; get_ingest_report shows the details');
   if (gaps.length > 0) parts.push('some accounts have months in this range with no statement ingested, so totals cover less than the full range');
+  if (breaks.length > 0)
+    parts.push("in some accounts a statement's opening balance does not continue from the previous one's closing balance, so transactions between them are missing (or a file belongs to another account)");
   return {
-    codes: [...(bad.length > 0 ? (['unreconciled_batches'] as const) : []), ...(gaps.length > 0 ? (['missing_months'] as const) : [])],
+    codes: [
+      ...(bad.length > 0 ? (['unreconciled_batches'] as const) : []),
+      ...(gaps.length > 0 ? (['missing_months'] as const) : []),
+      ...(breaks.length > 0 ? (['balance_breaks'] as const) : []),
+    ],
     message: parts.join('; ') + '.',
     batches: bad.map((b) => ({ batch_id: b.batch_id, account_id: b.account_id, period: { from: b.period_from, to: b.period_to } })),
     missing_months: gaps.map((g) => ({ account_id: g.account_id, months: g.missing_months })),
+    balance_breaks: [...breaks],
   };
 }
 

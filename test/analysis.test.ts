@@ -185,6 +185,7 @@ describe('coverage', () => {
     const h = await gappy();
     expect(await h.call('get_coverage_gaps')).toEqual({
       gaps: [{ account_id: 'a1', coverage: { from: '2026-01-15', to: '2026-05-14' }, missing_months: ['2026-03'] }],
+      balance_breaks: [],
     });
     const wider = (await h.call('get_coverage_gaps', { from: '2025-12-01', to: '2026-06-30' })) as { gaps: { missing_months: string[] }[] };
     expect(wider.gaps[0]?.missing_months).toEqual(['2025-12', '2026-03', '2026-06']);

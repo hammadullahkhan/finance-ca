@@ -26,6 +26,7 @@ import { FORMATS_FOR_KIND, PARSERS, resolveParser } from './registry.js';
 import { extractPdfLayout, isPdf } from './pdf/layout.js';
 import { MAX_STATEMENT_BYTES, type ParseResult, type ParserInput, type ParserWarning, type StatementParser } from './types.js';
 import { findMatchingAccount, MATCH_WINDOW_DAYS, type AccountMatch } from './cross-account.js';
+import { findBalanceBreaks } from '../analysis/balance-breaks.js';
 
 export interface IngestRequest {
   path: string;
@@ -354,6 +355,14 @@ export async function ingestStatement(
       const transfers: TransferReport = enricher === undefined ? detectTransfers(ctx.db) : { paired: 0, ambiguous: 0 };
       if (enricher === undefined) refreshRecurring(ctx.db, ctx.clock);
 
+      // Does this batch's balance continue from the one before it, and into the one after?
+      // Reported here and by get_coverage_gaps / coverage_warning; not stored, since it depends on other batches.
+      const breaks = findBalanceBreaks(ctx.db, { accountIds: [accountId] }).filter((b) => b.earlier_batch_id === batchId || b.later_batch_id === batchId);
+      const breakWarnings: ParserWarning[] = breaks.map((b) => ({
+        code: 'balance_break',
+        message: `The closing balance of ${b.earlier_batch_id} (${b.between.from}) and the opening balance of ${b.later_batch_id} (${b.between.to}) differ by ${String(b.difference_cents)} cents: transactions between them are missing, or one of the files is another account.`,
+      }));
+
       return {
         status: 'ok',
         batch_id: batchId,
@@ -371,7 +380,7 @@ export async function ingestStatement(
         transfers_paired: transfers.paired,
         transfers_ambiguous: transfers.ambiguous,
         replaced_batch_id: req.replaceBatchId ?? null,
-        warnings,
+        warnings: [...warnings, ...breakWarnings],
       };
     })
     .immediate();

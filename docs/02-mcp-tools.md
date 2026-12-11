@@ -36,8 +36,12 @@ implementation detail.
   returns a non-null `coverage_warning` naming the batch and its period. The
   same field also names months in the range with no ingested statement for an
   account (`get_coverage_gaps`), so a total over a range with a missing month
-  is never presented as complete:
-  `{ codes: ["unreconciled_batches"|"missing_months"], message, batches: [...], missing_months: [{ account_id, months }] }`.
+  is never presented as complete. It also names consecutive statements of one
+  account whose balances do not chain (`balance_breaks`: the later opening
+  balance differs from the earlier closing balance, so transactions between
+  them are missing or a file is another account), when the days between them
+  fall in the range:
+  `{ codes: ["unreconciled_batches"|"missing_months"|"balance_breaks"], message, batches: [...], missing_months: [{ account_id, months }], balance_breaks: [...] }`.
   Which data each tool checks: tools that sum transactions check their range
   (and account filter); `get_registered_room` and `get_resp_status` check every
   account, since a chequing row naming the plan counts as a contribution and a
@@ -217,9 +221,17 @@ reporting a misleadingly low "annual total" when three months are missing.
 
 **Input:** `from`, `to`, `account_ids?` (omit for all accounts).
 
-**Returns:**
+**Returns:** `gaps`, and `balance_breaks`: consecutive, non-overlapping batches
+of one account where the later opening balance differs from the earlier
+closing balance. Both months can be "covered" while transactions between the
+files are missing; a batch whose first day lies inside another batch is not
+compared (it was deduplicated against it). `ingest_statement` adds a
+`balance_break` warning when the new file breaks with a neighbour.
 ```json
-{ "gaps": [ { "account_id": "td-visa-4417", "missing_months": ["2026-03","2026-04"] } ] }
+{ "gaps": [ { "account_id": "td-visa-4417", "missing_months": ["2026-03","2026-04"] } ],
+  "balance_breaks": [ { "account_id": "td-chequing", "earlier_batch_id": "b_…", "later_batch_id": "b_…",
+    "between": { "from": "2026-11-20", "to": "2026-12-03" }, "earlier_closing_cents": 90000,
+    "later_opening_cents": 87500, "difference_cents": -2500 } ] }
 ```
 
 ---
