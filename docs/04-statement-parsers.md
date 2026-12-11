@@ -67,6 +67,10 @@ A parser **must**:
   column) with the reason, rather than return its amounts as CAD: totals are
   summed in Canadian dollars and no exchange rate is looked up. A foreign
   purchase on a CAD account is already in CAD and is unaffected
+- Read amounts with `parseStatementAmount()` (`money.ts`): English forms, and
+  French ones where unambiguous ("12,34", "1 234,56", "12,34 $"; a comma with
+  exactly two digits after it, in text with no period). Anything else is
+  refused by `parseCents`, never guessed
 - Read text with `decodeText()` (`parsers/shared/decode.ts`): UTF-8 when the
   bytes are valid UTF-8 (a byte-order mark is dropped), otherwise Windows-1252,
   which Excel on Windows and French exports use. The same rows in any of these

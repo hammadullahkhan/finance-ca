@@ -8,7 +8,7 @@
  * Debit = money out → negative. The running balance gives a per-row check.
  */
 import { parse } from 'csv-parse/sync';
-import { MoneyError, parseCents } from '../../../money.js';
+import { MoneyError, parseStatementAmount } from '../../../money.js';
 import type { AccountKind, Institution } from '../../../types.js';
 import { parseMdy } from '../../dates.js';
 import { SNIFF_BYTES, type DetectionResult, type FailedRow, type ParseResult, type ParsedRow, type ParserInput, type ParserWarning } from '../../types.js';
@@ -124,7 +124,7 @@ export function parseDebitCreditBalanceCsv(input: ParserInput, opts: DebitCredit
     let amountCents: number;
     let balanceCents: number | undefined;
     try {
-      const magnitude = parseCents(debit !== '' ? debit : credit);
+      const magnitude = parseStatementAmount(debit !== '' ? debit : credit);
       if (magnitude < 0) {
         fail('debit / credit columns are expected to be positive');
         continue;
@@ -133,7 +133,7 @@ export function parseDebitCreditBalanceCsv(input: ParserInput, opts: DebitCredit
       if (amountCents === 0) amountCents = 0; // no -0
       const bal = balanceText.trim();
       if (bal !== '') {
-        const b = parseCents(bal);
+        const b = parseStatementAmount(bal);
         balanceCents = opts.balanceConvention === 'owed' ? -b : b;
         if (balanceCents === 0) balanceCents = 0;
       }

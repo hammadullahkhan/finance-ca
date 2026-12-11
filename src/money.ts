@@ -76,6 +76,26 @@ export function parseCents(text: string): Cents {
   return negative && cents !== 0 ? -cents : cents;
 }
 
+/**
+ * An amount as a bank export prints it, in English or French Canadian form, to
+ * cents. French adds: a comma decimal with exactly two digits ("12,34"), spaces
+ * (including no-break and narrow no-break spaces) between thousands
+ * ("1 234,56"), and the dollar sign after the number ("12,34 $"). A comma
+ * followed by exactly two digits, in text with no period, cannot be an English
+ * thousands separator (that takes three digits), so the reading is unambiguous.
+ * Everything else is left to parseCents, which rejects rather than guesses.
+ */
+export function parseStatementAmount(text: string): Cents {
+  let s = text.replace(/[\u00a0\u202f]/g, ' ').trim();
+  // "12,34 $", "-12,34 $", "12,34 $-", "(12,34 $)": dollar sign after the number.
+  s = s.replace(/\s*\$\s*([)-]?)$/, (_m, tail: string) => tail);
+  // Spaces between digit groups: "1 234,56", "1 234.56".
+  s = s.replace(/(\d) (?=\d{3}(?!\d))/g, (_m, digit: string) => digit);
+  // Comma decimal: exactly two digits after the only comma, no period anywhere.
+  if (!s.includes('.') && /^[^,]*,\d{2}\)?-?$/.test(s)) s = s.replace(',', '.');
+  return parseCents(s);
+}
+
 /** Dollar-sign, thousands-separated, two decimals, minus first. Presentation only — never parse this back. */
 export function formatCents(cents: Cents): string {
   assertCents(cents);

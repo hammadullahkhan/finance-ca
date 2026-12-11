@@ -13,7 +13,7 @@
  * before it leaves this module (CLAUDE.md rule 8).
  */
 import { parse } from 'csv-parse/sync';
-import { parseCents } from '../../../money.js';
+import { parseStatementAmount } from '../../../money.js';
 import type { AccountKind, Institution, StatementFormat } from '../../../types.js';
 import { isoDate, parseMdy } from '../../dates.js';
 import { maskLongNumbers } from '../../mask.js';
@@ -62,10 +62,10 @@ function parseDate(v: string, f: DateFormat): string | null {
   return m ? isoDate(Number(m[1]), Number(m[2]), Number(m[3])) : null;
 }
 
-/** Unsigned or signed money text to cents; blank → null. Tolerates "$", spaces and a leading "+". */
+/** Unsigned or signed money text to cents; blank → null. English or French form (parseStatementAmount), and a leading "+". */
 function money(v: string | undefined): number | null {
-  const s = (v ?? '').trim().replace(/\$/g, '').replace(/^\+/, '').replace(/\s/g, '');
-  return s === '' ? null : parseCents(s);
+  const s = (v ?? '').trim().replace(/^\+/, '');
+  return s === '' ? null : parseStatementAmount(s);
 }
 
 /** Last 4 digits of an account/card number column, or undefined. */
