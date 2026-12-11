@@ -230,6 +230,12 @@ match `METROLINX`), and the longest match wins. An entry with a `category`
 becomes a default rule (priority 300); keyword defaults are priority 200 and
 user rules 100, so the user always wins.
 
+The health keywords (pharmacy, dental, vision, practitioners; English and
+Quebec French) lean wide on purpose: a health charge they miss is shown with
+its merchant, while a false match only hides one. When a new version changes
+the default rules, the server re-derives every stored category at startup,
+so rows stored before a rule existed are redacted without `recategorize`.
+
 ## 6. Testing requirements
 
 Non-negotiable for every parser:

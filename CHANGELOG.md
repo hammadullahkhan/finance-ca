@@ -51,7 +51,9 @@ First public version. Local only: no network access at runtime.
 - Any run of 7+ digits in a description, failed row or warning is masked to its last 4.
 - Health categories (Pharmacy, Dental, Vision, Practitioners) hide the merchant by default,
   including in failed rows, which are categorized when read; `redact_merchants` hides every
-  merchant. Text filters never match a redacted row. CSV parser errors never quote a field.
+  merchant. Text filters never match a redacted row. Default rules recognise dental, vision and
+  practitioner charges and Quebec pharmacies, in English and French; when a new version changes
+  them, stored categories are re-derived at startup. CSV parser errors never quote a field.
 - stderr carries no financial data: errors are logged as name, masked message and stack frames.
 - `set_category_rule` regular expressions run on V8's linear-time engine, so no pattern can
   hang the server; backreferences and lookaround are refused.

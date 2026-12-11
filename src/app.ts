@@ -1,4 +1,5 @@
 import { seedDefaultRules } from './categorize/engine.js';
+import { recategorizeAll } from './categorize/recategorize.js';
 import { loadConfig } from './config.js';
 import { loadRules } from './rules/loader.js';
 import type { AppContext } from './server/context.js';
@@ -11,7 +12,9 @@ export function createApp(home: string, opts: { clock?: Clock; dbPath?: string; 
   const clock = opts.clock ?? systemClock;
   const db = openDatabase(opts.dbPath ?? config.dbPath);
   seedDefaultCategories(db, clock);
-  seedDefaultRules(db, clock);
+  // New or changed default rules (a newer version) re-derive stored categories, so a health
+  // charge stored before its rule existed is redacted without the user running recategorize.
+  if (seedDefaultRules(db, clock)) recategorizeAll(db, { dryRun: false });
   applySensitiveCategories(db, config.settings.sensitive_categories);
   const rules = loadRules(opts.rulesDir);
   for (const p of rules.problems) console.error(`rules data ${p.file} not loaded: ${p.error}`);

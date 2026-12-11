@@ -104,8 +104,11 @@ export class Categorizer {
   }
 }
 
-/** Upserts the shipped default rules and retires defaults no longer shipped. User rules are never touched. */
-export function seedDefaultRules(db: DB, clock: Clock): void {
+/**
+ * Upserts the shipped default rules and retires defaults no longer shipped. User rules are never touched.
+ * Returns true when the stored defaults changed (a new version, or a new database).
+ */
+export function seedDefaultRules(db: DB, clock: Clock): boolean {
   const now = clock();
   const upsert = db.prepare(
     `INSERT INTO category_rules (rule_id, match_type, pattern, category, priority, is_user_defined, created_at)
@@ -114,12 +117,16 @@ export function seedDefaultRules(db: DB, clock: Clock): void {
        category = excluded.category, priority = excluded.priority
      WHERE is_user_defined = 0`,
   );
-  db.transaction(() => {
+  const snapshot = (): string =>
+    JSON.stringify(db.prepare(`SELECT rule_id, match_type, pattern, category, priority FROM category_rules WHERE is_user_defined = 0 ORDER BY rule_id`).all());
+  return db.transaction((): boolean => {
+    const before = snapshot();
     for (const r of DEFAULT_RULES) upsert.run(r.rule_id, r.match_type, r.pattern, r.category, r.priority, now);
     const keep = new Set(DEFAULT_RULES.map((r) => r.rule_id));
     const existing = db.prepare(`SELECT rule_id FROM category_rules WHERE is_user_defined = 0`).all() as { rule_id: string }[];
     const del = db.prepare(`DELETE FROM category_rules WHERE rule_id = ?`);
     for (const { rule_id } of existing) if (!keep.has(rule_id)) del.run(rule_id);
+    return snapshot() !== before;
   }).immediate();
 }
 

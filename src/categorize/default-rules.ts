@@ -31,6 +31,12 @@ const KEYWORDS: readonly [string, string, string][] = [
   ['kw_registered', '\\b(RRSP|TFSA|RESP|FHSA) (CONTRIB|DEPOSIT)', 'Investments'],
   ['kw_mortgage', '\\bMORTGAGE\\b|\\bMTG\\b', 'Mortgage/Rent'],
   ['kw_property_tax', '\\bPROPERTY TAX\\b|\\bPROP TAX\\b', 'Property Tax'],
+  // Health (sensitive: the merchant is withheld). A miss shows the merchant, so these lean wide;
+  // French forms included. A pattern never ends with \\b after an accented letter (\\b is ASCII-only).
+  ['kw_pharmacy', '\\bPHARMAC(Y|IE|IST)\\b|\\bDRUG ?(STORE|MART)\\b|\\bAPOTHECARY\\b', 'Pharmacy'],
+  ['kw_dental', '\\bDENT(AL|IST|ISTS|ISTRY|ISTE|ISTES|AIRE|ISTERIE|URES?)\\b|\\bORTHODONT|\\bPERIODONT|\\bENDODONT|\\bDENTUROLOG', 'Dental'],
+  ['kw_vision', '\\bOPTOM[EÉ]TR|\\bOPTICIAN|\\bOPTICAL\\b|\\bOPTIQUE\\b|\\bOPHT?HALM|\\bEYE ?(CARE|WEAR|DOCTORS?|CLINIC|EXAM)\\b|\\bLUNETTERIE|\\bCONTACT LENS', 'Vision'],
+  ['kw_practitioners', '\\bPHYSIO|\\bCHIROPRA|\\bMASSAGE THERAP|\\bRMT\\b|\\bMASSOTH[EÉ]RAP|\\bPSYCHOLOG|\\bPSYCHOTH[EÉ]RAP|\\bPSYCHIATR|\\bCOUNSELL?ING\\b|\\bNATUROPATH|\\bOSTEOPATH|\\bACUPUNCT|\\bPODIATR|\\bCHIROPOD|\\bAUDIOLOG|\\bKIN[EÉ]SIOLOG|\\bERGOTH[EÉ]RAP|\\b(SPEECH|OCCUPATIONAL) THERAP|\\bMEDICAL (CLINIC|CENT(RE|ER)|LAB)|\\bWALK-?IN CLINIC\\b|\\bCLINIQUE M[EÉ]DICALE\\b|\\bH[OÔ]PITAL\\b|\\bHOSPITAL\\b|\\bLIFELABS\\b|\\bDYNACARE\\b', 'Practitioners'],
 ];
 
 export const DEFAULT_RULES: readonly DefaultRule[] = [

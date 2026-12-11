@@ -69,7 +69,7 @@ describe('set_category_rule / recategorize / get_uncategorized', () => {
     const h = await createHarness();
     await h.call('ingest_statement', { path: h.putStatement('td-chequing.csv', chequing) });
     const r = (await h.call('get_uncategorized')) as { uncategorized_transactions: number; groups: { merchant: string; txn_count: number; total_cents: number }[] };
-    expect(r.uncategorized_transactions).toBe(9);
+    expect(r.uncategorized_transactions).toBe(8);
     expect(r.groups.slice(0, 2)).toEqual([
       expect.objectContaining({ merchant: 'Fake Grocer', txn_count: 2, total_cents: -19777 }),
       expect.objectContaining({ merchant: 'Sample Coffee Co', txn_count: 2, total_cents: -900 }),
