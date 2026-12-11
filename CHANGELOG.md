@@ -23,6 +23,7 @@ First public version. Local only: no network access at runtime.
 - RBC, Scotiabank, BMO, CIBC chequing and card CSV; Tangerine chequing CSV (also read for
   savings exports, as chequing)
 - Generic OFX / QFX (any institution, any account kind)
+- CSV files in UTF-8 (with or without a byte-order mark) or Windows-1252 read the same
 - Every bank layout except OFX is **provisional**: written without a real export to check
   against. Corrections via the "Statement format" issue form.
 

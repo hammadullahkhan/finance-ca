@@ -13,6 +13,7 @@ import type { AccountKind, Institution } from '../../../types.js';
 import { parseMdy } from '../../dates.js';
 import { SNIFF_BYTES, type DetectionResult, type FailedRow, type ParseResult, type ParsedRow, type ParserInput, type ParserWarning } from '../../types.js';
 import { csvErrorReason } from './csv-error.js';
+import { decodeText } from './decode.js';
 
 export interface DebitCreditBalanceOptions {
   institution: Institution;
@@ -34,7 +35,7 @@ interface CsvRecord {
 const COLUMNS = 5;
 
 function readRecords(input: ParserInput): CsvRecord[] {
-  return parse(input.bytes.toString('utf8'), {
+  return parse(decodeText(input.bytes), {
     raw: true,
     info: true,
     relax_column_count: true,

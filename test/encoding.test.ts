@@ -1,0 +1,52 @@
+/**
+ * CSV exports arrive as UTF-8, UTF-8 with a byte-order mark, or Windows-1252
+ * (Excel on Windows, French exports). All three must give the same rows: same
+ * description text, same category, same natural key (so re-downloading the same
+ * period in another encoding is a duplicate, not new rows).
+ */
+import { describe, expect, it } from 'vitest';
+import { decodeText } from '../src/ingest/parsers/shared/decode.js';
+import { createHarness } from './helpers/harness.js';
+
+const TD = '11/03/2026,CLINIQUE MÉDICALE DU QUARTIER,85.00,,915.00\n11/04/2026,CAFÉ DÉPÔT MONTRÉAL QC,4.50,,910.50\n';
+const RBC =
+  '"Account Type","Account Number","Transaction Date","Cheque Number","Description 1","Description 2","CAD$","USD$"\n' +
+  'Chequing,00000-0000,11/3/2026,,CAFÉ DÉPÔT MONTRÉAL QC,,-4.50,\n';
+
+const ENCODINGS: [string, (s: string) => Buffer][] = [
+  ['utf-8', (s) => Buffer.from(s, 'utf8')],
+  ['utf-8 with BOM', (s) => Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(s, 'utf8')])],
+  ['windows-1252', (s) => Buffer.from(s, 'latin1')], // latin1 = 1252 for these letters
+];
+
+async function rows(name: string, bytes: Buffer, bank: string): Promise<unknown[]> {
+  const h = await createHarness();
+  const r = (await h.call('ingest_statement', { path: h.putStatement(name, bytes), bank, format: 'chequing_csv' })) as { status: string };
+  expect(r.status).toBe('ok');
+  return h.ctx.db.prepare('SELECT raw_description, merchant, category, natural_key FROM transactions ORDER BY txn_date').all();
+}
+
+describe('CSV text encodings', () => {
+  for (const [bank, text] of [['TD', TD], ['RBC', RBC]] as const) {
+    it(`${bank}: UTF-8, UTF-8 with BOM and Windows-1252 give identical rows`, async () => {
+      const got = await Promise.all(ENCODINGS.map(([, enc]) => rows(`${bank.toLowerCase()}.csv`, enc(text), bank)));
+      expect(JSON.stringify(got[0])).toContain('CAFÉ DÉPÔT');
+      expect(got[1]).toEqual(got[0]);
+      expect(got[2]).toEqual(got[0]);
+    });
+  }
+
+  it('the French clinic in Windows-1252 is a health charge, so its merchant is withheld', async () => {
+    const h = await createHarness();
+    await h.call('ingest_statement', { path: h.putStatement('td.csv', Buffer.from(TD, 'latin1')), bank: 'TD', format: 'chequing_csv' });
+    const out = JSON.stringify(await h.call('query_transactions', { from: '2026-11-01', to: '2026-11-30' }));
+    expect(out).not.toMatch(/CLINIQUE/);
+    expect(out).toMatch(/"redacted":true/);
+  });
+
+  it('a prefix cut inside a UTF-8 character is still read as UTF-8', () => {
+    const bytes = Buffer.from('DATE,CAFÉ', 'utf8');
+    expect(decodeText(bytes.subarray(0, bytes.length - 1), { partial: true })).toBe('DATE,CAF');
+    expect(decodeText(bytes)).toBe('DATE,CAFÉ');
+  });
+});

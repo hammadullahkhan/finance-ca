@@ -19,6 +19,7 @@ import { isoDate, parseMdy } from '../../dates.js';
 import { maskLongNumbers } from '../../mask.js';
 import { SNIFF_BYTES, type DetectionResult, type FailedRow, type ParseResult, type ParsedRow, type ParserInput, type ParserWarning, type StatementParser } from '../../types.js';
 import { csvErrorReason } from './csv-error.js';
+import { decodeText } from './decode.js';
 
 export type DateFormat = 'mdy' | 'iso' | 'compact';
 export type Field = 'date' | 'posted' | 'description' | 'amount' | 'debit' | 'credit' | 'account' | 'account_type' | 'type';
@@ -78,7 +79,7 @@ interface Table {
 }
 
 function readTable(input: ParserInput, layout: Layout, limitBytes?: number): Table {
-  const text = (limitBytes ? input.bytes.subarray(0, limitBytes) : input.bytes).toString('utf8');
+  const text = limitBytes ? decodeText(input.bytes.subarray(0, limitBytes), { partial: true }) : decodeText(input.bytes);
   let records: { record: string[]; raw: string; info: { lines: number } }[];
   try {
     records = parse(text, { raw: true, info: true, relax_column_count: true, skip_empty_lines: true, bom: true, relax_quotes: true }) as unknown as typeof records;
