@@ -29,18 +29,21 @@ Personal-finance tooling is mostly built for the US. Canadians get weak support 
 
 | Institution | Chequing CSV | Card CSV | Card PDF |
 |---|---|---|---|
-| TD | yes | yes | yes |
-| RBC | yes | yes | — |
-| Scotiabank | yes | yes | — |
-| BMO | yes | yes | — |
-| CIBC | yes | yes | — |
-| Tangerine | yes (also read for savings exports, as chequing) | — | — |
+| TD | yes, being checked | yes, being checked | yes, being checked |
+| RBC | unverified | unverified | — |
+| Scotiabank | unverified | unverified | — |
+| BMO | unverified | unverified | — |
+| CIBC | unverified | unverified | — |
+| Tangerine | unverified (also read for savings exports, as chequing) | — | — |
 | Any bank | OFX / QFX download (chequing, savings, card, line of credit) | | |
 
 > **Provisional layouts.** Every bank layout except OFX was written without a
-> real export to check against. If a file of yours is misread, open a
-> [statement format issue](../../issues/new/choose) with a few **altered** lines,
-> or download OFX/QFX from your bank, which is a published standard.
+> real export to check against. TD's are being checked against real exports.
+> The others are **unverified**: no real file has been available, so expect
+> small misreads (column order, date format, signs). If a file of yours is
+> misread, open a [statement format issue](../../issues/new/choose) with a few
+> **altered** lines, or download OFX/QFX from your bank, which is a published
+> standard.
 
 Scanned PDFs (images with no text layer) are not supported: there is no OCR.
 Canadian-dollar accounts only: a US-dollar account (OFX `CURDEF` USD, or an RBC
