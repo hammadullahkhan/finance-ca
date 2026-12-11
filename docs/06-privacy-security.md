@@ -58,6 +58,11 @@ provides:
   between them) to its last 4 in descriptions, failed-row text and warnings
   before anything is stored (`src/ingest/mask.ts`), so a card number in a
   description or an OFX `<BANKACCTTO>` block in a failed row is not kept.
+  Text the model types is masked the same way: an account nickname, a text
+  fact (`lender`), an RESP beneficiary label and a category rule's pattern (a
+  masked pattern still matches the masked description). An `account_id`
+  holding 7+ digits is refused by `upsert_account_facts` and
+  `ingest_statement` rather than silently changed.
 - A `redact_merchants` setting replaces merchant names with category labels in
   tool output, for users who want category-level analysis only.
 

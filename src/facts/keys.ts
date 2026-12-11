@@ -4,6 +4,7 @@
  * never silently becomes a fact nothing reads.
  */
 import { isIsoDate } from '../ingest/dates.js';
+import { maskLongNumbers } from '../ingest/mask.js';
 import { MAX_INPUT_CENTS } from '../money.js';
 import type { AccountKind } from '../types.js';
 
@@ -103,7 +104,8 @@ export function encodeFact(key: string, value: unknown, kind: AccountKind): { st
       return { stored: value ? '1' : '0', type: 'bool' };
     case 'string':
       if (typeof value !== 'string' || value.length === 0 || value.length > 100) bad('a non-empty string of at most 100 characters'); // not-a-figure: character count
-      return { stored: value as string, type: 'string' };
+      // Rule 8: free text never keeps a full account number ("TD acct 1234567890" → "TD acct …7890").
+      return { stored: maskLongNumbers(value as string), type: 'string' };
   }
 }
 

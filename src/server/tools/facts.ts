@@ -5,8 +5,9 @@ import { sha256 } from '../../ingest/natural-key.js';
 import { ensureAccount, getAccount } from '../../store/repositories/accounts.js';
 import { ACCOUNT_KINDS, INSTITUTIONS } from '../../types.js';
 import { defineTool, ToolError } from '../tool.js';
-import { centsInput, idInput, isoDateSchema } from './shared.js';
+import { centsInput, checkAccountIdHasNoNumber, idInput, isoDateSchema } from './shared.js';
 import { localDate } from '../../ingest/dates.js';
+import { maskLongNumbers } from '../../ingest/mask.js';
 
 const beneficiaryInput = z
   .object({
@@ -62,7 +63,15 @@ export const upsertAccountFactsTool = defineTool({
     as_of_date: isoDateSchema.optional().describe('Date the figures are true as of: today or earlier. Defaults to today.'),
     source: z.enum(['user_stated', 'document']).default('user_stated'),
   },
-  handler: (ctx, a) => {
+  handler: (ctx, input) => {
+    // Rule 8: a full account or card number typed into free text (a nickname, a label) is masked to its last 4
+    // digits, as statement text is; an account_id is an identifier, so one holding such a number is refused.
+    checkAccountIdHasNoNumber(input.account_id);
+    const a = {
+      ...input,
+      nickname: input.nickname === undefined ? undefined : maskLongNumbers(input.nickname),
+      beneficiaries: input.beneficiaries?.map((b) => (b.label === undefined ? b : { ...b, label: maskLongNumbers(b.label) })),
+    };
     const now = ctx.clock();
     const today = localDate(now);
     const asOf = a.as_of_date ?? today;

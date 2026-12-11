@@ -11,7 +11,7 @@ import { INSTITUTIONS, STATEMENT_FORMATS } from '../../types.js';
 import { defineTool, ToolError } from '../tool.js';
 import { Categorizer } from '../../categorize/engine.js';
 import type { FailedRow } from '../../ingest/types.js';
-import { idInput, redactor, sensitiveInput } from './shared.js';
+import { idInput, redactor, sensitiveInput, checkAccountIdHasNoNumber } from './shared.js';
 
 export const ingestStatementTool = defineTool({
   name: 'ingest_statement',
@@ -44,6 +44,7 @@ export const ingestStatementTool = defineTool({
       .describe('After a "matches_other_account" result, when the user confirms the file is a different account: store it anyway.'),
   },
   handler: async (ctx, args) => {
+    if (args.account_id !== undefined) checkAccountIdHasNoNumber(args.account_id);
     try {
       return await ingestStatement(ctx, {
         path: args.path,

@@ -9,6 +9,7 @@ import { formatCents, MAX_INPUT_CENTS } from '../../money.js';
 import { findCoverageGaps, type AccountGap } from '../../analysis/coverage.js';
 import { findBatchesWithFailedRows, findUnreconciledBatches, type BatchRow } from '../../store/repositories/batches.js';
 import type { AppContext } from '../context.js';
+import { ToolError } from '../tool.js';
 import { findBalanceBreaks, type BalanceBreak } from '../../analysis/balance-breaks.js';
 
 export const isoDateSchema = z.string().refine(isIsoDate, { message: 'expected a real date as YYYY-MM-DD' });
@@ -147,6 +148,13 @@ export function balanceWarning(ctx: AppContext, batchIds: Iterable<string | null
     .prepare(`SELECT * FROM ingest_batches WHERE balance_reconciles = 0 AND batch_id IN (${ids.map(() => '?').join(',')})`)
     .all(...ids) as BatchRow[];
   return buildWarning(bad, []);
+}
+
+/** Rule 8: an account_id is an identifier the model chooses; one carrying a long number (an account number) is refused. */
+export function checkAccountIdHasNoNumber(accountId: string): void {
+  if (/\d{7,}/.test(accountId.replace(/-/g, ''))) {
+    throw new ToolError(`account_id ${accountId} holds a long number; an account_id must not carry an account number (the last 4 digits at most)`);
+  }
 }
 
 /**

@@ -4,6 +4,7 @@ import { compileRule, RuleError, USER_RULE_PRIORITY } from '../../categorize/eng
 import { cleanDescription, normalizeMerchant } from '../../categorize/merchants.js';
 import { recategorizeAll, type CategoryChange } from '../../categorize/recategorize.js';
 import { detectTransfers } from '../../categorize/transfers.js';
+import { maskLongNumbers } from '../../ingest/mask.js';
 import { sha256 } from '../../ingest/natural-key.js';
 import type { AppContext } from '../context.js';
 import { defineTool, ToolError } from '../tool.js';
@@ -53,7 +54,10 @@ export const setCategoryRuleTool = defineTool({
     apply_to_existing: z.boolean().default(true),
     ...sensitiveInput,
   },
-  handler: (ctx, a) => {
+  handler: (ctx, input) => {
+    // Rule 8: stored descriptions keep only the last 4 digits of a long number, so a pattern is masked the same way:
+    // nothing holds the full number, and "TFR-TO 123456789012" matches the stored "TFR-TO …9012".
+    const a = { ...input, pattern: maskLongNumbers(input.pattern) };
     try {
       compileRule({ rule_id: 'check', match_type: a.match_type, pattern: a.pattern, category: a.category, priority: 0 });
     } catch (err) {
