@@ -548,7 +548,10 @@ credits). Out-of-scope inputs (`capital_gains_cents`, `dividend_income_cents`,
 `pension_income_cents`) are accepted, excluded, and listed in `unsupported`
 
 **Returns:** federal and provincial tax, combined marginal and average rate,
-and `marginal_savings_per_1000_rrsp_cents`.
+and `marginal_savings_per_1000_rrsp_cents`. The RRSP deduction cannot take
+taxable income below zero: `rrsp_deduction_applied_cents` and
+`rrsp_deduction_unused_cents` (CRA carries the rest forward) say how it split.
+A `province` that is not one of the 13 codes is refused.
 
 Flagged in the response: `"estimate_only": true` plus the bracket data version.
 

@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { PROVINCES } from '../../config.js';
 import { roundRatio } from '../../money.js';
 import { rulesMeta } from '../../rules/loader.js';
 import { estimate, type TaxInput } from '../../rules/tax.js';
-import { defineTool } from '../tool.js';
+import { defineTool, ToolError } from '../tool.js';
 import { centsInput, coverageWarning, display } from './shared.js';
 import { localDate } from '../../ingest/dates.js';
 
@@ -18,7 +19,7 @@ export const estimateTaxTool = defineTool({
   name: 'estimate_tax',
   description:
     'Estimates federal and provincial income tax for a year from the versioned brackets and credits: taxable income ' +
-    '(employment + other − RRSP deduction), tax per level with credits, surtax and health premium, total, average ' +
+    '(employment + other − RRSP deduction, which stops at zero: rrsp_deduction_applied_cents / _unused_cents), tax per level with credits, surtax and health premium, total, average ' +
     'rate, marginal rate, and marginal_savings_per_1000_rrsp_cents (tax that one thousand dollars more RRSP deduction ' +
     'would remove). An estimate only: CPP/EI, capital gains, dividends, self-employment, pension splitting and ' +
     'provincial low-income reductions are not modelled; such inputs are listed in `unsupported` and excluded.',
@@ -34,6 +35,7 @@ export const estimateTaxTool = defineTool({
   handler: (ctx, a) => {
     const year = a.tax_year ?? Number(localDate(ctx.clock()).slice(0, 4));
     const province = (a.province ?? ctx.config.settings.province).toUpperCase();
+    if (!(PROVINCES as readonly string[]).includes(province)) throw new ToolError(`province ${province} is not a Canadian province or territory code; one of ${PROVINCES.join(', ')}`);
     const args = a as Record<string, unknown>;
     const unsupported = UNSUPPORTED.filter((k) => typeof args[k] === 'number' && args[k] !== 0);
     const meta = rulesMeta(ctx.rules, year);
@@ -57,6 +59,9 @@ export const estimateTaxTool = defineTool({
     return {
       ...base,
       taxable_income_cents: r.taxable,
+      // The deduction cannot take taxable income below zero; CRA carries the rest forward.
+      rrsp_deduction_applied_cents: Math.min(input.rrsp_deduction_cents, gross),
+      rrsp_deduction_unused_cents: Math.max(0, input.rrsp_deduction_cents - gross),
       federal: r.federal,
       provincial: r.provincial,
       total_tax_cents: r.total,

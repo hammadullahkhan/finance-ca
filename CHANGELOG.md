@@ -29,6 +29,7 @@ First public version. Local only: no network access at runtime.
   dates; rows of empty cells
 - Blank rows no longer stop a file being recognized; a TD card export with ISO dates is no longer
   mistaken for a CIBC card export
+- estimate_tax refuses unknown province codes and reports applied/unused RRSP deduction
 - project_mortgage: lump sums before the projection refused, `lump_sum_applied_cents`, term-end figures kept under negative amortization, full schedule capped
 - coverage_warning names statements stored with unreadable rows (`failed_rows`)
 - A statement with rows dated after today is refused (a misread date) instead of stretching coverage into the future
