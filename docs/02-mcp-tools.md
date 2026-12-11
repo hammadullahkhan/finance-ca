@@ -122,7 +122,7 @@ the same file is a no-op based on content hash.
 | `bank` | enum | no | `TD`\|`RBC`\|`BMO`\|`Scotiabank`\|`CIBC`\|`Tangerine`\|`Other`. Auto-detected if omitted. |
 | `format` | enum | no | `chequing_csv`\|`chequing_pdf`\|`credit_card_csv`\|`credit_card_pdf`\|`ofx`. Auto-detected if omitted. |
 | `account_id` | string | no | Links to an existing account; created if new. |
-| `replace_batch_id` | string | no | Required to proceed after a `period_overlap` result. Deletes that batch and all its transactions, then ingests this file, in one SQLite transaction. |
+| `replace_batch_id` | string | no | Required to proceed after a `period_overlap` result. Deletes that batch and all its transactions, then ingests this file, in one SQLite transaction. A file whose dates do not overlap that batch is refused (not a replacement; nothing changes). |
 | `allow_matching_account` | boolean | no | Default false. After a `matches_other_account` result, when the user confirms the file is a different account: store it anyway. |
 
 `status` ∈ `ok` | `already_ingested` (same content hash; nothing written) |

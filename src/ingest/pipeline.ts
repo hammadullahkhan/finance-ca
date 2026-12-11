@@ -250,6 +250,16 @@ export async function ingestStatement(
         if (target.account_id !== accountId) {
           throw new IngestError(`replace_batch_id ${req.replaceBatchId} belongs to ${target.account_id}, not ${accountId}`);
         }
+        // Replacing deletes the target's transactions; a file covering other dates is not its replacement (a wrong
+        // batch id), and storing it would lose them with nothing in their place.
+        const tFrom = target.period_from;
+        const tTo = target.period_to;
+        if (tFrom !== null && tTo !== null && (!parsed.period || parsed.period.to < tFrom || parsed.period.from > tTo)) {
+          const covers = parsed.period ? `${parsed.period.from} to ${parsed.period.to}` : 'no dates';
+          throw new IngestError(
+            `replace_batch_id ${req.replaceBatchId} covers ${tFrom} to ${tTo}, and this file covers ${covers}; they do not overlap, so it is not a replacement and replacing would delete that batch's transactions with nothing in their place. Nothing was changed. Ingest it without replace_batch_id, or pass the id of the batch it replaces.`,
+          );
+        }
       }
 
       // 4. Overlap guard (doc 02 "Period overlap", doc 03 "Known limitation").
