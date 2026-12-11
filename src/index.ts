@@ -8,7 +8,7 @@
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createApp } from './app.js';
 import { ConfigError } from './config.js';
-import { NewerSchemaError } from './store/db.js';
+import { DamagedDatabaseError, NewerSchemaError } from './store/db.js';
 import { parseCli, USAGE } from './cli.js';
 import { createServer, SERVER_VERSION } from './server/register.js';
 import { logError } from './log.js';
@@ -30,7 +30,7 @@ async function main(): Promise<void> {
 
 main().catch((err: unknown) => {
   // A settings problem is the user's to fix: say what it is, without a stack trace.
-  if (err instanceof ConfigError || err instanceof NewerSchemaError) console.error(`mcp-canadian-finance: ${err.message}`);
+  if (err instanceof ConfigError || err instanceof NewerSchemaError || err instanceof DamagedDatabaseError) console.error(`mcp-canadian-finance: ${err.message}`);
   else logError('mcp-canadian-finance', err);
   process.exit(1);
 });

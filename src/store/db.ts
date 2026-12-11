@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3';
 import { existsSync, mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { basename, dirname } from 'node:path';
 import { MIGRATIONS } from './migrations.js';
 
 export type DB = Database.Database;
@@ -30,6 +30,29 @@ export const systemClock: Clock = () => new Date().toISOString();
  * (`<name>.pre-v<old version>.bak`), so a failed or unwanted upgrade can be undone.
  */
 export function openDatabase(path: string): DB {
+  try {
+    return openOrCreate(path);
+  } catch (err) {
+    const code = (err as { code?: unknown }).code;
+    if (code === 'SQLITE_NOTADB' || code === 'SQLITE_CORRUPT') {
+      const name = basename(path);
+      throw new DamagedDatabaseError(
+        `${path} cannot be read as a database (${err instanceof Error ? err.message : String(code)}). Nothing was changed, ` +
+          'and the statement files in the statements folder are untouched. To start again: rename this file (for example to ' +
+          `${name}.damaged) and restart; the server creates a new database, and ingesting the statements rebuilds it. If a ` +
+          `backup copy sits next to it (${name}.pre-v<N>.bak), renaming that copy to ${name} restores it instead.`,
+      );
+    }
+    throw err;
+  }
+}
+
+/** The database file exists but is not a readable SQLite database (truncated, overwritten, not a database). */
+export class DamagedDatabaseError extends Error {
+  override name = 'DamagedDatabaseError';
+}
+
+function openOrCreate(path: string): DB {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new Database(path);
   db.pragma('foreign_keys = ON');
