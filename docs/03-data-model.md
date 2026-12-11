@@ -173,6 +173,10 @@ Ingest makes its duplicate and overlap decisions and writes under that one
 lock, so two processes ingesting the same or overlapping files store them
 once. Migrations re-read the schema version under the lock, and the
 pre-upgrade backup is written by whichever process gets there first.
+Migration 6 changes data, not schema: it masks full account numbers in text
+stored before rule 8 covered typed text (account nicknames, string facts,
+beneficiary labels, user rule patterns, statement paths). Its `.pre-v5.bak`
+backup still holds the unmasked text; delete it once the upgrade is checked.
 `test/e2e/concurrent.test.ts` runs real processes against one file.
 
 ## The natural key

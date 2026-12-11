@@ -182,7 +182,8 @@ export function migrate(db: DB): void {
       db.transaction(() => {
         // Under the write lock: another process may have applied this migration since `current` was read.
         if (schemaVersion(db) >= m.version) return;
-        db.exec(m.sql);
+        if (m.sql) db.exec(m.sql);
+        m.run?.(db);
         if (m.rebuildsTables) {
           const broken = db.pragma('foreign_key_check') as unknown[];
           if (broken.length > 0) throw new Error(`migration ${m.version} left ${broken.length} dangling foreign keys`);

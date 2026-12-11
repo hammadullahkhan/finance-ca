@@ -64,7 +64,8 @@ provides:
   holding 7+ digits is refused by `upsert_account_facts` and
   `ingest_statement` rather than silently changed. A statement's stored
   `source_path` is masked too: bank downloads are often named with the
-  account number.
+  account number. Migration 6 masks these fields in a database written
+  before; the `finance.db.pre-v5.bak` it leaves holds the old text.
 - A `redact_merchants` setting replaces merchant names with category labels in
   tool output, for users who want category-level analysis only.
 

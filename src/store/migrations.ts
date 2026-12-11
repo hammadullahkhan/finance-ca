@@ -7,6 +7,8 @@
  * review. CHECKs enforce date shape, sign-independent invariants and the
  * 4-digit mask rule.
  */
+import type Database from 'better-sqlite3';
+import { maskLongNumbers } from '../ingest/mask.js';
 
 const DATE = (col: string): string =>
   `CHECK (${col} GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]')`;
@@ -19,6 +21,8 @@ export interface Migration {
   sql: string;
   /** Rebuilds a table other tables reference: run with foreign keys off, then checked. */
   rebuildsTables?: boolean;
+  /** A data change SQL cannot express, run after `sql` in the same transaction. */
+  run?: (db: Database.Database) => void;
 }
 
 export const MIGRATIONS: readonly Migration[] = [
@@ -248,5 +252,25 @@ INSERT INTO balances_v5 SELECT * FROM balances;
 DROP TABLE balances;
 ALTER TABLE balances_v5 RENAME TO balances;
 `,
+  },
+  {
+    version: 6,
+    description: 'mask full account numbers in text typed before rule 8 covered it: nicknames, string facts, beneficiary labels, rule patterns, stored statement paths',
+    sql: '',
+    run: (db) => {
+      const mask = (table: string, key: string, column: string, where = '1 = 1'): void => {
+        const rows = db.prepare(`SELECT ${key} AS k, ${column} AS v FROM ${table} WHERE ${column} IS NOT NULL AND ${where}`).all() as { k: string | number; v: string }[];
+        const update = db.prepare(`UPDATE ${table} SET ${column} = ? WHERE ${key} = ?`);
+        for (const r of rows) {
+          const masked = maskLongNumbers(r.v);
+          if (masked !== r.v) update.run(masked, r.k);
+        }
+      };
+      mask('accounts', 'account_id', 'nickname');
+      mask('account_facts', 'rowid', 'fact_value', "value_type = 'string'");
+      mask('resp_beneficiaries', 'beneficiary_id', 'label');
+      mask('category_rules', 'rule_id', 'pattern', 'is_user_defined = 1');
+      mask('ingest_batches', 'batch_id', 'source_path');
+    },
   },
 ];
