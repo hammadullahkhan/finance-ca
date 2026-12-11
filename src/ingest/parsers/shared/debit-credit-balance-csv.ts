@@ -10,7 +10,7 @@
 import { parse } from 'csv-parse/sync';
 import { MoneyError, parseStatementAmount } from '../../../money.js';
 import type { AccountKind, Institution } from '../../../types.js';
-import { parseMdy } from '../../dates.js';
+import { dateOrderWarning, parseDmy, parseMdy, parseSlashDateEither, slashDateOrder } from '../../dates.js';
 import { SNIFF_BYTES, type DetectionResult, type FailedRow, type ParseResult, type ParsedRow, type ParserInput, type ParserWarning } from '../../types.js';
 import { csvErrorReason } from './csv-error.js';
 import { decodeText } from './decode.js';
@@ -34,6 +34,15 @@ interface CsvRecord {
 
 const COLUMNS = 5;
 
+const isAmount = (t: string): boolean => {
+  try {
+    parseStatementAmount(t);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 function readRecords(input: ParserInput): CsvRecord[] {
   return parse(decodeText(input.bytes), {
     raw: true,
@@ -56,7 +65,7 @@ export function detectShape(input: ParserInput): DetectionResult {
   // The 4 KB slice may cut the last record; ignore it.
   const sample = records.slice(0, Math.max(1, records.length - 1));
   const matching = sample.filter(
-    (r) => r.record.length === COLUMNS && parseMdy(r.record[0] ?? '') !== null && /^-?[\d,]+\.\d{2}$/.test((r.record[4] ?? '').trim()),
+    (r) => r.record.length === COLUMNS && parseSlashDateEither(r.record[0] ?? '') !== null && isAmount(r.record[4] ?? ''),
   );
   if (sample.length === 0 || matching.length / sample.length < 0.8) {
     return { confidence: 0, reason: 'not date,description,debit,credit,balance' };
@@ -98,6 +107,17 @@ export function parseDebitCreditBalanceCsv(input: ParserInput, opts: DebitCredit
     return empty();
   }
 
+  // Date order from the whole file (dates.ts slashDateOrder): month/day unless the dates prove day/month.
+  const dateTexts = records.filter((r) => r.record.length === COLUMNS).map((r) => r.record[0] ?? '');
+  const reading = slashDateOrder(dateTexts);
+  if (reading.order === 'mixed') {
+    throw new Error('the dates are neither consistently month/day/year nor day/month/year (some first numbers and some second numbers are above 12)');
+  }
+  const order = reading.order;
+  const parseDate = order === 'dmy' ? parseDmy : parseMdy;
+  const orderWarning = dateOrderWarning(reading);
+  if (orderWarning) warnings.push(orderWarning);
+
   for (const { record: f, raw, info } of records) {
     const line = info.lines;
     const fail = (reason: string): void => {
@@ -109,9 +129,9 @@ export function parseDebitCreditBalanceCsv(input: ParserInput, opts: DebitCredit
       continue;
     }
     const [dateText = '', description = '', debitText = '', creditText = '', balanceText = ''] = f;
-    const txnDate = parseMdy(dateText);
+    const txnDate = parseDate(dateText);
     if (!txnDate) {
-      fail(`invalid date ${JSON.stringify(dateText)} (expected MM/DD/YYYY)`);
+      fail(`invalid date ${JSON.stringify(dateText)} (expected ${order === 'dmy' ? 'DD/MM/YYYY' : 'MM/DD/YYYY'})`);
       continue;
     }
     const debit = debitText.trim();

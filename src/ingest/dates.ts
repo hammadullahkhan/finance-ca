@@ -13,9 +13,75 @@ export function isoDate(year: number, month: number, day: number): IsoDate | nul
   return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
+const SLASH_DATE = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
+
+/** "DD/MM/YYYY" → "YYYY-MM-DD", or null if malformed or not a real date. */
+export function parseDmy(text: string): IsoDate | null {
+  const m = SLASH_DATE.exec(text.trim());
+  if (!m) return null;
+  return isoDate(Number(m[3]), Number(m[2]), Number(m[1]));
+}
+
+/** For sniffing only: a slash date in either order. */
+export const parseSlashDateEither = (text: string): IsoDate | null => parseMdy(text) ?? parseDmy(text);
+
+export interface SlashDateReading {
+  order: 'mdy' | 'dmy' | 'mixed';
+  /** numbers: some number above 12 decided it; sequence: only one reading keeps the rows in date order; assumed: neither decided. */
+  basis: 'numbers' | 'sequence' | 'assumed';
+}
+
+/**
+ * The order of a file's slash dates, decided from all of them at once. English
+ * exports write month/day, French ones often day/month, and a date with both
+ * numbers at most 12 reads either way: read row by row, a day-first file would
+ * have every early-month date silently swapped (03/11 → March 11) and the rest
+ * refused. Only dates valid in some order count. A first number above 12 means
+ * day-first, a second above 12 month-first, both an inconsistent file. If no
+ * number decides, exports are sorted by date, so the reading that keeps the
+ * rows in order wins; if neither or both do, month/day is assumed.
+ */
+export function slashDateOrder(texts: readonly string[]): SlashDateReading {
+  const valid = texts.map((t) => t.trim()).filter((t) => parseSlashDateEither(t) !== null);
+  let firstOver = false;
+  let secondOver = false;
+  for (const t of valid) {
+    const m = SLASH_DATE.exec(t);
+    if (!m) continue;
+    if (Number(m[1]) > 12) firstOver = true; // not-a-figure: months in a year
+    if (Number(m[2]) > 12) secondOver = true; // not-a-figure: months in a year
+  }
+  if (firstOver && secondOver) return { order: 'mixed', basis: 'numbers' };
+  if (firstOver) return { order: 'dmy', basis: 'numbers' };
+  if (secondOver) return { order: 'mdy', basis: 'numbers' };
+  const sorted = (ds: (IsoDate | null)[]): boolean => {
+    const xs = ds.filter((d): d is IsoDate => d !== null);
+    const up = xs.every((d, i) => i === 0 || d >= (xs[i - 1] ?? d));
+    const down = xs.every((d, i) => i === 0 || d <= (xs[i - 1] ?? d));
+    return up || down;
+  };
+  const mdySorted = sorted(valid.map(parseMdy));
+  const dmySorted = sorted(valid.map(parseDmy));
+  if (mdySorted && !dmySorted) return { order: 'mdy', basis: 'sequence' };
+  if (dmySorted && !mdySorted) return { order: 'dmy', basis: 'sequence' };
+  const matters = valid.some((t) => parseMdy(t) !== parseDmy(t));
+  return { order: 'mdy', basis: matters && !mdySorted ? 'assumed' : 'sequence' };
+}
+
+/** Warning for a reading that was not plain month/day decided by the numbers, or null. */
+export function dateOrderWarning(r: SlashDateReading): { code: string; message: string } | null {
+  if (r.order === 'dmy') {
+    return { code: 'day_first_dates', message: r.basis === 'numbers' ? 'Dates were read as day/month/year: some first numbers are above 12.' : 'Dates were read as day/month/year: only that reading keeps the rows in date order.' };
+  }
+  if (r.basis === 'assumed') {
+    return { code: 'date_order_assumed', message: 'Neither month/day nor day/month order could be confirmed from the dates, so month/day/year was assumed. If the file is day/month/year, its dates are wrong.' };
+  }
+  return null;
+}
+
 /** "MM/DD/YYYY" → "YYYY-MM-DD", or null if malformed or not a real date. */
 export function parseMdy(text: string): IsoDate | null {
-  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text.trim());
+  const m = SLASH_DATE.exec(text.trim());
   if (!m) return null;
   return isoDate(Number(m[3]), Number(m[1]), Number(m[2]));
 }

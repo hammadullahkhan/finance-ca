@@ -24,7 +24,8 @@ First public version. Local only: no network access at runtime.
   savings exports, as chequing)
 - Generic OFX / QFX (any institution, any account kind)
 - CSV files in UTF-8 (with or without a byte-order mark) or Windows-1252 read the same
-- French amount formats in CSV exports ("1 234,56", "12,34 $")
+- French amount formats in CSV exports ("1 234,56", "12,34 $") and day/month/year dates, the
+  order decided from the whole file
 - French-language descriptions: card payments, transfers, payroll, fees, interest, cash, benefits,
   mortgage, property tax and registered contributions are recognised; accents are folded so a
   merchant printed with and without them groups as one

@@ -15,7 +15,7 @@
 import { parse } from 'csv-parse/sync';
 import { parseStatementAmount } from '../../../money.js';
 import type { AccountKind, Institution, StatementFormat } from '../../../types.js';
-import { isoDate, parseMdy } from '../../dates.js';
+import { dateOrderWarning, isoDate, parseDmy, parseMdy, parseSlashDateEither, slashDateOrder } from '../../dates.js';
 import { maskLongNumbers } from '../../mask.js';
 import { SNIFF_BYTES, type DetectionResult, type FailedRow, type ParseResult, type ParsedRow, type ParserInput, type ParserWarning, type StatementParser } from '../../types.js';
 import { csvErrorReason } from './csv-error.js';
@@ -55,9 +55,12 @@ export interface Layout {
 
 const norm = (s: string): string => s.toLowerCase().replace(/[^a-z0-9#$]/g, '');
 
-function parseDate(v: string, f: DateFormat): string | null {
+/** 'dmy' and 'either' are never a layout's format: a file's own dates select dmy (slashDateOrder), and sniffing accepts either. */
+function parseDate(v: string, f: DateFormat | 'dmy' | 'either'): string | null {
   const s = v.trim().replace(/^'/, '');
   if (f === 'mdy') return parseMdy(s);
+  if (f === 'dmy') return parseDmy(s);
+  if (f === 'either') return parseSlashDateEither(s);
   const m = f === 'iso' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(s) : /^(\d{4})(\d{2})(\d{2})$/.exec(s);
   return m ? isoDate(Number(m[1]), Number(m[2]), Number(m[3])) : null;
 }
@@ -145,7 +148,7 @@ export function mappedCsvParser(o: MappedCsvParserOptions): StatementParser {
   /** Date parses, the money column(s) parse, and the bank's own shape check passes. */
   function rowLooksValid(cells: string[], cols: Partial<Record<Field, number>>): boolean {
     if (layout.columnCount !== undefined && cells.length !== layout.columnCount) return false;
-    if (parseDate(cells[cols.date ?? -1] ?? '', layout.dateFormat) === null) return false;
+    if (parseDate(cells[cols.date ?? -1] ?? '', layout.dateFormat === 'mdy' ? 'either' : layout.dateFormat) === null) return false;
     const parses = (i: number | undefined): boolean => {
       try {
         return i !== undefined && money(cells[i]) !== null;
@@ -199,13 +202,24 @@ export function mappedCsvParser(o: MappedCsvParserOptions): StatementParser {
 
       const foreignCol = layout.foreignAmount && t.header ? t.header.map(norm).indexOf(norm(layout.foreignAmount.header)) : -1;
       const foreignReason = layout.foreignAmount ? `amount is in the ${layout.foreignAmount.currency} column only; ` + `${layout.foreignAmount.currency} accounts are not supported: their amounts would be added to Canadian-dollar totals, and the server looks up no exchange rates` : '';
+      // Slash dates: month/day unless the file's own dates prove day/month (dates.ts slashDateOrder).
+      let dateFormat: DateFormat | 'dmy' = layout.dateFormat;
+      if (layout.dateFormat === 'mdy' && cols.date !== undefined) {
+        const reading = slashDateOrder(t.rows.map((r) => (r.cells[cols.date ?? -1] ?? '').trim().replace(/^'/, '')));
+        if (reading.order === 'mixed') {
+          throw new Error('the dates are neither consistently month/day/year nor day/month/year (some first numbers and some second numbers are above 12)');
+        }
+        dateFormat = reading.order;
+        const w = dateOrderWarning(reading);
+        if (w) warnings.push(w);
+      }
       for (const r of t.rows) {
         const cell = (f: Field): string => (cols[f] === undefined ? '' : (r.cells[cols[f]] ?? '').trim());
         const fail = (reason: string): void => {
           failedRows.push({ line: r.line, raw: maskLongNumbers(r.raw), reason });
         };
         if (r.cells.every((c) => c.trim() === '')) continue;
-        const date = parseDate(cell('date'), layout.dateFormat);
+        const date = parseDate(cell('date'), dateFormat);
         if (!date) {
           fail(`invalid date ${JSON.stringify(cell('date'))}`);
           continue;
@@ -240,7 +254,7 @@ export function mappedCsvParser(o: MappedCsvParserOptions): StatementParser {
         const m = lastFour(cell('account'));
         if (m) masks.add(m);
         const row: ParsedRow = { txnDate: date, amountCents: cents, rawDescription: desc === '' ? 'UNKNOWN' : desc, line: r.line };
-        const posted = cols.posted === undefined ? null : parseDate(cell('posted'), layout.dateFormat);
+        const posted = cols.posted === undefined ? null : parseDate(cell('posted'), dateFormat);
         if (posted && posted !== date) row.postedDate = posted;
         rows.push(row);
       }

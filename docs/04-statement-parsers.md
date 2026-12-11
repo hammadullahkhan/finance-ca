@@ -67,6 +67,12 @@ A parser **must**:
   column) with the reason, rather than return its amounts as CAD: totals are
   summed in Canadian dollars and no exchange rate is looked up. A foreign
   purchase on a CAD account is already in CAD and is unaffected
+- Read slash dates in the order the whole file shows (`slashDateOrder()` in
+  `dates.ts`): a first number above 12 anywhere means day/month, a second
+  above 12 month/day, both a refused file; if no number decides, the reading
+  that keeps the rows in date order wins, else month/day with a
+  `date_order_assumed` warning. Never row by row: a day-first file would be
+  half swapped (03/11 → March 11) and half refused
 - Read amounts with `parseStatementAmount()` (`money.ts`): English forms, and
   French ones where unambiguous ("12,34", "1 234,56", "12,34 $"; a comma with
   exactly two digits after it, in text with no period). Anything else is
