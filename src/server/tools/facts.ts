@@ -59,13 +59,22 @@ export const upsertAccountFactsTool = defineTool({
     nickname: z.string().min(1).max(60).optional(),
     facts: z.record(z.string(), z.union([z.number(), z.string(), z.boolean(), z.null()])).default({}),
     beneficiaries: z.array(beneficiaryInput).optional().describe('RESP accounts only.'),
-    as_of_date: isoDateSchema.optional().describe('Date the figures are true as of. Defaults to today.'),
+    as_of_date: isoDateSchema.optional().describe('Date the figures are true as of: today or earlier. Defaults to today.'),
     source: z.enum(['user_stated', 'document']).default('user_stated'),
   },
   handler: (ctx, a) => {
     const now = ctx.clock();
     const today = localDate(now);
     const asOf = a.as_of_date ?? today;
+    // A fact records a figure as it stands on a date that has happened. A future date would replace the current figure
+    // (one value per key), report a negative staleness, and leave a balance out of net worth until that date.
+    if (asOf > today) throw new ToolError(`as_of_date ${asOf} is after today (${today}); facts record figures as they stand, not projections`);
+    const thisYear = Number(today.slice(0, 4));
+    for (const b of a.beneficiaries ?? []) {
+      if (b.birth_year !== undefined && b.birth_year > thisYear) throw new ToolError(`birth_year ${String(b.birth_year)} is after this year (${String(thisYear)})`);
+    }
+    const opened = a.facts.opened_date;
+    if (typeof opened === 'string' && opened > today) throw new ToolError(`opened_date ${opened} is after today (${today})`);
     let account = getAccount(ctx.db, a.account_id);
     const created = !account;
     if (!account) {

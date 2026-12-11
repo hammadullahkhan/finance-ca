@@ -39,3 +39,30 @@ describe('money fact signs', () => {
     expect(h.ctx.db.prepare('SELECT COUNT(*) FROM accounts').pluck().get()).toBe(0);
   });
 });
+
+describe('fact dates', () => {
+  it('refuses an as_of_date after today, storing nothing', async () => {
+    const h = await createHarness();
+    const err = await h.callError('upsert_account_facts', {
+      account_id: 'tfsa',
+      create_account: { institution: 'Other', kind: 'tfsa' },
+      facts: { cra_reported_room_cents: 700000 },
+      as_of_date: '2027-01-01',
+    });
+    expect(err).toBe('as_of_date 2027-01-01 is after today (2026-12-10); facts record figures as they stand, not projections');
+    expect(h.ctx.db.prepare('SELECT COUNT(*) FROM accounts').pluck().get()).toBe(0);
+  });
+
+  it('accepts today', async () => {
+    const h = await createHarness();
+    await h.call('upsert_account_facts', { account_id: 'tfsa', create_account: { institution: 'Other', kind: 'tfsa' }, facts: { cra_reported_room_cents: 700000 }, as_of_date: '2026-12-10' });
+  });
+
+  it('refuses a birth year after this year and an opened_date after today', async () => {
+    const h = await createHarness();
+    const resp = { account_id: 'resp', create_account: { institution: 'Other', kind: 'resp' } };
+    expect(await h.callError('upsert_account_facts', { ...resp, beneficiaries: [{ label: 'A', birth_year: 2027 }] })).toBe('birth_year 2027 is after this year (2026)');
+    expect(await h.callError('upsert_account_facts', { ...resp, facts: { opened_date: '2026-12-11' } })).toBe('opened_date 2026-12-11 is after today (2026-12-10)');
+    await h.call('upsert_account_facts', { ...resp, beneficiaries: [{ label: 'A', birth_year: 2026 }], facts: { opened_date: '2026-12-10' } });
+  });
+});
