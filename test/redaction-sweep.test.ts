@@ -50,6 +50,10 @@ async function sweep(h: H, secret: RegExp): Promise<string[]> {
     });
     await h.call('upsert_account_facts', { account_id: 'tfsa', create_account: { institution: 'TD', kind: 'tfsa', mask: '0002' }, facts: { cra_reported_room_cents: 100000 }, as_of_date: '2026-01-01' });
 
+    // A user rule whose pattern is the pharmacy's name: list_categories must not show it. And one to remove.
+    await h.call('set_category_rule', { match_type: 'merchant_contains', pattern: 'REXALL', category: 'Pharmacy', apply_to_existing: false });
+    const removable = (await h.call('set_category_rule', { match_type: 'merchant_exact', pattern: 'NO SUCH SHOP', category: 'Groceries', apply_to_existing: false })) as { rule_id: string };
+
     const overrides: Record<string, Record<string, unknown>> = {
       ingest_statement: { path: 'statements/td.csv' },
       get_ingest_report: { batch_id: r.batch_id },
@@ -61,6 +65,7 @@ async function sweep(h: H, secret: RegExp): Promise<string[]> {
       get_coverage_gaps: range,
       set_category_rule: { match_type: 'description_regex', pattern: '.', category: 'Pharmacy', apply_to_existing: false },
       recategorize: { dry_run: true },
+      remove_category_rule: { rule_id: removable.rule_id, apply_to_existing: false },
       estimate_tax: { tax_year: 2026, employment_income_cents: 3600000 },
       list_potential_deductions: { tax_year: 2026 },
       upsert_account_facts: { account_id: acct, facts: {} },

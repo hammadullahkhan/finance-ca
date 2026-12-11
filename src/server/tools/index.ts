@@ -1,7 +1,7 @@
 import type { ToolDef } from '../tool.js';
 import { listAccountsTool } from './accounts.js';
 import { findAnomaliesTool, getBalanceHistoryTool, getCashFlowTool, getCoverageGapsTool, getRecurringChargesTool } from './analysis.js';
-import { getUncategorizedTool, recategorizeTool, setCategoryRuleTool } from './categorization.js';
+import { getUncategorizedTool, recategorizeTool, removeCategoryRuleTool, setCategoryRuleTool } from './categorization.js';
 import { getBillsTool } from './bills.js';
 import { upsertAccountFactsTool } from './facts.js';
 import { getMortgageSummaryTool, projectMortgageTool } from './mortgage.js';
@@ -31,6 +31,7 @@ const tools = [
   listCategoriesTool,
   getUncategorizedTool,
   setCategoryRuleTool,
+  removeCategoryRuleTool,
   recategorizeTool,
   // E. Bills & mortgage
   getMortgageSummaryTool,

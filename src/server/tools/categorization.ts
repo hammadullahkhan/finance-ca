@@ -7,7 +7,7 @@ import { detectTransfers } from '../../categorize/transfers.js';
 import { sha256 } from '../../ingest/natural-key.js';
 import type { AppContext } from '../context.js';
 import { defineTool, ToolError } from '../tool.js';
-import { categoryNameInput, display, sensitiveInput, textInput } from './shared.js';
+import { categoryNameInput, display, idInput, sensitiveInput, textInput } from './shared.js';
 
 /** Change preview with sensitive rows redacted (doc 02 Conventions). */
 function previewOf(ctx: AppContext, changes: readonly CategoryChange[], includeSensitive: boolean, limit: number): unknown[] {
@@ -94,6 +94,41 @@ export const setCategoryRuleTool = defineTool({
     }
     return {
       rule_id: ruleId,
+      applied: a.apply_to_existing,
+      transactions_affected: a.apply_to_existing ? changes.length : 0,
+      transactions_that_would_change: changes.length,
+      preview: previewOf(ctx, changes, a.include_sensitive_detail, 10),
+    };
+  },
+});
+
+export const removeCategoryRuleTool = defineTool({
+  name: 'remove_category_rule',
+  writes: true,
+  description:
+    'Removes a rule added with set_category_rule (list_categories lists them with their rule_id). With ' +
+    'apply_to_existing (default), every stored transaction is re-categorized without it and the number changed is ' +
+    'returned with a preview. Built-in default rules cannot be removed; a user rule overrides them.',
+  inputSchema: {
+    rule_id: idInput,
+    apply_to_existing: z.boolean().default(true),
+    ...sensitiveInput,
+  },
+  handler: (ctx, a) => {
+    const rule = ctx.db.prepare(`SELECT is_user_defined FROM category_rules WHERE rule_id = ?`).get(a.rule_id) as { is_user_defined: number } | undefined;
+    if (!rule) throw new ToolError(`no rule ${a.rule_id}; list_categories lists the rules you added`);
+    if (rule.is_user_defined !== 1) throw new ToolError(`${a.rule_id} is a built-in default rule and cannot be removed; add a rule with set_category_rule to override it`);
+    const changes = ctx.db.transaction(() => {
+      ctx.db.prepare(`DELETE FROM category_rules WHERE rule_id = ?`).run(a.rule_id);
+      return recategorizeAll(ctx.db, { dryRun: !a.apply_to_existing });
+    })();
+    if (a.apply_to_existing) {
+      detectTransfers(ctx.db);
+      refreshRecurring(ctx.db, ctx.clock);
+    }
+    return {
+      rule_id: a.rule_id,
+      removed: true,
       applied: a.apply_to_existing,
       transactions_affected: a.apply_to_existing ? changes.length : 0,
       transactions_that_would_change: changes.length,

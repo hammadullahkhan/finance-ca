@@ -393,7 +393,14 @@ where `savings_rate` is `net / inflow` — a computed ratio, not an opinion.
 ## D. Categorization
 
 ### `list_categories`
-Returns the category tree with transaction counts.
+Returns the category tree with transaction counts, and `user_rules`: the rules
+added with `set_category_rule` (`rule_id`, `match_type`, `pattern`,
+`category`, `created_at`). A rule's pattern is usually a merchant name, so for a
+sensitive category it is `null` with `pattern_redacted: true` unless
+`include_sensitive_detail` (default `false`) is set; under `redact_merchants`
+every pattern is.
+
+**Input:** `include_sensitive_detail?`
 
 ### `get_uncategorized`
 **Input:** `limit?`
@@ -417,6 +424,18 @@ is `true`; counts and totals remain.
 | `include_sensitive_detail` | bool | default `false`; un-redacts the preview |
 
 **Returns:** `{ rule_id, transactions_affected, preview: [...] }`
+
+### `remove_category_rule`
+Removes a rule added with `set_category_rule`; `list_categories` lists them
+with their `rule_id`. Built-in default rules cannot be removed (a user rule
+overrides them). Without it a mistaken rule (say `.` filed under Transfers,
+which drops every row from spending) could not be undone.
+
+**Input:** `rule_id`, `apply_to_existing` (default `true`: re-categorize every
+stored transaction without the rule), `include_sensitive_detail` (default
+`false`; un-redacts the preview).
+
+**Returns:** `{ rule_id, removed, applied, transactions_affected, transactions_that_would_change, preview: [...] }`
 
 ### `recategorize`
 Re-runs the full rule set. **Input:** `dry_run` (default `true`), `include_sensitive_detail` (default `false`; un-redacts the preview).
@@ -616,7 +635,7 @@ Balances come from statements and from `balance_cents` stated with
 
 ## Tool count discipline
 
-v1 has **24 tools** (sections A–H above). The ceiling is **30**: beyond
+v1 has **25 tools** (sections A–H above). The ceiling is **30**: beyond
 roughly that, tool selection accuracy degrades and descriptions start competing
 with each other. Prefer one tool with a good filter set over five narrow tools.
 Any new tool that would push the count past 30 must replace or merge an

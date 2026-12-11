@@ -43,6 +43,7 @@ const EXEMPT: Record<string, string> = {
   get_uncategorized: 'a work list for categorizing, not a total',
   list_categories: 'reads no transactions',
   set_category_rule: 'write tool; its preview is a list of matches, not a total',
+  remove_category_rule: 'write tool; its preview is a list of matches, not a total',
   recategorize: 'write tool',
   upsert_account_facts: 'write tool',
   get_mortgage_summary: 'from user-stated mortgage facts, not statements',

@@ -1,13 +1,16 @@
 import { defineTool } from '../tool.js';
+import { redactor, sensitiveInput } from './shared.js';
 
 export const listCategoriesTool = defineTool({
   name: 'list_categories',
   description:
     'Returns the two-level spending category tree with the number of transactions in each category. ' +
     'Flags show which categories count as transfers between your own accounts (excluded from spending) ' +
-    'and which are sensitive (merchant names redacted in other tools by default).',
-  inputSchema: {},
-  handler: (ctx) => {
+    'and which are sensitive (merchant names redacted in other tools by default). user_rules lists the rules added with ' +
+    'set_category_rule (remove one with remove_category_rule); a rule for a sensitive category shows its pattern only ' +
+    'with include_sensitive_detail.',
+  inputSchema: { ...sensitiveInput },
+  handler: (ctx, a) => {
     const rows = ctx.db
       .prepare(
         `SELECT c.name, c.parent, c.is_discretionary, c.is_transfer, c.is_sensitive, c.cra_line,
@@ -26,7 +29,16 @@ export const listCategoriesTool = defineTool({
     }[];
 
     const parents = rows.filter((r) => r.parent === null);
+    // A rule's pattern is usually a merchant name: for a health category it is what redaction hides elsewhere.
+    const redact = redactor(ctx, a.include_sensitive_detail);
+    const rules = ctx.db
+      .prepare(`SELECT rule_id, match_type, pattern, category, created_at FROM category_rules WHERE is_user_defined = 1 ORDER BY created_at, rule_id`)
+      .all() as { rule_id: string; match_type: string; pattern: string; category: string; created_at: string }[];
     return {
+      user_rules: rules.map((r) => {
+        const hide = redact(r.category).hideText;
+        return { rule_id: r.rule_id, match_type: r.match_type, pattern: hide ? null : r.pattern, category: r.category, pattern_redacted: hide, created_at: r.created_at };
+      }),
       categories: parents.map((p) => ({
         name: p.name,
         children: rows

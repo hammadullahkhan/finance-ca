@@ -128,7 +128,7 @@ Restart Claude Desktop, put a statement in `statements/inbox/`, and ask:
 | Ingestion | `list_pending_statements`, `ingest_statement`, `get_ingest_report` |
 | Accounts | `list_accounts`, `get_balance_history`, `get_coverage_gaps` |
 | Spending | `query_transactions`, `get_spending_summary`, `get_recurring_charges`, `find_anomalies`, `get_cash_flow` |
-| Categories | `list_categories`, `get_uncategorized`, `set_category_rule`, `recategorize` |
+| Categories | `list_categories`, `get_uncategorized`, `set_category_rule`, `remove_category_rule`, `recategorize` |
 | Home | `get_mortgage_summary`, `project_mortgage`, `get_bills` |
 | Registered and tax | `get_registered_room`, `get_resp_status`, `estimate_tax`, `list_potential_deductions` |
 | Your figures | `upsert_account_facts` |
