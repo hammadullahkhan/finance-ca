@@ -30,6 +30,9 @@ contract a major. Parser output changes also bump that parser's `version`.
   response, same content.
 
 ### Fixed
+- A file of junk rows stored every failed row whole (200k rows: 19 MB) and `get_ingest_report` returned
+  them all; now the first 100 are kept (`failed_rows_truncated`), each line at most 200 characters.
+  Descriptions over 200 characters are shortened at ingest (`description_truncated`).
 - `ingest_statement` answered "file not found" for a missing path outside the statements directory and
   "outside" for an existing one, so a caller could probe which files exist; both now say "outside". A
   file whose name starts with `..` inside the directory is no longer refused.

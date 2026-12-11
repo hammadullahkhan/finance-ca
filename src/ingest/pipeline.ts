@@ -18,6 +18,7 @@ import { insertTransaction, naturalKeysInRange } from '../store/repositories/tra
 import { sumCents } from '../money.js';
 import type { DateRange, Institution, StatementFormat } from '../types.js';
 import { naturalKeys, sha256 } from './natural-key.js';
+import { boundParseResult, MAX_FAILED_ROWS_KEPT } from './bounds.js';
 import { maskParseResult } from './mask.js';
 import { monthEndBalances } from './month-ends.js';
 import { resolveStatementPath } from './paths.js';
@@ -159,7 +160,8 @@ export async function ingestStatement(
   let parsed: ParseResult;
   try {
     // Rule 8: no full account/card number survives into storage, dedup keys or tool output.
-    parsed = maskParseResult(parser.parse(input));
+    // Size bounds before anything is keyed or stored: the file is untrusted input.
+    parsed = boundParseResult(maskParseResult(parser.parse(input)));
   } catch (err) {
     // A parser refuses a whole file only for a structural reason; say which.
     throw new IngestError(`${parser.id} could not read ${basename(input.filename)}: ${err instanceof Error ? err.message : String(err)}`);
@@ -281,7 +283,7 @@ export async function ingestStatement(
       rows_inserted: 0,
       rows_failed: parsed.failedRows.length,
       warnings_json: JSON.stringify(warnings),
-      failed_rows_json: JSON.stringify(parsed.failedRows),
+      failed_rows_json: JSON.stringify(parsed.failedRows.slice(0, MAX_FAILED_ROWS_KEPT)),
       ingested_at: ctx.clock(),
     };
     insertBatch(ctx.db, batch);

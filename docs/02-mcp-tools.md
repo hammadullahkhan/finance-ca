@@ -141,7 +141,12 @@ confidence < 0.6; nothing written, call again with `bank` and `format`).
 > flagged — a missed or duplicated row in such a file would go undetected.
 
 ### `get_ingest_report`
-Full detail for a past batch, including every row that failed to parse.
+Full detail for a past batch, including the rows that failed to parse:
+`rows_failed` counts them all; `failed_rows` keeps the first 100, each line
+shortened to 200 characters, and `failed_rows_truncated` says when more
+failed. Descriptions longer than 200 characters are shortened at ingest
+(warning `description_truncated`), so a hostile file cannot inflate every
+query result.
 
 **Input:** `batch_id` (string)
 

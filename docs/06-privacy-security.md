@@ -157,7 +157,7 @@ Fixtures are committed to a public repo, so:
 |---|---|---|
 | Data exfiltrated by this project | ✅ | No network access; asserted by test |
 | Accidental commit of real statements | ✅ | `.gitignore` + pre-commit hook + CI scan |
-| Malicious statement file (PDF exploit, CSV injection) | ⚠️ Partial | Parse in-process with no shell execution; never `eval`; CSV values never written to a file that Excel would interpret as a formula |
+| Malicious statement file (PDF exploit, CSV injection) | ⚠️ Partial | Parse in-process with no shell execution; never `eval`; CSV values never written to a file that Excel would interpret as a formula; files over 50 MB refused; descriptions capped at 200 characters and only the first 100 failed rows kept (`src/ingest/bounds.ts`), so a junk file cannot inflate storage or tool responses |
 | Supply-chain attack via npm dependency | ⚠️ Partial | Minimal dependency count; `npm audit` in CI; lockfile committed; prefer stdlib over a package |
 | Another process reading `finance.db` | ❌ Not mitigated | Out of scope. Document that the DB is unencrypted and the user should rely on OS disk encryption (BitLocker / FileVault). Optional SQLCipher support is a post-v1 consideration. |
 | A prompt-injected instruction inside a statement description field causing the model to act | ⚠️ Noted | Transaction descriptions are untrusted text. Tool output should be plainly structured data, and the README should note that a merchant string is data, not instruction. |

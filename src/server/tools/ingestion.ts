@@ -52,6 +52,7 @@ export const getIngestReportTool = defineTool({
   handler: (ctx, args) => {
     const b = getBatch(ctx.db, args.batch_id);
     if (!b) throw new ToolError(`no batch ${args.batch_id}`);
+    const failed = JSON.parse(b.failed_rows_json) as unknown[];
     return {
       batch_id: b.batch_id,
       account_id: b.account_id,
@@ -66,7 +67,9 @@ export const getIngestReportTool = defineTool({
       rows_inserted: b.rows_inserted,
       rows_failed: b.rows_failed,
       warnings: JSON.parse(b.warnings_json) as unknown,
-      failed_rows: JSON.parse(b.failed_rows_json) as unknown,
+      failed_rows: failed,
+      // rows_failed counts every failed row; only the first ones are kept.
+      failed_rows_truncated: b.rows_failed > failed.length,
       ingested_at: b.ingested_at,
     };
   },
