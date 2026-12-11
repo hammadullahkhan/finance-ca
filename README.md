@@ -194,8 +194,8 @@ threat model.
 Version 0.1.0, pre-release. Phases 1–5 of [the roadmap](./docs/07-roadmap.md)
 are code-complete. Before 1.0:
 
-- The rules data for the current tax year needs populating from canada.ca, with
-  sources. Until then, registered-room and tax tools report the data as missing.
+- The rules data for 2026 and 2027 was fetched from canada.ca, with the URL and
+  retrieval date of every figure, and awaits an owner's spot-check.
 - The bank layouts need confirming against real exports.
 
 Changes are listed in [CHANGELOG.md](./CHANGELOG.md).
