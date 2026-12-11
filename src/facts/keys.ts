@@ -96,7 +96,7 @@ export function encodeFact(key: string, value: unknown, kind: AccountKind): { st
       if (typeof value !== 'boolean') bad('true or false');
       return { stored: value ? '1' : '0', type: 'bool' };
     case 'string':
-      if (typeof value !== 'string' || value.length === 0) bad('a non-empty string');
+      if (typeof value !== 'string' || value.length === 0 || value.length > 100) bad('a non-empty string of at most 100 characters'); // not-a-figure: character count
       return { stored: value as string, type: 'string' };
   }
 }

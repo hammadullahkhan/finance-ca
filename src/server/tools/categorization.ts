@@ -7,7 +7,7 @@ import { detectTransfers } from '../../categorize/transfers.js';
 import { sha256 } from '../../ingest/natural-key.js';
 import type { AppContext } from '../context.js';
 import { defineTool, ToolError } from '../tool.js';
-import { display, sensitiveInput } from './shared.js';
+import { categoryNameInput, display, sensitiveInput, textInput } from './shared.js';
 
 /** Change preview with sensitive rows redacted (doc 02 Conventions). */
 function previewOf(ctx: AppContext, changes: readonly CategoryChange[], includeSensitive: boolean, limit: number): unknown[] {
@@ -46,10 +46,10 @@ export const setCategoryRuleTool = defineTool({
     'the transactions as transfers, which removes them from spending totals.',
   inputSchema: {
     match_type: z.enum(['merchant_exact', 'merchant_contains', 'description_regex']),
-    pattern: z.string().min(1),
-    category: z.string().min(1),
+    pattern: textInput,
+    category: categoryNameInput,
     create_category: z.boolean().default(false),
-    parent: z.string().optional().describe('Parent category when creating one. Omit for a new top-level category.'),
+    parent: categoryNameInput.optional().describe('Parent category when creating one. Omit for a new top-level category.'),
     apply_to_existing: z.boolean().default(true),
     ...sensitiveInput,
   },

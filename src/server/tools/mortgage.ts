@@ -5,7 +5,7 @@ import { applyPercent } from '../../money.js';
 import { latestBalance } from '../../store/repositories/balances.js';
 import type { AppContext } from '../context.js';
 import { defineTool, ToolError } from '../tool.js';
-import { centsInput, display, isoDateSchema } from './shared.js';
+import { centsInput, display, idInput, isoDateSchema } from './shared.js';
 
 interface Loaded {
   account_id: string;
@@ -103,7 +103,7 @@ export const getMortgageSummaryTool = defineTool({
     'payment, and what the current payment implies if nothing changes: payoff date, months remaining, interest to the ' +
     'end of the term and in total, and the annual prepayment privilege in cents. Missing terms are listed in ' +
     'requires_user_input. Canadian fixed-rate mortgages compound semi-annually; that is the default.',
-  inputSchema: { account_id: z.string().optional().describe('Needed only when there is more than one mortgage.') },
+  inputSchema: { account_id: idInput.optional().describe('Needed only when there is more than one mortgage.') },
   handler: (ctx, a) => {
     const m = loadMortgage(ctx, a.account_id);
     const p = m.terms ? project(m.terms) : null;
@@ -147,7 +147,7 @@ export const projectMortgageTool = defineTool({
     'saved and interest saved vs baseline, whether the lump sum exceeds the annual prepayment privilege, and a ' +
     'schedule (yearly by default; full per-payment on request). Amounts owed are positive in this tool’s schedule.',
   inputSchema: {
-    account_id: z.string().optional(),
+    account_id: idInput.optional(),
     extra_monthly_cents: centsInput.optional(),
     lump_sum_cents: centsInput.positive().optional(),
     lump_sum_date: isoDateSchema.optional(),

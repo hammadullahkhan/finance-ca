@@ -6,7 +6,7 @@ import { addMonths } from '../../ingest/dates.js';
 import { roundRatio } from '../../money.js';
 import { getAccount } from '../../store/repositories/accounts.js';
 import { defineTool, ToolError } from '../tool.js';
-import { addRange, balanceWarning, coverageWarning, display, rangeInput, redactor, sensitiveInput, Where } from './shared.js';
+import { addRange, balanceWarning, idInput, idListInput, coverageWarning, display, rangeInput, redactor, sensitiveInput, Where } from './shared.js';
 
 const includeTransfersInput = {
   include_transfers: z.boolean().default(false).describe('Count transfers between your own accounts (card payments, savings moves). Off by default.'),
@@ -69,7 +69,7 @@ export const getCashFlowTool = defineTool({
   inputSchema: {
     ...rangeInput,
     granularity: z.enum(['month', 'quarter', 'year']).default('month'),
-    account_ids: z.array(z.string()).optional().describe('Omit for all accounts.'),
+    account_ids: idListInput.optional().describe('Omit for all accounts.'),
     ...includeTransfersInput,
   },
   handler: (ctx, a) => {
@@ -128,7 +128,7 @@ export const getCoverageGapsTool = defineTool({
     'A total over a range with missing months covers less than the range.',
   inputSchema: {
     ...rangeInput,
-    account_ids: z.array(z.string()).optional(),
+    account_ids: idListInput.optional(),
   },
   handler: (ctx, a) => ({
     gaps: findCoverageGaps(ctx.db, { from: a.from, to: a.to, accountIds: a.account_ids }),
@@ -142,7 +142,7 @@ export const getBalanceHistoryTool = defineTool({
     'month ends inside a reconciled statement derived from its closing balance ("statement_month_end"), and balances ' +
     'you stated ("user_stated"). Card and loan balances owed are negative.',
   inputSchema: {
-    account_id: z.string(),
+    account_id: idInput,
     ...rangeInput,
   },
   handler: (ctx, a) => {

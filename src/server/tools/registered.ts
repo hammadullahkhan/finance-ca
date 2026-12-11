@@ -3,7 +3,7 @@ import { rulesMeta } from '../../rules/loader.js';
 import { computeRoom } from '../../rules/registered.js';
 import { computeResp } from '../../rules/resp.js';
 import { defineTool } from '../tool.js';
-import { coverageWarning, display, lastClosedMonthEnd } from './shared.js';
+import { coverageWarning, display, idInput, lastClosedMonthEnd } from './shared.js';
 
 const taxYearInput = z.number().int().min(2000).max(2999).optional().describe('Defaults to the current year.'); // not-a-figure: plausible tax-year bounds
 
@@ -62,7 +62,7 @@ export const getRespStatusTool = defineTool({
     'upsert_account_facts. Family-plan contributions the server sees but cannot assign to a beneficiary are reported ' +
     'separately, never split. Rules data version and status are included.',
   inputSchema: {
-    beneficiary_id: z.string().optional(),
+    beneficiary_id: idInput.optional(),
     tax_year: taxYearInput,
   },
   handler: (ctx, a) => {

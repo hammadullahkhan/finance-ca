@@ -14,6 +14,18 @@ export const isoDateSchema = z.string().refine(isIsoDate, { message: 'expected a
 /** A non-negative money input in integer cents, bounded so sums stay exact. */
 export const centsInput = z.number().int().nonnegative().max(MAX_INPUT_CENTS);
 
+/**
+ * Bounds on identifiers, names and text the model passes in. Without them a
+ * 40,000-item id list fails inside SQLite ("too many SQL variables") and a
+ * megabyte category name is stored and returned by every list_categories.
+ */
+export const idInput = z.string().min(1).max(100); // not-a-figure: character count
+export const idListInput = z.array(idInput).max(200); // not-a-figure: list length
+export const categoryNameInput = z.string().min(1).max(60); // not-a-figure: character count
+export const categoryListInput = z.array(categoryNameInput).max(200); // not-a-figure: list length
+/** Free text matched against descriptions, which are at most 200 characters (src/ingest/bounds.ts). */
+export const textInput = z.string().min(1).max(200); // not-a-figure: character count
+
 export const rangeInput = {
   from: isoDateSchema.optional().describe('First date, inclusive (YYYY-MM-DD). Omit for open-ended.'),
   to: isoDateSchema.optional().describe('Last date, inclusive (YYYY-MM-DD). Omit for open-ended.'),

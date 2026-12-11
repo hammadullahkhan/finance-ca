@@ -9,6 +9,7 @@ import { MAX_STATEMENT_BYTES } from '../../ingest/types.js';
 import { findBatchBySha, getBatch } from '../../store/repositories/batches.js';
 import { INSTITUTIONS, STATEMENT_FORMATS } from '../../types.js';
 import { defineTool, ToolError } from '../tool.js';
+import { idInput } from './shared.js';
 
 export const ingestStatementTool = defineTool({
   name: 'ingest_statement',
@@ -21,11 +22,15 @@ export const ingestStatementTool = defineTool({
     '`bank` and `format`. status "period_overlap" means the file covers dates already stored and nothing was written: ' +
     'pass `replace_batch_id` to replace that batch.',
   inputSchema: {
-    path: z.string().describe('Path of the file, relative to the data home (e.g. "statements/inbox/td-2026-11.csv") or absolute. Must be inside the statements directory.'),
+    path: z
+      .string()
+      .min(1)
+      .max(4096) // not-a-figure: path length
+      .describe('Path of the file, relative to the data home (e.g. "statements/inbox/td-2026-11.csv") or absolute. Must be inside the statements directory.'),
     bank: z.enum(INSTITUTIONS).optional().describe('Institution, if auto-detection needs help.'),
     format: z.enum(STATEMENT_FORMATS).optional().describe('Statement format, if auto-detection needs help.'),
-    account_id: z.string().optional().describe('Existing account to attach the transactions to. Created if new.'),
-    replace_batch_id: z.string().optional().describe('After a "period_overlap" result: the stored batch to delete and replace with this file.'),
+    account_id: idInput.optional().describe('Existing account to attach the transactions to. Created if new.'),
+    replace_batch_id: idInput.optional().describe('After a "period_overlap" result: the stored batch to delete and replace with this file.'),
   },
   handler: async (ctx, args) => {
     try {
@@ -48,7 +53,7 @@ export const getIngestReportTool = defineTool({
   description:
     'Returns full detail for one past ingest batch: source file, parser and version, period, balances, whether it ' +
     'reconciled, every warning, and every row that failed to parse with its raw line.',
-  inputSchema: { batch_id: z.string() },
+  inputSchema: { batch_id: idInput },
   handler: (ctx, args) => {
     const b = getBatch(ctx.db, args.batch_id);
     if (!b) throw new ToolError(`no batch ${args.batch_id}`);

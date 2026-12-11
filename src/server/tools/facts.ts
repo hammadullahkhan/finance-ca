@@ -5,12 +5,11 @@ import { sha256 } from '../../ingest/natural-key.js';
 import { ensureAccount, getAccount } from '../../store/repositories/accounts.js';
 import { ACCOUNT_KINDS, INSTITUTIONS } from '../../types.js';
 import { defineTool, ToolError } from '../tool.js';
-import { centsInput, isoDateSchema } from './shared.js';
+import { centsInput, idInput, isoDateSchema } from './shared.js';
 
 const beneficiaryInput = z
   .object({
-    beneficiary_id: z
-      .string()
+    beneficiary_id: idInput
       .optional()
       .describe('Give it to update or remove a beneficiary. Omitted, label + birth_year name the beneficiary: an existing one with both is updated, otherwise one is added.'),
     label: z
@@ -46,7 +45,7 @@ export const upsertAccountFactsTool = defineTool({
       .join(', ') +
     '. Returns the stored record and fields_updated.',
   inputSchema: {
-    account_id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/, 'lowercase letters, digits and dashes'),
+    account_id: z.string().max(100).regex(/^[a-z0-9][a-z0-9-]*$/, 'lowercase letters, digits and dashes'),
     create_account: z
       .object({
         institution: z.enum(INSTITUTIONS),

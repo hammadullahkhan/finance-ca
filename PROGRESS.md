@@ -94,6 +94,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.30 Path-safety review: links (junction, file symlink) out of statements/ are refused and not listed (already so; now tested). Fixed: existence probe via "not found" vs "outside", and false rejection of `..name` files
 - [x] 5.31 Hostile-file bounds (`src/ingest/bounds.ts`, `test/bounds.test.ts`): 200k junk rows stored 19 MB of failed-row text → 9 KB (first 100 kept, count exact); 40 KB descriptions → 200 chars (ingest 7.6 s → 1.2 s); warnings capped at 100
 - [x] 5.32 ReDoS: user `description_regex` patterns run on V8's linear engine (`src/categorize/safe-regex.ts`, experimental flag set at startup; case folded by hand since the engine has no `i`). Defaults fall back to backtracking only if a future Node lacks the engine; user regex rules are then refused. **Watch: CI on Node 24 must keep `LINEAR_REGEX_AVAILABLE` true**
+- [x] 5.33 Input bounds (`test/input-bounds.test.ts`): SQL is fully parameterized and `merchant_contains` uses INSTR (no wildcard injection). Found: unbounded id lists hit SQLite's variable limit (internal error) and a 1 MB category name was stored for good — shared `idInput`/`idListInput`/`categoryNameInput`/`textInput` limits now on every tool
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user

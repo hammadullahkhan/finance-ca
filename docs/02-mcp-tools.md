@@ -47,6 +47,11 @@ implementation detail.
   batches whose balances they show (`unreconciled_batches` only).
   `test/coverage-warning-sweep.test.ts` lists every tool as checked or exempt.
 
+- **Input limits.** Ids are at most 100 characters, id and category lists at
+  most 200 items, category names 60 characters, `merchant_contains` and rule
+  patterns 200 (the longest a stored description can be). An oversized request
+  gets a validation error; nothing is stored.
+
 ## Tool naming discipline
 
 Tools are named `verb_noun`. No tool is named `advise_*`, `suggest_*`,

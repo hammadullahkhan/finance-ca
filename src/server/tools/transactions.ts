@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { defineTool } from '../tool.js';
-import { addRange, centsInput, coverageWarning, display, expandCategories, rangeInput, sensitiveInput, SENSITIVE_SQL, TXN_FROM, Where } from './shared.js';
+import { addRange, categoryListInput, centsInput, idListInput, textInput, coverageWarning, display, expandCategories, rangeInput, sensitiveInput, SENSITIVE_SQL, TXN_FROM, Where } from './shared.js';
 
 interface Row {
   id: string;
@@ -28,9 +28,9 @@ export const queryTransactionsTool = defineTool({
     'Rows in sensitive categories come back with merchant and description set to null unless include_sensitive_detail is true.',
   inputSchema: {
     ...rangeInput,
-    account_ids: z.array(z.string()).optional().describe('Omit for all accounts.'),
-    categories: z.array(z.string()).optional().describe('Category or parent-category names. Omit for all.'),
-    merchant_contains: z.string().optional().describe('Case-insensitive substring of the merchant (or bank description while uncategorized).'),
+    account_ids: idListInput.optional().describe('Omit for all accounts.'),
+    categories: categoryListInput.optional().describe('Category or parent-category names. Omit for all.'),
+    merchant_contains: textInput.optional().describe('Case-insensitive substring of the merchant (or bank description while uncategorized).'),
     min_amount_cents: centsInput.optional().describe('On the absolute amount.'),
     max_amount_cents: centsInput.optional().describe('On the absolute amount.'),
     direction: z.enum(['in', 'out', 'both']).default('both'),
@@ -113,8 +113,8 @@ export const getSpendingSummaryTool = defineTool({
   inputSchema: {
     ...rangeInput,
     group_by: z.enum(GROUP_BY),
-    categories: z.array(z.string()).optional().describe('Category or parent-category names. Omit for all.'),
-    account_ids: z.array(z.string()).optional(),
+    categories: categoryListInput.optional().describe('Category or parent-category names. Omit for all.'),
+    account_ids: idListInput.optional(),
     direction: z.enum(['in', 'out', 'both']).default('out'),
     include_transfers: z.boolean().default(false),
     ...sensitiveInput,

@@ -1,8 +1,7 @@
-import { z } from 'zod';
 import { cleanDescription } from '../../categorize/merchants.js';
 import { sha256 } from '../../ingest/natural-key.js';
 import { defineTool, ToolError } from '../tool.js';
-import { addRange, coverageWarning, display, rangeInput, Where } from './shared.js';
+import { addRange, coverageWarning, idInput, display, rangeInput, Where } from './shared.js';
 
 /** Categories that hold obligations rather than discretionary spending (doc 02 `get_bills`). */
 export const BILL_CATEGORIES = ['Mortgage/Rent', 'Property Tax', 'Utilities', 'Home Insurance', 'Auto Insurance', 'Childcare'] as const;
@@ -25,7 +24,7 @@ export const getBillsTool = defineTool({
     'date, the previous amount, payment count and average. With bill_id: that bill’s full amount history. Transfers ' +
     'are excluded. Bills are found by category, so an uncategorized bill appears once it is categorized.',
   inputSchema: {
-    bill_id: z.string().optional(),
+    bill_id: idInput.optional(),
     ...rangeInput,
   },
   handler: (ctx, a) => {
