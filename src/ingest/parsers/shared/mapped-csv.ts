@@ -19,6 +19,7 @@ import { dateOrderWarning, isoDate, parseDmy, parseMdy, parseSlashDateEither, sl
 import { maskLongNumbers } from '../../mask.js';
 import { SNIFF_BYTES, type DetectionResult, type FailedRow, type ParseResult, type ParsedRow, type ParserInput, type ParserWarning, type StatementParser } from '../../types.js';
 import { csvErrorReason } from './csv-error.js';
+import { detectDelimiter } from './csv-delimiter.js';
 import { decodeText } from './decode.js';
 
 export type DateFormat = 'mdy' | 'iso' | 'compact';
@@ -87,7 +88,7 @@ function readTable(input: ParserInput, layout: Layout, limitBytes?: number): Tab
   const text = limitBytes ? decodeText(input.bytes.subarray(0, limitBytes), { partial: true }) : decodeText(input.bytes);
   let records: { record: string[]; raw: string; info: { lines: number } }[];
   try {
-    records = parse(text, { raw: true, info: true, relax_column_count: true, skip_empty_lines: true, bom: true, relax_quotes: true }) as unknown as typeof records;
+    records = parse(text, { delimiter: detectDelimiter(text), raw: true, info: true, relax_column_count: true, skip_empty_lines: true, bom: true, relax_quotes: true }) as unknown as typeof records;
   } catch (err) {
     // csv-parse throws its own CsvError (e.g. an unclosed quote); refuse the file in plain words.
     throw new Error(csvErrorReason(err), { cause: err });

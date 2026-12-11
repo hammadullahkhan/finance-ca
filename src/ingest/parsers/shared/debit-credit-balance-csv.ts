@@ -13,6 +13,7 @@ import type { AccountKind, Institution } from '../../../types.js';
 import { dateOrderWarning, parseDmy, parseMdy, parseSlashDateEither, slashDateOrder } from '../../dates.js';
 import { SNIFF_BYTES, type DetectionResult, type FailedRow, type ParseResult, type ParsedRow, type ParserInput, type ParserWarning } from '../../types.js';
 import { csvErrorReason } from './csv-error.js';
+import { detectDelimiter } from './csv-delimiter.js';
 import { decodeText } from './decode.js';
 
 export interface DebitCreditBalanceOptions {
@@ -44,7 +45,9 @@ const isAmount = (t: string): boolean => {
 };
 
 function readRecords(input: ParserInput): CsvRecord[] {
-  return parse(decodeText(input.bytes), {
+  const text = decodeText(input.bytes);
+  return parse(text, {
+    delimiter: detectDelimiter(text),
     raw: true,
     info: true,
     relax_column_count: true,

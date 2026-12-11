@@ -77,6 +77,10 @@ A parser **must**:
   French ones where unambiguous ("12,34", "1 234,56", "12,34 $"; a comma with
   exactly two digits after it, in text with no period). Anything else is
   refused by `parseCents`, never guessed
+- Split fields on the separator the file uses (`detectDelimiter()`): comma,
+  semicolon (French-locale Excel, where the comma is the decimal separator) or
+  tab; the one that splits the sample rows into one consistent, largest field
+  count wins, a tie keeps the comma
 - Read text with `decodeText()` (`parsers/shared/decode.ts`): UTF-16 when a
   UTF-16 byte-order mark says so; UTF-8 when the
   bytes are valid UTF-8 (a byte-order mark is dropped), otherwise Windows-1252,
