@@ -93,7 +93,7 @@ export interface CoverageWarning {
   message: string;
   /** Batches in range that did not reconcile (opening + transactions ≠ closing). */
   batches: { batch_id: string; account_id: string; period: { from: string | null; to: string | null } }[];
-  /** Months in range with no ingested statement, per account. */
+  /** Months in range with no ingested statement, per account; consecutive months as one "YYYY-MM..YYYY-MM" run. */
   missing_months: { account_id: string; months: string[] }[];
   /** Consecutive batches of one account whose balances do not chain: rows missing between them, or another account. */
   balance_breaks: BalanceBreak[];
@@ -149,6 +149,29 @@ export function balanceWarning(ctx: AppContext, batchIds: Iterable<string | null
 /** Last day of the month before `today`: the latest month a statement can already exist for. */
 export const lastClosedMonthEnd = (today: string): string => addDays(`${today.slice(0, 7)}-01`, -1);
 
+/** Sorted "YYYY-MM" months → single months and "YYYY-MM..YYYY-MM" runs of consecutive ones. */
+export function monthRuns(months: readonly string[]): string[] {
+  const next = (m: string): string => {
+    const y = Number(m.slice(0, 4));
+    const mo = Number(m.slice(5, 7));
+    return mo === 12 ? `${String(y + 1)}-01` : `${String(y)}-${String(mo + 1).padStart(2, '0')}`; // not-a-figure: months in a year
+  };
+  const out: string[] = [];
+  let start: string | undefined;
+  let prev: string | undefined;
+  for (const m of months) {
+    if (start !== undefined && prev !== undefined && m === next(prev)) {
+      prev = m;
+      continue;
+    }
+    if (start !== undefined && prev !== undefined) out.push(start === prev ? start : `${start}..${prev}`);
+    start = m;
+    prev = m;
+  }
+  if (start !== undefined && prev !== undefined) out.push(start === prev ? start : `${start}..${prev}`);
+  return out;
+}
+
 function buildWarning(bad: readonly BatchRow[], gaps: readonly AccountGap[], breaks: readonly BalanceBreak[] = [], noCoverage = false): CoverageWarning | null {
   if (!noCoverage && bad.length === 0 && gaps.length === 0 && breaks.length === 0) return null;
   const parts: string[] = [];
@@ -167,7 +190,9 @@ function buildWarning(bad: readonly BatchRow[], gaps: readonly AccountGap[], bre
     ],
     message: parts.join('; ') + '.',
     batches: bad.map((b) => ({ batch_id: b.batch_id, account_id: b.account_id, period: { from: b.period_from, to: b.period_to } })),
-    missing_months: gaps.map((g) => ({ account_id: g.account_id, months: g.missing_months })),
+    // Runs, not every month: this warning rides on most responses, and a wide range listed month by month cost
+    // ~4 KB per account. get_coverage_gaps keeps the full list.
+    missing_months: gaps.map((g) => ({ account_id: g.account_id, months: monthRuns(g.missing_months) })),
     balance_breaks: [...breaks],
   };
 }

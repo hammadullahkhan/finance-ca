@@ -43,3 +43,24 @@ describe('no_coverage', () => {
     expect(both.coverage_warning?.codes ?? []).not.toContain('no_coverage');
   });
 });
+
+describe('missing months in coverage_warning are runs', () => {
+  it.each([
+    [[], []],
+    [['2026-01'], ['2026-01']],
+    [['2026-01', '2026-02', '2026-03'], ['2026-01..2026-03']],
+    [['2025-11', '2025-12', '2026-01', '2026-03'], ['2025-11..2026-01', '2026-03']],
+    [['2026-01', '2026-03', '2026-05'], ['2026-01', '2026-03', '2026-05']],
+  ])('%j → %j', async (months, runs) => {
+    const { monthRuns } = await import('../src/server/tools/shared.js');
+    expect(monthRuns(months)).toEqual(runs);
+  });
+
+  it('a 37-year range is one run per account, not 444 months', async () => {
+    const h = await harness();
+    const r = (await h.call('get_cash_flow', { from: '1990-01-01', to: '2026-12-31' })) as { coverage_warning: { missing_months: { months: string[] }[] } };
+    const months = r.coverage_warning.missing_months[0]?.months ?? [];
+    expect(months[0]).toMatch(/^1990-01\.\.\d{4}-\d{2}$/);
+    expect(months.length).toBeLessThan(5);
+  });
+});

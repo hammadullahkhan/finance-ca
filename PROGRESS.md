@@ -137,6 +137,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.70 merchant_contains never matches a redacted row (by design), but said nothing, so 0 matches for "rexall" read as "no Rexall purchases". query_transactions now returns `rows_not_searched: { count, reason }`, counted over the other filters only so it cannot probe by text (`test/rows-not-searched.test.ts`; doc 02)
 - [x] 5.71 find_anomalies was the one list tool with no cap: its size grew with the data (13 KB over 5 synthetic years; more on real data at high sensitivity). Now `limit` (default 100, max 500), newest first, with total_flagged / returned / truncated (`test/anomaly-limit.test.ts`; doc 02)
 - [x] 5.72 get_spending_summary group_by merchant returned every merchant: 269 KB for 3,000. Now `limit` (default 200, max 2000) keeps the largest groups (month groupings in month order) and sums the rest in `other`; rows_total / truncated; grand total unchanged (`test/summary-limit.test.ts`; doc 02). Other groupings measured small (month 3 KB, month_category 4 KB, uncategorized 10 KB)
+- [x] 5.73 coverage_warning (on most responses) listed every missing month: ~4.4 KB per account over a 37-year range, per response. Consecutive months are now "YYYY-MM..YYYY-MM" runs (`monthRuns`); get_coverage_gaps keeps the full list (`test/no-coverage.test.ts`; doc 02)
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user

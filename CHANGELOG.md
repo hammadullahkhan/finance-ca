@@ -29,6 +29,7 @@ First public version. Local only: no network access at runtime.
   dates; rows of empty cells
 - Blank rows no longer stop a file being recognized; a TD card export with ISO dates is no longer
   mistaken for a CIBC card export
+- coverage_warning writes consecutive missing months as one "YYYY-MM..YYYY-MM" run
 - get_spending_summary lists at most `limit` groups (default 200) and sums the rest in `other`
 - find_anomalies returns at most `limit` flags (default 100), newest first, and says when it cut the list
 - A merchant search reports how many redacted rows it did not search (`rows_not_searched`)
