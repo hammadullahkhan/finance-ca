@@ -76,7 +76,7 @@ export const getBillsTool = defineTool({
             average_amount_cents: Math.round(total / g.rows.length),
           };
         })
-        .sort((x, y) => (x.latest_amount_cents ?? 0) - (y.latest_amount_cents ?? 0)),
+        .sort((x, y) => (x.latest_amount_cents ?? 0) - (y.latest_amount_cents ?? 0) || (x.bill_id < y.bill_id ? -1 : x.bill_id > y.bill_id ? 1 : 0)),
       coverage_warning: coverageWarning(ctx, a.from, a.to),
     };
   },

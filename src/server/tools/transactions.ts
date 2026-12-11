@@ -159,7 +159,7 @@ export const getSpendingSummaryTool = defineTool({
         `SELECT ${select}, SUM(t.amount_cents) AS total_cents, COUNT(*) AS txn_count
          ${TXN_FROM} ${spendWhere.toSql()}
          GROUP BY ${groupBy}
-         ORDER BY ${a.group_by.startsWith('month') ? 'month, ' : ''}ABS(SUM(t.amount_cents)) DESC`,
+         ORDER BY ${a.group_by.startsWith('month') ? 'month, ' : ''}ABS(SUM(t.amount_cents)) DESC, ${groupBy}`,
       )
       .all(...spendWhere.params) as (Record<string, string> & { total_cents: number; txn_count: number })[];
 

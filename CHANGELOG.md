@@ -30,6 +30,9 @@ contract a major. Parser output changes also bump that parser's `version`.
   response, same content.
 
 ### Fixed
+- `get_uncategorized` listed tied groups and sample descriptions in the order rows were ingested;
+  ties now sort by merchant and description. Spending summary, bills and overlapping-batch lookups
+  gained explicit final tie-breaks.
 - `coverage_warning` was missing from five tools that depend on statements: `get_bills`, `get_net_worth`,
   `get_balance_history`, and — where a missed contribution makes room read too high — `get_registered_room`
   and `get_resp_status`.

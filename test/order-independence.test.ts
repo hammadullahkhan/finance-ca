@@ -28,6 +28,42 @@ const FILES: [string, string][] = [
 ];
 const content = (rel: string): Buffer => (rel.startsWith('inline:') ? Buffer.from(rel.slice('inline:'.length)) : readFileSync(join(F, rel)));
 
+/** Drops wall-clock and file-location fields, which differ between harnesses by design. */
+const stable = (v: unknown): string => JSON.stringify(v, (k, x: unknown) => (k.endsWith('_at') || k.endsWith('path') ? undefined : x));
+
+/**
+ * Every read tool's answer, in the order the tool returns it: ties in a sort
+ * must not fall back to insertion order.
+ */
+async function answers(h: Harness): Promise<Record<string, string[]>> {
+  const range = { from: '2026-01-01', to: '2026-12-31' };
+  const calls: [string, Record<string, unknown>][] = [
+    ['list_accounts', {}],
+    ['get_recurring_charges', {}],
+    ['get_cash_flow', range],
+    ['get_coverage_gaps', range],
+    ['find_anomalies', range],
+    ['get_bills', {}],
+    ['get_uncategorized', {}],
+    ['list_categories', {}],
+    ['get_net_worth', { as_of: '2026-12-31' }],
+    ['get_registered_room', { account_type: 'tfsa', tax_year: 2026 }],
+    ['get_resp_status', { tax_year: 2026 }],
+    ['list_potential_deductions', { tax_year: 2026 }],
+    ['list_pending_statements', {}],
+    ['query_transactions', { limit: 1000 }],
+    ['query_transactions', { limit: 1000, order_by: 'amount' }],
+    ...['month', 'category', 'merchant', 'account', 'month_category'].map((g): [string, Record<string, unknown>] => ['get_spending_summary', { ...range, group_by: g, direction: 'both' }]),
+  ];
+  const accounts = ((await h.call('list_accounts')) as { accounts: { account_id: string }[] }).accounts.map((a) => a.account_id).sort();
+  for (const id of accounts) calls.push(['get_balance_history', { account_id: id }]);
+  const batches = (h.ctx.db.prepare('SELECT batch_id FROM ingest_batches ORDER BY batch_id').all() as { batch_id: string }[]).map((b) => b.batch_id);
+  for (const id of batches) calls.push(['get_ingest_report', { batch_id: id }]);
+  const out: Record<string, string[]> = {};
+  for (const [tool, args] of calls) (out[tool] ??= []).push(stable(await h.call(tool, args)));
+  return out;
+}
+
 /** Every table that holds derived state, without wall-clock columns. */
 function state(h: Harness): Record<string, string[]> {
   const out: Record<string, string[]> = {};
@@ -46,7 +82,7 @@ async function ingestAll(order: number[]): Promise<Record<string, string[]>> {
     const r = (await h.call('ingest_statement', { path: h.putStatement(name, content(rel)) })) as { status: string };
     expect(r.status, name).toBe('ok');
   }
-  return state(h);
+  return { ...state(h), ...(await answers(h)) };
 }
 
 async function ingestWith(files: [string, Buffer][], replace?: { name: string; first: Buffer }): Promise<Record<string, string[]>> {
@@ -65,7 +101,13 @@ async function ingestWith(files: [string, Buffer][], replace?: { name: string; f
     const r = (await h.call('ingest_statement', args)) as { status: string };
     expect(r.status, name).toBe('ok');
   }
-  return state(h);
+  return { ...state(h), ...(await answers(h)) };
+}
+
+/** Names of the tables/tools whose content differs, so a failure says where before showing how. */
+function same(got: Record<string, string[]>, want: Record<string, string[]>): void {
+  const keys = [...new Set([...Object.keys(got), ...Object.keys(want)])];
+  expect(keys.filter((k) => JSON.stringify(got[k]) !== JSON.stringify(want[k]))).toEqual([]);
 }
 
 describe('replacing a statement equals never having had the original', () => {
@@ -81,7 +123,7 @@ describe('replacing a statement equals never having had the original', () => {
         .filter((l) => !l.includes('TD VISA PAYMENT'))
         .join('\n'),
     );
-    expect(await ingestWith(files, { name: 'td-chequing.csv', first: original })).toEqual(await ingestWith(files));
+    same(await ingestWith(files, { name: 'td-chequing.csv', first: original }), await ingestWith(files));
   });
 });
 
@@ -90,8 +132,6 @@ describe('ingest order does not change the result', () => {
     const forward = FILES.map((_, i) => i);
     const base = await ingestAll(forward);
     expect(base['transactions']?.filter((t) => t.includes('"transfer_source":"paired"'))).toHaveLength(2); // one pair: the 123.45 transfer
-    expect(await ingestAll([...forward].reverse())).toEqual(base);
-    expect(await ingestAll([3, 11, 7, 0, 9, 5, 1, 10, 8, 2, 6, 4])).toEqual(base);
-    expect(await ingestAll([11, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])).toEqual(base);
+    for (const order of [[...forward].reverse(), [3, 11, 7, 0, 9, 5, 1, 10, 8, 2, 6, 4], [11, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]]) same(await ingestAll(order), base);
   });
 });

@@ -136,7 +136,7 @@ export const getUncategorizedTool = defineTool({
   },
   handler: (ctx, a) => {
     const rows = ctx.db
-      .prepare(`SELECT raw_description, merchant, amount_cents, txn_date FROM transactions WHERE category IS NULL ORDER BY txn_date`)
+      .prepare(`SELECT raw_description, merchant, amount_cents, txn_date FROM transactions WHERE category IS NULL ORDER BY txn_date, raw_description, amount_cents`)
       .all() as { raw_description: string; merchant: string | null; amount_cents: number; txn_date: string }[];
     const groups = new Map<string, { merchant: string; txn_count: number; total_cents: number; first_date: string; last_date: string; samples: Set<string> }>();
     for (const r of rows) {
@@ -149,7 +149,10 @@ export const getUncategorizedTool = defineTool({
       groups.set(key, g);
     }
     const hide = ctx.config.settings.redact_merchants;
-    const sorted = [...groups.values()].sort((x, y) => y.txn_count - x.txn_count || Math.abs(y.total_cents) - Math.abs(x.total_cents));
+    // Ties fall back to the merchant name, never to the order rows were ingested in.
+    const sorted = [...groups.values()].sort(
+      (x, y) => y.txn_count - x.txn_count || Math.abs(y.total_cents) - Math.abs(x.total_cents) || (x.merchant < y.merchant ? -1 : x.merchant > y.merchant ? 1 : 0),
+    );
     return {
       uncategorized_transactions: rows.length,
       groups: sorted.slice(0, a.limit).map((g) => ({

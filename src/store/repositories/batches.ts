@@ -54,7 +54,7 @@ export function findOverlappingBatches(db: DB, accountId: string, from: IsoDate,
       `SELECT * FROM ingest_batches
        WHERE account_id = ? AND period_from IS NOT NULL AND period_to IS NOT NULL
          AND period_from <= ? AND period_to >= ?
-       ORDER BY period_from`,
+       ORDER BY period_from, batch_id`,
     )
     .all(accountId, to, from) as BatchRow[];
 }
