@@ -272,7 +272,7 @@ describe('list_pending_statements', () => {
     ]);
     await h.call('ingest_statement', { path });
     const after = (await h.call('list_pending_statements')) as { pending: unknown[]; already_ingested_count: number };
-    expect(after).toEqual({ pending: [], already_ingested_count: 1 });
+    expect(after).toEqual({ pending: [], pending_total: 0, truncated: false, already_ingested_count: 1, other_files_count: 0, walk_stopped_early: false });
   });
 
   it('a file over the size cap is listed as too_large and refused by ingest, without being read', async () => {

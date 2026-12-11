@@ -80,7 +80,7 @@ have needed.
 ### `list_pending_statements`
 Lists files in the configured inbox directory that have not yet been ingested.
 
-**Input:** none
+**Input:** `limit` (default 100, max 1000)
 
 **Returns:**
 ```json
@@ -93,9 +93,16 @@ Lists files in the configured inbox directory that have not yet been ingested.
       "size_bytes": 184203,
       "too_large": false }
   ],
-  "already_ingested_count": 37
+  "pending_total": 1, "truncated": false,
+  "already_ingested_count": 37,
+  "other_files_count": 2, "walk_stopped_early": false
 }
 ```
+
+Only statement file types (`.csv .ofx .qfx .qbo .pdf .txt`) are read; other
+files are counted in `other_files_count`. Links are not followed, folders more
+than 5 levels deep are not walked, and the walk stops after 10,000 files
+(`walk_stopped_early`).
 
 A file over 50 MiB is listed with `too_large: true` and not read (nor hashed);
 `ingest_statement` refuses it. Real statement exports are kilobytes.
