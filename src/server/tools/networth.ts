@@ -1,9 +1,8 @@
 import { daysBetween } from '../../ingest/dates.js';
 import { latestBalance } from '../../store/repositories/balances.js';
 import { listAccounts } from '../../store/repositories/accounts.js';
-import { isoDateSchema } from './shared.js';
 import { defineTool } from '../tool.js';
-import { display } from './shared.js';
+import { balanceWarning, display, isoDateSchema } from './shared.js';
 
 /** A balance older than this (about two statement cycles) is not "recent". A setting, not a money figure. */
 export const STALE_BALANCE_DAYS = 62;
@@ -23,6 +22,7 @@ export const getNetWorthTool = defineTool({
     const liabilities: Record<string, unknown>[] = [];
     const excluded: Record<string, unknown>[] = [];
     let total = 0;
+    const usedBatches: (string | null)[] = [];
     for (const acct of listAccounts(ctx.db)) {
       if (acct.closed_date !== null && acct.closed_date <= asOf) continue;
       const b = latestBalance(ctx.db, acct.account_id, asOf);
@@ -35,6 +35,7 @@ export const getNetWorthTool = defineTool({
         const row = { ...base, balance_cents: b.balance_cents, balance_display: display(b.balance_cents), as_of_date: b.as_of_date, source: b.source };
         (LIABILITY_KINDS.has(acct.kind) || b.balance_cents < 0 ? liabilities : assets).push(row);
         total += b.balance_cents;
+        usedBatches.push(b.batch_id);
       }
       const property = ctx.db
         .prepare(`SELECT fact_value, as_of_date FROM account_facts WHERE account_id = ? AND fact_key = 'property_assessed_value_cents' AND as_of_date <= ?`)
@@ -52,6 +53,7 @@ export const getNetWorthTool = defineTool({
       total_cents: total,
       total_display: display(total),
       excluded_accounts: excluded,
+      coverage_warning: balanceWarning(ctx, usedBatches),
     };
   },
 });

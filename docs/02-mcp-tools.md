@@ -38,6 +38,14 @@ implementation detail.
   account (`get_coverage_gaps`), so a total over a range with a missing month
   is never presented as complete:
   `{ codes: ["unreconciled_batches"|"missing_months"], message, batches: [...], missing_months: [{ account_id, months }] }`.
+  Which data each tool checks: tools that sum transactions check their range
+  (and account filter); `get_registered_room` and `get_resp_status` check every
+  account, since a chequing row naming the plan counts as a contribution and a
+  missed one makes room read too high — the window runs from the tax year (or
+  an older room figure) to the last closed month, as this month's statement
+  cannot exist yet; `get_balance_history` and `get_net_worth` name only the
+  batches whose balances they show (`unreconciled_batches` only).
+  `test/coverage-warning-sweep.test.ts` lists every tool as checked or exempt.
 
 ## Tool naming discipline
 
@@ -164,7 +172,7 @@ Full detail for a past batch, including every row that failed to parse.
 
 ### `get_balance_history`
 **Input:** `account_id`, `from?`, `to?`
-**Returns:** `{ account_id, balances: [{ date, balance_cents, balance_display, source }] }`, oldest
+**Returns:** `{ account_id, balances: [{ date, balance_cents, balance_display, source }], coverage_warning }`, oldest
 first. `source` is `statement` (a closing balance printed on a statement),
 `statement_month_end` (a month end inside a statement whose balances reconcile:
 its closing balance minus every amount dated after that day), or `user_stated`

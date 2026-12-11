@@ -4,10 +4,10 @@
  * coverage_warning for unreconciled batches.
  */
 import { z } from 'zod';
-import { isIsoDate } from '../../ingest/dates.js';
+import { addDays, isIsoDate } from '../../ingest/dates.js';
 import { formatCents, MAX_INPUT_CENTS } from '../../money.js';
-import { findCoverageGaps } from '../../analysis/coverage.js';
-import { findUnreconciledBatches } from '../../store/repositories/batches.js';
+import { findCoverageGaps, type AccountGap } from '../../analysis/coverage.js';
+import { findUnreconciledBatches, type BatchRow } from '../../store/repositories/batches.js';
 import type { AppContext } from '../context.js';
 
 export const isoDateSchema = z.string().refine(isIsoDate, { message: 'expected a real date as YYYY-MM-DD' });
@@ -95,8 +95,27 @@ export function coverageWarning(
   to: string | undefined,
   accountIds?: readonly string[],
 ): CoverageWarning | null {
-  const bad = findUnreconciledBatches(ctx.db, from ?? null, to ?? null, accountIds);
-  const gaps = findCoverageGaps(ctx.db, { from, to, accountIds });
+  return buildWarning(findUnreconciledBatches(ctx.db, from ?? null, to ?? null, accountIds), findCoverageGaps(ctx.db, { from, to, accountIds }));
+}
+
+/**
+ * coverage_warning for tools that show stored balances rather than sum
+ * transactions: names every batch whose balance is shown but which did not
+ * reconcile, since its closing balance may be the misread figure.
+ */
+export function balanceWarning(ctx: AppContext, batchIds: Iterable<string | null>): CoverageWarning | null {
+  const ids = [...new Set([...batchIds].filter((b): b is string => b !== null))];
+  if (ids.length === 0) return null;
+  const bad = ctx.db
+    .prepare(`SELECT * FROM ingest_batches WHERE balance_reconciles = 0 AND batch_id IN (${ids.map(() => '?').join(',')})`)
+    .all(...ids) as BatchRow[];
+  return buildWarning(bad, []);
+}
+
+/** Last day of the month before `today`: the latest month a statement can already exist for. */
+export const lastClosedMonthEnd = (today: string): string => addDays(`${today.slice(0, 7)}-01`, -1);
+
+function buildWarning(bad: readonly BatchRow[], gaps: readonly AccountGap[]): CoverageWarning | null {
   if (bad.length === 0 && gaps.length === 0) return null;
   const parts: string[] = [];
   if (bad.length > 0) parts.push('some statements in this range did not reconcile (opening + transactions ≠ closing), so totals may be wrong; get_ingest_report shows the details');

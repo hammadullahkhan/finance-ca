@@ -87,6 +87,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.23 Replace sweep (same file): a statement replaced via `replace_batch_id` leaves the database identical to one that only ever saw the corrected file — passed first time
 - [x] 5.24 Overlapping-export sweep (`test/overlapping-exports.test.ts`): 4 months of TD history as one file vs overlapping slices in 4 orders, with identical same-day purchases on the overlap days — same transactions, recurring, spending, cash flow; month-end balances agree. A non-matching overlap is refused. Passed first time
 - [x] 5.25 Cross-tool consistency (`test/cross-tool-consistency.test.ts`): 12 accounts across 6 banks plus a pharmacy account; for each account and both transfer settings, spending (all 5 group_by, in/out/both) = cash flow, rows sum to the net, month/quarter/year agree. Passed first time
+- [x] 5.26 coverage_warning sweep (`test/coverage-warning-sweep.test.ts`, rule 10): every tool is listed as checked or exempt with a reason. Found 5 dependent tools without the warning — get_bills, get_net_worth, get_balance_history, get_registered_room, get_resp_status (room could read too high on a missed contribution) — now added
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user

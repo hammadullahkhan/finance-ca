@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { cleanDescription } from '../../categorize/merchants.js';
 import { sha256 } from '../../ingest/natural-key.js';
 import { defineTool, ToolError } from '../tool.js';
-import { addRange, display, rangeInput, Where } from './shared.js';
+import { addRange, coverageWarning, display, rangeInput, Where } from './shared.js';
 
 /** Categories that hold obligations rather than discretionary spending (doc 02 `get_bills`). */
 export const BILL_CATEGORIES = ['Mortgage/Rent', 'Property Tax', 'Utilities', 'Home Insurance', 'Auto Insurance', 'Childcare'] as const;
@@ -54,6 +54,7 @@ export const getBillsTool = defineTool({
         payee: redact ? null : g.payee,
         category: g.category,
         history: g.rows.map((r) => ({ date: r.txn_date, amount_cents: r.amount_cents, amount_display: display(r.amount_cents), account_id: r.account_id, transaction_id: r.id })),
+        coverage_warning: coverageWarning(ctx, a.from, a.to),
       };
     }
     return {
@@ -76,6 +77,7 @@ export const getBillsTool = defineTool({
           };
         })
         .sort((x, y) => (x.latest_amount_cents ?? 0) - (y.latest_amount_cents ?? 0)),
+      coverage_warning: coverageWarning(ctx, a.from, a.to),
     };
   },
 });

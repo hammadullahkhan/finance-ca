@@ -208,6 +208,7 @@ describe('get_balance_history', () => {
     expect(await h.call('get_balance_history', { account_id: 'td-chequing' })).toEqual({
       account_id: 'td-chequing',
       balances: [{ date: '2026-11-30', balance_cents: 546002, balance_display: '$5,460.02', source: 'statement' }],
+      coverage_warning: null,
     });
     expect(await h.callError('get_balance_history', { account_id: 'nope' })).toMatch(/unknown account/);
   });

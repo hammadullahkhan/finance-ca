@@ -6,7 +6,7 @@ import { addMonths } from '../../ingest/dates.js';
 import { roundRatio } from '../../money.js';
 import { getAccount } from '../../store/repositories/accounts.js';
 import { defineTool, ToolError } from '../tool.js';
-import { addRange, coverageWarning, display, rangeInput, redactor, sensitiveInput, Where } from './shared.js';
+import { addRange, balanceWarning, coverageWarning, display, rangeInput, redactor, sensitiveInput, Where } from './shared.js';
 
 const includeTransfersInput = {
   include_transfers: z.boolean().default(false).describe('Count transfers between your own accounts (card payments, savings moves). Off by default.'),
@@ -149,14 +149,15 @@ export const getBalanceHistoryTool = defineTool({
     if (!getAccount(ctx.db, a.account_id)) throw new ToolError(`unknown account ${a.account_id}; list_accounts shows the ids`);
     const rows = ctx.db
       .prepare(
-        `SELECT as_of_date, balance_cents, source FROM balances
+        `SELECT as_of_date, balance_cents, source, batch_id FROM balances
          WHERE account_id = ? AND (? IS NULL OR as_of_date >= ?) AND (? IS NULL OR as_of_date <= ?)
          ORDER BY as_of_date, CASE source WHEN 'statement' THEN 0 WHEN 'statement_month_end' THEN 1 ELSE 2 END`,
       )
-      .all(a.account_id, a.from ?? null, a.from ?? null, a.to ?? null, a.to ?? null) as { as_of_date: string; balance_cents: number; source: string }[];
+      .all(a.account_id, a.from ?? null, a.from ?? null, a.to ?? null, a.to ?? null) as { as_of_date: string; balance_cents: number; source: string; batch_id: string | null }[];
     return {
       account_id: a.account_id,
       balances: rows.map((r) => ({ date: r.as_of_date, balance_cents: r.balance_cents, balance_display: display(r.balance_cents), source: r.source })),
+      coverage_warning: balanceWarning(ctx, rows.map((r) => r.batch_id)),
     };
   },
 });

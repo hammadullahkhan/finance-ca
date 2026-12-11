@@ -30,6 +30,9 @@ contract a major. Parser output changes also bump that parser's `version`.
   response, same content.
 
 ### Fixed
+- `coverage_warning` was missing from five tools that depend on statements: `get_bills`, `get_net_worth`,
+  `get_balance_history`, and — where a missed contribution makes room read too high — `get_registered_room`
+  and `get_resp_status`.
 - Transfer pairing depended on ingest order: a pair made while only two candidates existed was
   kept after a later statement made it ambiguous, so the same files gave different results in a
   different order. Pairing is now recomputed over all rows on every run.
