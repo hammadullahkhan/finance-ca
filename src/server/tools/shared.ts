@@ -4,7 +4,7 @@
  * coverage_warning for unreconciled batches.
  */
 import { z } from 'zod';
-import { addDays, isIsoDate } from '../../ingest/dates.js';
+import { addDays, isIsoDate, localDate } from '../../ingest/dates.js';
 import { formatCents, MAX_INPUT_CENTS } from '../../money.js';
 import { findCoverageGaps, type AccountGap } from '../../analysis/coverage.js';
 import { findBatchesWithFailedRows, findUnreconciledBatches, type BatchRow } from '../../store/repositories/batches.js';
@@ -115,7 +115,7 @@ export function coverageWarning(
 ): CoverageWarning | null {
   return buildWarning(
     findUnreconciledBatches(ctx.db, from ?? null, to ?? null, accountIds),
-    findCoverageGaps(ctx.db, { from, to, accountIds }),
+    findCoverageGaps(ctx.db, { today: localDate(ctx.clock()), from, to, accountIds }),
     findBalanceBreaks(ctx.db, { from, to, accountIds }),
     !anyBatchOverlaps(ctx, from, to, accountIds),
     findBatchesWithFailedRows(ctx.db, from ?? null, to ?? null, accountIds),

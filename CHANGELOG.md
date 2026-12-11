@@ -29,6 +29,7 @@ First public version. Local only: no network access at runtime.
   dates; rows of empty cells
 - Blank rows no longer stop a file being recognized; a TD card export with ISO dates is no longer
   mistaken for a CIBC card export
+- Months that have not happened are no longer reported as missing; get_net_worth refuses a future as_of
 - A replacement statement whose dates do not overlap the batch it replaces is refused
 - A new category name holding an account number is refused
 - A statement period stated as ending after today is cut at today, with a warning

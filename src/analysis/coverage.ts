@@ -22,9 +22,10 @@ interface Period {
 /**
  * Missing months per account. With no range, only gaps between an account's
  * first and last covered month count; a given `from`/`to` extends the window,
- * so months before the first statement are reported too.
+ * so months before the first statement are reported too. A month after
+ * `today`'s has not happened, so it is never missing.
  */
-export function findCoverageGaps(db: DB, opts: { from?: string | undefined; to?: string | undefined; accountIds?: readonly string[] | undefined } = {}): AccountGap[] {
+export function findCoverageGaps(db: DB, opts: { today: string; from?: string | undefined; to?: string | undefined; accountIds?: readonly string[] | undefined }): AccountGap[] {
   const periods = db
     .prepare(
       `SELECT account_id, period_from, period_to FROM ingest_batches
@@ -44,7 +45,8 @@ export function findCoverageGaps(db: DB, opts: { from?: string | undefined; to?:
     const first = ps.reduce((a, p) => (p.period_from < a ? p.period_from : a), ps[0]?.period_from ?? '');
     const last = ps.reduce((a, p) => (p.period_to > a ? p.period_to : a), ps[0]?.period_to ?? '');
     const from = opts.from ?? first;
-    const to = opts.to ?? last;
+    const asked = opts.to ?? last;
+    const to = asked > opts.today ? opts.today : asked;
     if (from > to) continue;
     const missing = monthsBetween(from, to).filter((m) => !covered.has(m));
     if (missing.length > 0) out.push({ account_id, coverage: { from: first, to: last }, missing_months: missing });

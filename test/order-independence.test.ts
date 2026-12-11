@@ -76,7 +76,7 @@ function state(h: Harness): Record<string, string[]> {
 }
 
 async function ingestAll(order: number[]): Promise<Record<string, string[]>> {
-  const h = await createHarness();
+  const h = await createHarness({}, { clock: () => '2027-01-15T00:00:00.000Z' });
   for (const i of order) {
     const [name, rel] = FILES[i] ?? ['', ''];
     // The synthetic bank fixtures repeat each other's rows; here they stand for distinct accounts.
@@ -87,7 +87,7 @@ async function ingestAll(order: number[]): Promise<Record<string, string[]>> {
 }
 
 async function ingestWith(files: [string, Buffer][], replace?: { name: string; first: Buffer }): Promise<Record<string, string[]>> {
-  const h = await createHarness();
+  const h = await createHarness({}, { clock: () => '2027-01-15T00:00:00.000Z' });
   let replaceId: string | undefined;
   for (const [name] of files) {
     if (replace && name === replace.name) {

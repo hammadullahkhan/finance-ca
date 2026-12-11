@@ -3,7 +3,7 @@ import { findAnomalies } from '../../analysis/anomalies.js';
 import { findBalanceBreaks } from '../../analysis/balance-breaks.js';
 import { findCoverageGaps, periodLabel } from '../../analysis/coverage.js';
 import { dataEndByAccount, detectRecurring, loadRecurringCandidates } from '../../analysis/recurring.js';
-import { addMonths } from '../../ingest/dates.js';
+import { addMonths, localDate } from '../../ingest/dates.js';
 import { roundRatio } from '../../money.js';
 import { getAccount } from '../../store/repositories/accounts.js';
 import { defineTool, ToolError } from '../tool.js';
@@ -134,7 +134,7 @@ export const getCoverageGapsTool = defineTool({
     account_ids: idListInput.optional(),
   },
   handler: (ctx, a) => ({
-    gaps: findCoverageGaps(ctx.db, { from: a.from, to: a.to, accountIds: a.account_ids }),
+    gaps: findCoverageGaps(ctx.db, { today: localDate(ctx.clock()), from: a.from, to: a.to, accountIds: a.account_ids }),
     balance_breaks: findBalanceBreaks(ctx.db, { from: a.from, to: a.to, accountIds: a.account_ids }),
   }),
 });

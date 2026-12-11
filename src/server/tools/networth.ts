@@ -1,7 +1,7 @@
 import { daysBetween, localDate } from '../../ingest/dates.js';
 import { latestBalance } from '../../store/repositories/balances.js';
 import { listAccounts } from '../../store/repositories/accounts.js';
-import { defineTool } from '../tool.js';
+import { defineTool, ToolError } from '../tool.js';
 import { balanceWarning, display, isoDateSchema, noCoverageWarning } from './shared.js';
 
 /** A balance older than this (about two statement cycles) is not "recent". A setting, not a money figure. */
@@ -17,7 +17,11 @@ export const getNetWorthTool = defineTool({
     'out of the total, so a missing account never silently lowers it.',
   inputSchema: { as_of: isoDateSchema.optional().describe('Defaults to today.') },
   handler: (ctx, a) => {
-    const asOf = a.as_of ?? localDate(ctx.clock());
+    const today = localDate(ctx.clock());
+    // Balances are recorded figures; net worth on a later date would be a projection, and every account would be
+    // excluded as stale, reading as a zero total.
+    if (a.as_of !== undefined && a.as_of > today) throw new ToolError(`as_of ${a.as_of} is after today (${today}); net worth is reported from recorded balances only`);
+    const asOf = a.as_of ?? today;
     const assets: Record<string, unknown>[] = [];
     const liabilities: Record<string, unknown>[] = [];
     const excluded: Record<string, unknown>[] = [];

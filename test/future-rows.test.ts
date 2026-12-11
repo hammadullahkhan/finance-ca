@@ -37,8 +37,9 @@ describe('rows dated after today', () => {
     };
     expect(r.period).toEqual({ from: '2026-11-01', to: '2026-12-10' });
     expect(r.warnings.map((w) => w.code)).toContain('period_end_after_today');
-    const gaps = (await h.call('get_coverage_gaps', { from: '2026-11-01', to: '2027-03-31' })) as { gaps: { missing_months: string[] }[] };
-    expect(gaps.gaps[0]?.missing_months).toEqual(['2027-01', '2027-02', '2027-03']);
+    // Covered through today; the months after it have not happened, so none is missing.
+    const gaps = (await h.call('get_coverage_gaps', { from: '2026-11-01', to: '2027-03-31' })) as { gaps: unknown[] };
+    expect(gaps.gaps).toEqual([]);
   });
 
   it('refuses a stated period that starts after today', async () => {

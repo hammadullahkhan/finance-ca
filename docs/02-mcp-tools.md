@@ -252,7 +252,9 @@ month, not one per file.
 Reports months with no ingested statement per account. Prevents the model from
 reporting a misleadingly low "annual total" when three months are missing.
 
-**Input:** `from`, `to`, `account_ids?` (omit for all accounts).
+**Input:** `from`, `to`, `account_ids?` (omit for all accounts). A month
+after the current one has not happened, so it is never missing, here or in a
+`coverage_warning`.
 
 **Returns:** `gaps`, and `balance_breaks`: consecutive, non-overlapping batches
 of one account where the later opening balance differs from the earlier
@@ -629,7 +631,8 @@ number is getting stale.
 ## H. Net worth
 
 ### `get_net_worth`
-**Input:** `as_of?`
+**Input:** `as_of?` (today or earlier; a later date is refused, since
+balances are recorded figures and a later total would be a projection)
 **Returns:** assets and liabilities by account, total, and
 `excluded_accounts` — accounts with no balance within 62 days before `as_of`,
 listed explicitly so a missing account never silently deflates the total.
