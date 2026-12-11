@@ -23,7 +23,9 @@ export const ALIASES: readonly MerchantAlias[] = [...(aliasData.aliases as Merch
 
 /** Upper-cased description with processor prefixes, store numbers, location and reference noise removed. */
 export function cleanDescription(raw: string): string {
-  let s = raw.toUpperCase().replace(/\s+/g, ' ').trim();
+  // Accents folded (CAFÉ → CAFE): banks and card networks print the same merchant both ways, and one
+  // merchant must group as one. Œ/Æ have no decomposition and are kept.
+  let s = raw.toUpperCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ').trim();
 
   // 1. Processor prefixes (repeat: "POS SQ *X").
   for (let changed = true; changed; ) {

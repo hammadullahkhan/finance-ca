@@ -21,16 +21,18 @@ const KEYWORD_PRIORITY = 200;
 const ALIAS_PRIORITY = 300;
 
 const KEYWORDS: readonly [string, string, string][] = [
-  ['kw_payroll', '\\bPAYROLL\\b|\\bPAY DEPOSIT\\b|\\bDIRECT DEP', 'Payroll'],
-  ['kw_benefits', '\\bCHILD BENEFIT\\b|\\bCCB\\b|\\bGST ?CREDIT\\b|\\bCANADA CARBON\\b|\\bEI BENEFIT\\b', 'Benefits'],
-  ['kw_interest', '^INTEREST\\b|\\bINTEREST (PAID|CREDIT|CHARGE)', 'Interest'],
-  ['kw_fees', '\\bMONTHLY (ACCOUNT |PLAN )?FEE\\b|\\bSERVICE CHARGE\\b|\\bNSF\\b|\\bOVERDRAFT\\b|\\bANNUAL FEE\\b', 'Bank Fees'],
-  ['kw_cash', '\\bATM\\b|\\bABM\\b|\\bCASH WITHDRAWAL\\b', 'Cash Withdrawal'],
-  ['kw_card_payment', '\\b(VISA|MASTERCARD|MC|AMEX) PAYMENT\\b|\\bPAYMENT - THANK YOU\\b|\\bPAYMENT THANK YOU\\b|\\bPAYMENT RECEIVED\\b', 'Credit Card Payment'],
-  ['kw_transfer', '\\bTFR-(TO|FR)\\b|\\bTRANSFER (TO|FROM)\\b|\\bONLINE TRANSFER\\b', 'Transfers'],
-  ['kw_registered', '\\b(RRSP|TFSA|RESP|FHSA) (CONTRIB|DEPOSIT)', 'Investments'],
-  ['kw_mortgage', '\\bMORTGAGE\\b|\\bMTG\\b', 'Mortgage/Rent'],
-  ['kw_property_tax', '\\bPROPERTY TAX\\b|\\bPROP TAX\\b', 'Property Tax'],
+  // English, then French (Quebec exports). Accented letters appear as [EÉ] etc., and a pattern never
+  // puts \b right after an accented letter (\b is ASCII-only); descriptions are matched case-insensitively.
+  ['kw_payroll', '\\bPAYROLL\\b|\\bPAY DEPOSIT\\b|\\bDIRECT DEP|\\bPAIE\\b|\\bD[EÉ]P[OÔ]T DIRECT\\b|\\bSALAIRE\\b', 'Payroll'],
+  ['kw_benefits', '\\bCHILD BENEFIT\\b|\\bCCB\\b|\\bGST ?CREDIT\\b|\\bCANADA CARBON\\b|\\bEI BENEFIT\\b|\\bALLOCATION CANADIENNE POUR ENFANTS\\b|\\bCR[EÉ]DIT (POUR (LA )?)?(TPS|TVH)\\b|\\bASSURANCE[- ]EMPLOI\\b|\\bREMISE CANADIENNE SUR LE CARBONE\\b|\\bALLOCATION FAMILLE\\b', 'Benefits'],
+  ['kw_interest', '^INTEREST\\b|\\bINTEREST (PAID|CREDIT|CHARGE)|^INT[EÉ]R[EÊ]TS?\\b|\\bINT[EÉ]R[EÊ]TS? (CR[EÉ]DITEURS?|D[EÉ]BITEURS?|PAY[EÉ]S|GAGN[EÉ]S|SUR)', 'Interest'],
+  ['kw_fees', '\\bMONTHLY (ACCOUNT |PLAN )?FEE\\b|\\bSERVICE CHARGE\\b|\\bNSF\\b|\\bOVERDRAFT\\b|\\bANNUAL FEE\\b|\\bFRAIS (MENSUELS|ANNUELS|DE SERVICE|BANCAIRES|DE TENUE DE COMPTE|DE TRANSACTION|DU PLAN|DE D[EÉ]COUVERT)|\\bPROVISION INSUFFISANTE\\b', 'Bank Fees'],
+  ['kw_cash', '\\bATM\\b|\\bABM\\b|\\bCASH WITHDRAWAL\\b|\\bGAB\\b|\\bGUICHET AUTOMATIQUE\\b|\\bRETRAIT (AU GUICHET|D.ARGENT|EN ESP[EÈ]CES)', 'Cash Withdrawal'],
+  ['kw_card_payment', '\\b(VISA|MASTERCARD|MC|AMEX) PAYMENT\\b|\\bPAYMENT - THANK YOU\\b|\\bPAYMENT THANK YOU\\b|\\bPAYMENT RECEIVED\\b|\\bPAIEMENT (VISA|MASTERCARD|MC|AMEX|CARTE DE CR[EÉ]DIT)\\b|\\bPAIEMENT -? ?MERCI\\b|\\bPAIEMENT RE[CÇ]U\\b', 'Credit Card Payment'],
+  ['kw_transfer', '\\bTFR-(TO|FR)\\b|\\bTRANSFER (TO|FROM)\\b|\\bONLINE TRANSFER\\b|\\bVIREMENT (ENTRE COMPTES|EN LIGNE|[AÀ] |DE |DU |AU |VERS )|\\bTRANSFERT (ENTRE COMPTES|[AÀ] |DE |DU |AU )', 'Transfers'],
+  ['kw_registered', '\\b(RRSP|TFSA|RESP|FHSA) (CONTRIB|DEPOSIT)|\\bCOTISATION (AU |[AÀ] )?(REER|CELI|REEE|CELIAPP)\\b|\\b(REER|CELI|REEE|CELIAPP) (COTIS|D[EÉ]P[OÔ]T)', 'Investments'],
+  ['kw_mortgage', '\\bMORTGAGE\\b|\\bMTG\\b|\\bHYPOTH[EÉ]', 'Mortgage/Rent'],
+  ['kw_property_tax', '\\bPROPERTY TAX\\b|\\bPROP TAX\\b|\\bTAXES? MUNICIPALES?\\b|\\bTAXES? FONCI[EÈ]RES?\\b|\\bIMP[OÔ]TS? FONCIERS?\\b', 'Property Tax'],
   // Health (sensitive: the merchant is withheld). A miss shows the merchant, so these lean wide;
   // French forms included. A pattern never ends with \\b after an accented letter (\\b is ASCII-only).
   ['kw_pharmacy', '\\bPHARMAC(Y|IE|IST)\\b|\\bDRUG ?(STORE|MART)\\b|\\bAPOTHECARY\\b', 'Pharmacy'],

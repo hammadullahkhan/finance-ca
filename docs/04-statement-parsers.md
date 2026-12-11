@@ -234,6 +234,13 @@ match `METROLINX`), and the longest match wins. An entry with a `category`
 becomes a default rule (priority 300); keyword defaults are priority 200 and
 user rules 100, so the user always wins.
 
+Every keyword default carries its French form (PAIEMENT VISA, VIREMENT ENTRE
+COMPTES, DÉPÔT DIRECT, FRAIS MENSUELS, INTÉRÊTS, ...): a missed card payment or
+transfer is counted as spending. An Interac e-transfer (VIREMENT INTERAC) is a
+payment to someone else and is deliberately not a transfer. Cleaning folds
+accents (CAFÉ → CAFE), so a merchant printed both ways is one merchant; an
+alias can give the accented display name.
+
 The health keywords (pharmacy, dental, vision, practitioners; English and
 Quebec French) lean wide on purpose: a health charge they miss is shown with
 its merchant, while a false match only hides one. When a new version changes
