@@ -21,11 +21,16 @@ const PREFIXES = [...aliasData.processor_prefixes].sort((a, b) => b.length - a.l
 const CITIES = [...aliasData.cities].sort((a, b) => b.length - a.length);
 export const ALIASES: readonly MerchantAlias[] = [...(aliasData.aliases as MerchantAlias[])].sort((a, b) => b.match.length - a.match.length);
 
+/** Upper case with accents removed (CAFÉ → CAFE): how merchants, merchant rules and merchant filters compare text. */
+export function foldText(s: string): string {
+  return s.toUpperCase().normalize('NFD').replace(/\p{M}/gu, '');
+}
+
 /** Upper-cased description with processor prefixes, store numbers, location and reference noise removed. */
 export function cleanDescription(raw: string): string {
   // Accents folded (CAFÉ → CAFE): banks and card networks print the same merchant both ways, and one
   // merchant must group as one. Œ/Æ have no decomposition and are kept.
-  let s = raw.toUpperCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ').trim();
+  let s = foldText(raw).replace(/\s+/g, ' ').trim();
 
   // 1. Processor prefixes (repeat: "POS SQ *X").
   for (let changed = true; changed; ) {

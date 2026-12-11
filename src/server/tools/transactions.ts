@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { defineTool } from '../tool.js';
 import { addRange, categoryListInput, centsInput, idListInput, textInput, coverageWarning, display, expandCategories, rangeInput, sensitiveInput, SENSITIVE_SQL, TXN_FROM, Where } from './shared.js';
+import { foldText } from '../../categorize/merchants.js';
 
 interface Row {
   id: string;
@@ -55,7 +56,8 @@ export const queryTransactionsTool = defineTool({
       // A text filter must never match a redacted row, or it could be used to probe for one (doc 06 §3.1).
       if (redactAll) w.add('0 = 1');
       else {
-        w.add(`INSTR(UPPER(COALESCE(t.merchant, t.raw_description)), UPPER(?)) > 0`, a.merchant_contains);
+        // Merchants are stored accent-folded, so the search text is folded the same way (Café finds Cafe Depot).
+        w.add(`INSTR(UPPER(COALESCE(t.merchant, t.raw_description)), ?) > 0`, foldText(a.merchant_contains));
         if (!a.include_sensitive_detail) w.add(`${SENSITIVE_SQL} = 0`);
       }
     }

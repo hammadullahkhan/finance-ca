@@ -70,3 +70,15 @@ describe('French bank wording', () => {
     expect(normalizeMerchant('CAFÉ DÉPÔT MONTRÉAL QC')).toBe('Cafe Depot');
   });
 });
+
+describe('accented text in rules and filters', () => {
+  it('a merchant rule or filter written with accents matches the folded merchant', async () => {
+    const h = await createHarness();
+    const csv = '11/02/2026,CAFÉ DÉPÔT MONTRÉAL QC,4.50,,995.50\n11/03/2026,CAFE DEPOT MONTREAL QC,4.75,,990.75\n';
+    await h.call('ingest_statement', { path: h.putStatement('td.csv', csv), bank: 'TD', format: 'chequing_csv' });
+    const r = (await h.call('set_category_rule', { match_type: 'merchant_exact', pattern: 'Café Dépôt', category: 'Dining' })) as { transactions_affected: number };
+    expect(r.transactions_affected).toBe(2);
+    const q = (await h.call('query_transactions', { from: '2026-11-01', to: '2026-11-30', merchant_contains: 'café' })) as { returned: number };
+    expect(q.returned).toBe(2);
+  });
+});

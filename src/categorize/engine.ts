@@ -5,7 +5,7 @@
  */
 import type { Clock, DB } from '../store/db.js';
 import { DEFAULT_RULES, USER_RULE_PRIORITY } from './default-rules.js';
-import { normalizeMerchant } from './merchants.js';
+import { foldText, normalizeMerchant } from './merchants.js';
 import { linearMatcher } from './safe-regex.js';
 import { logError } from '../log.js';
 
@@ -32,7 +32,8 @@ interface RuleRow {
 }
 
 interface CompiledRule extends RuleRow {
-  test: (merchant: string | null, raw: string) => boolean;
+  /** `folded`: foldText(merchant ?? raw), computed once per description rather than once per rule. */
+  test: (merchant: string | null, raw: string, folded: string) => boolean;
 }
 
 export class RuleError extends Error {
@@ -40,12 +41,12 @@ export class RuleError extends Error {
 }
 
 export function compileRule(r: RuleRow): CompiledRule {
-  const p = r.pattern.toUpperCase();
+  const p = foldText(r.pattern);
   switch (r.match_type) {
     case 'merchant_exact':
-      return { ...r, test: (m) => m !== null && m.toUpperCase() === p };
+      return { ...r, test: (m, _raw, folded) => m !== null && folded === p };
     case 'merchant_contains':
-      return { ...r, test: (m, raw) => (m ?? raw).toUpperCase().includes(p) };
+      return { ...r, test: (_m, _raw, folded) => folded.includes(p) };
     case 'description_regex': {
       // The shipped defaults are our own fixed patterns (literal alternations, no nested
       // quantifiers), so they use the faster backtracking engine; only patterns from
@@ -91,7 +92,8 @@ export class Categorizer {
 
   categorize(raw: string): Enrichment {
     const merchant = normalizeMerchant(raw);
-    const rule = this.rules.find((r) => r.test(merchant, raw));
+    const folded = foldText(merchant ?? raw);
+    const rule = this.rules.find((r) => r.test(merchant, raw, folded));
     if (!rule) return { ...NO_ENRICHMENT, merchant };
     const transfer = this.transferCategories.has(rule.category);
     return {
