@@ -192,8 +192,10 @@ $4.50 coffees at the same shop on the same day are two real transactions, not
 a duplicate). It is the 0-based index of this exact tuple **within its source
 statement**, which makes it stable across re-ingests of the same file.
 
-`normalize()` strips whitespace runs, uppercases, and removes trailing
-reference numbers that some banks vary between exports.
+`normalize()` applies Unicode NFC (an accented letter written as one
+character or as a letter plus a combining accent is the same text), strips
+whitespace runs, uppercases, and removes trailing reference numbers that some
+banks vary between exports. Stored descriptions are NFC too.
 
 ### Known limitation
 

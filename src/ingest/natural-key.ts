@@ -4,12 +4,14 @@ import type { ParsedRow } from './types.js';
 export const sha256 = (data: string | Buffer): string => createHash('sha256').update(data).digest('hex');
 
 /**
- * normalize() from doc 03 "The natural key": uppercase, collapse whitespace,
+ * normalize() from doc 03 "The natural key": Unicode NFC (É as one character
+ * or as E + combining accent is the same text), uppercase, collapse whitespace,
  * and drop a trailing reference number (a run of 6+ digits, optionally
  * prefixed REF / REF# / #) that some banks vary between exports.
  */
 export function normalizeDescription(raw: string): string {
   return raw
+    .normalize('NFC')
     .toUpperCase()
     .replace(/\s+/g, ' ')
     .trim()

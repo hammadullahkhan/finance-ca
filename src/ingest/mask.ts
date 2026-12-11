@@ -18,7 +18,9 @@ export function maskLongNumbers(text: string): string {
 export function maskParseResult(r: ParseResult): ParseResult {
   return {
     ...r,
-    rows: r.rows.map((row) => ({ ...row, rawDescription: maskLongNumbers(row.rawDescription) })),
+    // NFC as well: "É" as one character or as E + combining accent (some exports, macOS) is stored one way,
+    // so the same row from two files has one natural key and one stored text.
+    rows: r.rows.map((row) => ({ ...row, rawDescription: maskLongNumbers(row.rawDescription.normalize('NFC')) })),
     failedRows: r.failedRows.map((f) => ({ ...f, raw: maskLongNumbers(f.raw), reason: maskLongNumbers(f.reason) })),
     warnings: r.warnings.map((w) => ({ ...w, message: maskLongNumbers(w.message) })),
   };
