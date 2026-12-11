@@ -148,6 +148,12 @@ stored, so its hash is not recorded and the same file can be ingested again
 once it is readable. A statement with no transactions and no failed rows is
 stored: it still covers its period.
 
+**Rows dated after today.** A statement holds no future transactions, so a
+row dated more than one day after today (local date; one day for a bank a time
+zone ahead) means a misread date. The file is refused with the count, the
+first such date and its line, and nothing is stored: kept, the row would
+stretch the period over months that have not happened and hide their gaps.
+
 **Same account in another format.** A CSV with no account number and an OFX
 with the last 4 digits of the same account become two accounts, and their
 natural keys differ (descriptions are printed differently), so every row would

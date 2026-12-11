@@ -19,6 +19,7 @@ import { sumCents } from '../money.js';
 import type { DateRange, Institution, StatementFormat } from '../types.js';
 import { naturalKeys, sha256 } from './natural-key.js';
 import { boundParseResult, MAX_FAILED_ROWS_KEPT } from './bounds.js';
+import { addDays, localDate } from './dates.js';
 import { maskParseResult } from './mask.js';
 import { monthEndBalances } from './month-ends.js';
 import { resolveStatementPath } from './paths.js';
@@ -201,6 +202,21 @@ export async function ingestStatement(
         const reasons = [...new Set(parsed.failedRows.map((f) => f.reason.replace(/"(?:[^"\\]|\\.)*"/g, '(text withheld)')))].slice(0, 3);
         throw new IngestError(
           `${parser.id} could not read any row of ${basename(input.filename)} (${String(parsed.failedRows.length)} failed; for example: ${reasons.join('; ')}). Nothing was stored, so the file can be ingested again once it is readable (another bank or format?).`,
+        );
+      }
+
+      // A statement holds no transactions after the day it was downloaded. A later date means one was misread
+      // (day and month swapped, a two-digit year) and, stored, it would stretch the period over months that have not
+      // happened, so coverage would hide their gaps. One day of slack: the bank's clock may be a time zone ahead.
+      const latestAllowed = addDays(localDate(ctx.clock()), 1);
+      const future = parsed.rows.filter((r) => r.txnDate > latestAllowed || (r.postedDate !== undefined && r.postedDate > latestAllowed));
+      if (future.length > 0) {
+        const first = future[0];
+        const when = first ? (first.txnDate > latestAllowed ? first.txnDate : (first.postedDate ?? first.txnDate)) : '';
+        throw new IngestError(
+          `${String(future.length)} row(s) of ${basename(input.filename)} are dated after today (${localDate(ctx.clock())}), for example ${when}` +
+            `${first?.line !== undefined ? ` on line ${String(first.line)}` : ''}. A statement holds no future transactions, so a date was ` +
+            'probably misread (day and month swapped?). Nothing was stored.',
         );
       }
 

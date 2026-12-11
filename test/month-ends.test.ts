@@ -4,6 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { monthEndBalances } from '../src/ingest/month-ends.js';
 import { createHarness } from './helpers/harness.js';
 
+// Synthetic rows run to the end of December 2026; ingest refuses rows dated after its today.
+const AFTER_FIXTURES = (): string => '2027-01-15T00:00:00.000Z';
+
 describe('monthEndBalances', () => {
   const rows = [
     { txnDate: '2026-10-15', amountCents: -1000 },
@@ -32,7 +35,7 @@ describe('monthEndBalances', () => {
 
 describe('get_balance_history with month ends', () => {
   it('a reconciling two-month TD export gives the derived month end and the closing balance; replacing the batch removes both', async () => {
-    const h = await createHarness();
+    const h = await createHarness({}, { clock: AFTER_FIXTURES });
     const fixture = readFileSync(join(import.meta.dirname, 'fixtures', 'td-chequing-csv', 'edge-year-rollover-newest-first.csv'));
     const r = (await h.call('ingest_statement', { path: h.putStatement('td.csv', fixture), bank: 'TD', format: 'chequing_csv' })) as {
       status: string;

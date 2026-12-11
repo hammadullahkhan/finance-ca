@@ -14,6 +14,9 @@ import { describe, expect, it } from 'vitest';
 import { isoDate } from '../src/ingest/dates.js';
 import { createHarness } from './helpers/harness.js';
 
+// Synthetic rows run to the end of December 2026; ingest refuses rows dated after its today.
+const AFTER_FIXTURES = (): string => '2027-01-15T00:00:00.000Z';
+
 type Table = string[][];
 type Transform = { name: string; table?: (t: Table) => Table; text?: (s: string) => string; encode?: (s: string) => Buffer };
 
@@ -70,7 +73,7 @@ for (const dir of ['td-chequing-csv', 'td-credit-card-csv', ...readdirSync('test
 describe.each(fixtures)('$file', ({ file, text }) => {
   it.each(COMBOS.map((c) => [c.join(' + '), c]))('%s adds nothing', async (_label, names) => {
     const chain = (names as string[]).map((n) => TRANSFORMS.find((t) => t.name === n) ?? (() => { throw new Error(n); })());
-    const h = await createHarness();
+    const h = await createHarness({}, { clock: AFTER_FIXTURES });
     const name = file.replace(/[\\/]/g, '-');
     const first = (await h.call('ingest_statement', { path: h.putStatement(name, text) })) as Record<string, unknown>;
     if (first['status'] !== 'ok') return; // not detectable without bank/format: covered by the parser tests
@@ -98,7 +101,7 @@ function applyText(original: string, names: string[]): Buffer {
 
 describe.each(ofxFixtures)('ofx/$file', ({ file, text }) => {
   it.each(OFX_COMBOS.map((c) => [c.join(' + '), c]))('%s adds nothing', async (_label, names) => {
-    const h = await createHarness();
+    const h = await createHarness({}, { clock: AFTER_FIXTURES });
     const first = (await h.call('ingest_statement', { path: h.putStatement(file, text) })) as Record<string, unknown>;
     expect(first['status']).toBe('ok');
     const before = h.ctx.db.prepare('SELECT COUNT(*) FROM transactions').pluck().get();
