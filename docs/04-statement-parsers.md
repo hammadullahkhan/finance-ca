@@ -77,7 +77,8 @@ A parser **must**:
   French ones where unambiguous ("12,34", "1 234,56", "12,34 $"; a comma with
   exactly two digits after it, in text with no period). Anything else is
   refused by `parseCents`, never guessed
-- Read text with `decodeText()` (`parsers/shared/decode.ts`): UTF-8 when the
+- Read text with `decodeText()` (`parsers/shared/decode.ts`): UTF-16 when a
+  UTF-16 byte-order mark says so; UTF-8 when the
   bytes are valid UTF-8 (a byte-order mark is dropped), otherwise Windows-1252,
   which Excel on Windows and French exports use. The same rows in any of these
   encodings give the same descriptions and natural keys

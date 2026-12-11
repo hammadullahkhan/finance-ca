@@ -10,6 +10,10 @@ const cp1252 = new TextDecoder('windows-1252');
 
 /** `partial`: the bytes are a prefix (sniffing), so a multi-byte character cut at the end is not an error. */
 export function decodeText(bytes: Uint8Array, opts: { partial?: boolean } = {}): string {
+  // UTF-16 (Excel's "Unicode" save) announces itself with a byte-order mark. Its ASCII bytes alternate with
+  // zero bytes, which are valid UTF-8, so without this check it would decode to garbage instead of failing.
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
   try {
     // A new decoder each time: a streaming decode leaves the cut character's bytes behind in it.
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes, { stream: opts.partial === true });

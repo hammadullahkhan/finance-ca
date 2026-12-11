@@ -1,6 +1,7 @@
 /**
- * CSV exports arrive as UTF-8, UTF-8 with a byte-order mark, or Windows-1252
- * (Excel on Windows, French exports). All three must give the same rows: same
+ * CSV exports arrive as UTF-8, UTF-8 with a byte-order mark, Windows-1252
+ * (Excel on Windows, French exports) or UTF-16 with a byte-order mark (Excel's
+ * "Unicode" save). All three must give the same rows: same
  * description text, same category, same natural key (so re-downloading the same
  * period in another encoding is a duplicate, not new rows).
  */
@@ -17,6 +18,8 @@ const ENCODINGS: [string, (s: string) => Buffer][] = [
   ['utf-8', (s) => Buffer.from(s, 'utf8')],
   ['utf-8 with BOM', (s) => Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(s, 'utf8')])],
   ['windows-1252', (s) => Buffer.from(s, 'latin1')], // latin1 = 1252 for these letters
+  ['utf-16le with BOM', (s) => Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(s, 'utf16le')])],
+  ['utf-16be with BOM', (s) => Buffer.from([0xfe, 0xff, ...Buffer.from(s, 'utf16le').swap16()])],
 ];
 
 async function rows(name: string, bytes: Buffer, bank: string): Promise<unknown[]> {
@@ -33,6 +36,8 @@ describe('CSV text encodings', () => {
       expect(JSON.stringify(got[0])).toContain('CAFÉ DÉPÔT');
       expect(got[1]).toEqual(got[0]);
       expect(got[2]).toEqual(got[0]);
+      expect(got[3]).toEqual(got[0]);
+      expect(got[4]).toEqual(got[0]);
     });
   }
 
