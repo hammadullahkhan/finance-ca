@@ -71,8 +71,12 @@ export const RrspRulesSchema = z
   .object({
     dollar_limit_cents: cents,
     earned_income_percent: percent,
-    /** Contributions in the first N days of a year may be deducted against the previous year. */
-    deduction_window_days: z.number().int().positive(),
+    /**
+     * Last day of this year on which a contribution still counts for the previous
+     * tax year, as CRA publishes it. A date, not "60 days": CRA moves it when the
+     * 60th day is a weekend (2025 tax year: March 2, 2026).
+     */
+    prior_year_contribution_deadline: isoDate,
   })
   .strict();
 
@@ -161,7 +165,11 @@ export const RulesDataSchema = z
       .strict()
       .optional(),
   })
-  .strict();
+  .strict()
+  .refine((d) => d.registered.rrsp === undefined || d.registered.rrsp.prior_year_contribution_deadline.startsWith(`${d.tax_year}-`), {
+    message: 'registered.rrsp.prior_year_contribution_deadline must fall in tax_year (it ends the previous year\'s contribution window)',
+    path: ['registered', 'rrsp', 'prior_year_contribution_deadline'],
+  });
 
 export type RulesData = z.infer<typeof RulesDataSchema>;
 export type RespRules = z.infer<typeof RespRulesSchema>;

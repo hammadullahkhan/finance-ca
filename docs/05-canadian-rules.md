@@ -91,9 +91,12 @@ Computed: contributions observed year-to-date, deduction room remaining against
 the user-supplied CRA figure, and the marginal tax effect of an additional
 contribution (via `estimate_tax`).
 
-Must handle: the first-60-days-of-the-year rule, where a contribution can be
-deducted against either tax year. Contributions in Jan/Feb are returned with
-`attributable_to_years: [prev, current]` rather than being assigned silently.
+Must handle: the early-year deadline, where a contribution can be deducted
+against either tax year. It is CRA's published date, stored per year as
+`prior_year_contribution_deadline` — not a 60-day count, since CRA moves it
+when day 60 is a weekend (2025 tax year: March 2, 2026). Contributions up to
+it are returned with `attributable_to_years: [prev, current]` rather than
+being assigned silently.
 
 ### 2.3 TFSA
 

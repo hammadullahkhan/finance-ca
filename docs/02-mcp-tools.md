@@ -422,8 +422,8 @@ Also returned: `observed` (each contribution/withdrawal seen, from the
 registered account's own statements or from another account's description
 naming the plan; a pair seen from both sides counts once), `over_contributed`,
 `recontribution` (TFSA: `{ amount_cents, available_on }`, the January 1 after
-a withdrawal) and `notes`. RRSP contributions in the data file's
-`deduction_window_days` carry `attributable_to_years`. TFSA and FHSA figures
+a withdrawal) and `notes`. RRSP contributions up to the data file's
+`prior_year_contribution_deadline` (CRA's published date) carry `attributable_to_years`. TFSA and FHSA figures
 are room on January 1 of the as_of year and are walked forward year by year;
 RRSP room is only computed for the year of the CRA figure.
 

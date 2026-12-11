@@ -161,7 +161,7 @@ describe('get_registered_room — RRSP and FHSA', () => {
     const h = await harness();
     account(h, 'rrsp1', 'rrsp');
     await facts(h, 'rrsp1', { cra_reported_room_cents: 1500000 }, '2026-04-15');
-    txn(h, 'rrsp1', '2026-02-10', 300000, 'CONTRIBUTION'); // day 40 of 2026: inside the 60-day window
+    txn(h, 'rrsp1', '2026-02-10', 300000, 'CONTRIBUTION'); // before the 2025-year deadline
     txn(h, 'rrsp1', '2026-06-01', 400000, 'CONTRIBUTION');
     const r = (await h.call('get_registered_room', { account_type: 'rrsp', tax_year: 2026 })) as {
       room_remaining_cents: number;
@@ -176,6 +176,22 @@ describe('get_registered_room — RRSP and FHSA', () => {
     ]);
     const other = (await h.call('get_registered_room', { account_type: 'rrsp', tax_year: 2025 })) as Record<string, unknown>;
     expect(other).toMatchObject({ room_remaining_cents: null, requires_user_input: ['cra_reported_room_cents for 2025'] });
+  });
+
+  it('RRSP: the prior-year deadline is CRA\'s published date, not 60 days (day 60 of 2026 is a Sunday)', async () => {
+    // CRA, important dates for individuals (2025 taxes): "March 2, 2026: Deadline to contribute to an RRSP"
+    // https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/important-dates-individuals.html (retrieved 2026-12-10)
+    const h = await harness();
+    account(h, 'rrsp1', 'rrsp');
+    txn(h, 'rrsp1', '2026-03-01', 10000, 'CONTRIBUTION'); // day 60
+    txn(h, 'rrsp1', '2026-03-02', 10000, 'CONTRIBUTION'); // day 61, still the deadline
+    txn(h, 'rrsp1', '2026-03-03', 10000, 'CONTRIBUTION');
+    const r = (await h.call('get_registered_room', { account_type: 'rrsp', tax_year: 2026 })) as { observed: { date: string; attributable_to_years?: number[] }[] };
+    expect(r.observed.map((o) => [o.date, o.attributable_to_years ?? null])).toEqual([
+      ['2026-03-01', [2025, 2026]],
+      ['2026-03-02', [2025, 2026]],
+      ['2026-03-03', null],
+    ]);
   });
 
   it('FHSA: unused room carries forward up to the cap; withdrawals do not restore room', async () => {

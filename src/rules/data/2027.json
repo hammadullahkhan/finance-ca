@@ -1,6 +1,6 @@
 {
   "tax_year": 2027,
-  "data_version": "2027.1",
+  "data_version": "2027.2",
   "status": "verified",
   "retrieved_from": "canada.ca (CRA and ESDC pages listed in sources)",
   "retrieved_on": "2026-12-10",
@@ -22,7 +22,7 @@
       "retrieved_on": "2026-12-10"
     },
     {
-      "topic": "RRSP: 18% of previous-year earned income; contributions in the first 60 days of the next year count",
+      "topic": "RRSP: 18% of previous-year earned income; contributions for the 2026 return accepted until March 1, 2027 (prior_year_contribution_deadline)",
       "url": "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/rrsps-related-plans/contributing-a-rrsp-prpp/contributions-affect-your-rrsp-prpp-deduction-limit.html",
       "retrieved_on": "2026-12-10"
     },
@@ -51,7 +51,7 @@
     "rrsp": {
       "dollar_limit_cents": 3539000,
       "earned_income_percent": 18,
-      "deduction_window_days": 60
+      "prior_year_contribution_deadline": "2027-03-01"
     },
     "tfsa": {
       "annual_limit_cents": 750000

@@ -5,7 +5,9 @@
  */
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { loadRules, rulesMeta } from '../src/rules/loader.js';
+import { RulesDataSchema } from '../src/rules/schema.js';
 import { estimate } from '../src/rules/tax.js';
 
 const registry = loadRules(join(import.meta.dirname, '..', 'src', 'rules', 'data'));
@@ -17,6 +19,15 @@ describe('rules data 2026', () => {
     expect(rulesMeta(registry, 2026)).toMatchObject({ rules_data_status: 'verified', rules_data_problems: [] });
     expect(data?.sources.length).toBeGreaterThan(0);
     for (const s of [...(data?.sources ?? []), ...(data?.deductions ?? [])]) expect(s.url).toMatch(/^https:\/\/www\.canada\.ca\//);
+  });
+
+  it('RRSP: the 2025-year contribution deadline is CRA\'s published March 2, 2026, not day 60 (a Sunday)', () => {
+    // https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/important-dates-individuals.html (retrieved 2026-12-10)
+    expect(data?.registered.rrsp?.prior_year_contribution_deadline).toBe('2026-03-02');
+    expect(registry.get(2027)?.registered.rrsp?.prior_year_contribution_deadline).toBe('2027-03-01');
+    const raw = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'src', 'rules', 'data', '2026.json'), 'utf8')) as { registered: { rrsp: Record<string, unknown> } };
+    raw.registered.rrsp['prior_year_contribution_deadline'] = '2027-03-01'; // the wrong year's deadline
+    expect(RulesDataSchema.safeParse(raw).success).toBe(false);
   });
 
   it('worked example: $100,000 employment income, Ontario, 2026', () => {

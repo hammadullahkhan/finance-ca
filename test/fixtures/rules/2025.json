@@ -10,7 +10,7 @@
     "rrsp": {
       "dollar_limit_cents": 3000000,
       "earned_income_percent": 18,
-      "deduction_window_days": 60
+      "prior_year_contribution_deadline": "2025-03-03"
     },
     "tfsa": {
       "annual_limit_cents": 600000

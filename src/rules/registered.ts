@@ -76,10 +76,10 @@ export function computeRoom(db: DB, rules: RulesRegistry, kind: RoomKind, taxYea
   if (kind === 'rrsp') {
     result.annual_limit_cents = data?.registered.rrsp?.dollar_limit_cents ?? null;
     result.earned_income_percent = data?.registered.rrsp?.earned_income_percent ?? null;
-    const window = data?.registered.rrsp?.deduction_window_days;
-    // Contributions early in a year may be deducted against either year: say so, never pick one.
+    const deadline = data?.registered.rrsp?.prior_year_contribution_deadline;
+    // Contributions up to CRA's published deadline may be deducted against either year: say so, never pick one.
     result.observed = inYear.map((o) =>
-      o.type === 'contribution' && window !== undefined && daysBetween(jan1(yearOf(o.date)), o.date) < window
+      o.type === 'contribution' && deadline !== undefined && o.date <= deadline
         ? { ...o, attributable_to_years: [yearOf(o.date) - 1, yearOf(o.date)] }
         : o,
     );

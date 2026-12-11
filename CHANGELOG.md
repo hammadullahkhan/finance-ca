@@ -30,6 +30,9 @@ contract a major. Parser output changes also bump that parser's `version`.
   response, same content.
 
 ### Fixed
+- RRSP early-year attribution counted 60 days, but CRA publishes a date and moves it off weekends: a
+  contribution on March 2, 2026 (the 2025-year deadline) lost `attributable_to_years`. Rules data now
+  holds `prior_year_contribution_deadline` per year, sourced from canada.ca (data 2026.2, 2027.2).
 - `get_uncategorized` listed tied groups and sample descriptions in the order rows were ingested;
   ties now sort by merchant and description. Spending summary, bills and overlapping-batch lookups
   gained explicit final tie-breaks.
