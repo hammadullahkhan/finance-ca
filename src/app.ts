@@ -1,5 +1,7 @@
+import { refreshRecurring } from './analysis/recurring.js';
 import { seedDefaultRules } from './categorize/engine.js';
 import { recategorizeAll } from './categorize/recategorize.js';
+import { detectTransfers } from './categorize/transfers.js';
 import { loadConfig } from './config.js';
 import { loadRules } from './rules/loader.js';
 import type { AppContext } from './server/context.js';
@@ -12,9 +14,15 @@ export function createApp(home: string, opts: { clock?: Clock; dbPath?: string; 
   const clock = opts.clock ?? systemClock;
   const db = openDatabase(opts.dbPath ?? config.dbPath);
   seedDefaultCategories(db, clock);
-  // New or changed default rules (a newer version) re-derive stored categories, so a health
-  // charge stored before its rule existed is redacted without the user running recategorize.
-  if (seedDefaultRules(db, clock)) recategorizeAll(db, { dryRun: false });
+  // New or changed default rules (a newer version) re-derive everything an applied recategorize
+  // does: categories, transfer pairs (which need a transfer category) and recurring charges (which
+  // store their rows' category). So a health charge stored before its rule existed is redacted
+  // everywhere without the user running recategorize.
+  if (seedDefaultRules(db, clock)) {
+    recategorizeAll(db, { dryRun: false });
+    detectTransfers(db);
+    refreshRecurring(db, clock);
+  }
   applySensitiveCategories(db, config.settings.sensitive_categories);
   const rules = loadRules(opts.rulesDir);
   for (const p of rules.problems) console.error(`rules data ${p.file} not loaded: ${p.error}`);

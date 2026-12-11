@@ -237,8 +237,10 @@ user rules 100, so the user always wins.
 The health keywords (pharmacy, dental, vision, practitioners; English and
 Quebec French) lean wide on purpose: a health charge they miss is shown with
 its merchant, while a false match only hides one. When a new version changes
-the default rules, the server re-derives every stored category at startup,
-so rows stored before a rule existed are redacted without `recategorize`.
+the default rules, the server does at startup what an applied `recategorize`
+does (categories, transfer pairs, recurring charges), so rows stored before a
+rule existed are redacted everywhere without the user running it. At 60,000
+rows this takes about 1 s, once per upgrade; an unchanged start takes ~10 ms.
 
 ## 6. Testing requirements
 
