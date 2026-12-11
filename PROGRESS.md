@@ -91,6 +91,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.27 Order sweep extended to every read tool's output (23 calls plus per-account history and per-batch reports) and `test/tie-order.test.ts` (all-ties data). Found: get_uncategorized ordered ties by ingest order — fixed; explicit final tie-breaks added to spending summary, bills and findOverlappingBatches
 - [x] 5.28 Calendar-edge review. Date helpers are integer day numbers with month-end clamping (fine). Found: RRSP "60 days" window was wrong when day 60 is a weekend — CRA's published 2025-year deadline is March 2, 2026. Replaced by `prior_year_contribution_deadline` dates from canada.ca (important-dates page; contributions page for March 1, 2027); schema checks the date falls in its year. **3.2 spot-check: please include these two dates**
 - [x] 5.29 `test/calendar-edges.test.ts`: Dec 2027–Mar 2028 export — month ends on Dec 31/Jan 31/Feb 29, Q4/Q1 and year splits, no coverage gap across the year, a charge on the 31st/29th detected as monthly. Passed first time
+- [x] 5.30 Path-safety review: links (junction, file symlink) out of statements/ are refused and not listed (already so; now tested). Fixed: existence probe via "not found" vs "outside", and false rejection of `..name` files
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user

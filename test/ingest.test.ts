@@ -1,4 +1,4 @@
-import { readFileSync, truncateSync } from 'node:fs';
+import { mkdirSync, readFileSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ingestStatement, type IngestResult } from '../src/ingest/pipeline.js';
@@ -216,6 +216,42 @@ describe('ingest_statement', () => {
       const h = await createHarness();
       h.putStatement('chequing-a.csv', typical);
       expect(await h.callError('ingest_statement', { path: p })).toMatch(/outside the statements directory|not found/);
+    });
+
+    it('gives the same answer for a missing and an existing file outside, so existence cannot be probed', async () => {
+      const h = await createHarness();
+      h.putStatement('chequing-a.csv', typical);
+      const real = await h.callError('ingest_statement', { path: 'config/settings.json' });
+      const missing = await h.callError('ingest_statement', { path: 'config/no-such-file.json' });
+      expect(real).toMatch(/outside the statements directory/);
+      expect(missing).toMatch(/outside the statements directory/);
+      expect(await h.callError('ingest_statement', { path: 'statements/no-such.csv' })).toMatch(/file not found/);
+    });
+
+    it('accepts a file whose name starts with two dots', async () => {
+      const h = await createHarness();
+      const path = h.putStatement('..chequing-2026-11.csv', typical);
+      expect(((await h.call('ingest_statement', { path, bank: 'TD', format: 'chequing_csv' })) as IngestResult).status).toBe('ok');
+    });
+
+    it('a link inside statements/ pointing outside is neither listed nor ingested', async () => {
+      const h = await createHarness();
+      const home = h.ctx.config.home;
+      const outsideDir = join(home, 'config');
+      writeFileSync(join(outsideDir, 'secret.csv'), typical);
+      mkdirSync(join(home, 'statements'), { recursive: true });
+      // A directory junction needs no privilege on Windows; a file symlink may, so it is tried and skipped if refused.
+      symlinkSync(outsideDir, join(home, 'statements', 'linked-dir'), 'junction');
+      let fileLink = true;
+      try {
+        symlinkSync(join(outsideDir, 'secret.csv'), join(home, 'statements', 'linked.csv'), 'file');
+      } catch {
+        fileLink = false;
+      }
+      expect(await h.callError('ingest_statement', { path: 'statements/linked-dir/secret.csv' })).toMatch(/outside the statements directory/);
+      if (fileLink) expect(await h.callError('ingest_statement', { path: 'statements/linked.csv' })).toMatch(/outside the statements directory/);
+      const pending = (await h.call('list_pending_statements')) as { pending: { path: string }[] };
+      expect(pending.pending.map((p) => p.path)).toEqual([]);
     });
 
     it('refuses a folder with a plain message', async () => {

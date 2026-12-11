@@ -117,7 +117,7 @@ is gratuitous.
 
 | Rule | Enforcement |
 |---|---|
-| `ingest_statement` accepts paths **only** within the configured statements directory | Path resolution + prefix check after `realpath`, rejecting `..` traversal and symlinks pointing outside |
+| `ingest_statement` accepts paths **only** within the configured statements directory | Path resolution + prefix check after `realpath`, rejecting `..` traversal and symlinks or junctions pointing outside. A missing path outside the directory gets the same "outside" error as an existing one, so errors cannot reveal which files exist elsewhere. `list_pending_statements` does not follow links |
 | The server never writes outside `data/` and `config/` | Repository-layer assertion |
 | `data/`, `statements/`, `config/`, `*.db`, `*.pdf`, `*.csv`, `*.ofx` are gitignored | `.gitignore`, committed before any data exists. Only exceptions: `test/fixtures/**`, `config/*.example.json`, and `src/rules/data/` (public rules figures from canada.ca, `*.json` + README only, enforced by the hook) |
 | No secret or credential is read from anywhere | There are none — the project has no credentials by design |
