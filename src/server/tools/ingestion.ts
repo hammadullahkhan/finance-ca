@@ -21,8 +21,13 @@ export const ingestStatementTool = defineTool({
     'twice is a no-op (status "already_ingested"). Returns counts, the statement period, opening/closing balances and ' +
     '`balance_reconciles` — whether opening + sum of transactions equals closing. When it is false the parsed totals ' +
     'are untrustworthy. status "needs_bank" means the format could not be identified confidently: call again with ' +
-    '`bank` and `format`. status "period_overlap" means the file covers dates already stored and nothing was written: ' +
-    'pass `replace_batch_id` to replace that batch.',
+    '`bank` and `format`. status "period_overlap" means the file covers dates already stored in that account and nothing ' +
+    'was written: `replace_batch_id` replaces that batch if the file is the same account; if it is a different account ' +
+    '(its export carries no account number), a new `account_id` stores it separately. status "matches_other_account" ' +
+    'means most rows are already stored in another account (the same account in another format) and nothing was ' +
+    'written; `allow_matching_account` stores it only if the user confirms it is a different account. Warnings include ' +
+    '`balance_break` (balances do not continue from a neighbouring statement: rows missing between them) and ' +
+    '`day_first_dates` / `date_order_assumed` (how slash dates were read).',
   inputSchema: {
     path: z
       .string()
