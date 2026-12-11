@@ -78,7 +78,7 @@ export const queryTransactionsTool = defineTool({
     const w = new Where();
     addRange(w, a.from, a.to);
     w.in('t.account_id', a.account_ids);
-    w.in('t.category', expandCategories(ctx, a.categories));
+    w.in('t.category', expandCategories(ctx, a.categories, a.include_sensitive_detail));
     if (a.min_amount_cents !== undefined) w.add('ABS(t.amount_cents) >= ?', a.min_amount_cents);
     if (a.max_amount_cents !== undefined) w.add('ABS(t.amount_cents) <= ?', a.max_amount_cents);
     if (a.direction === 'in') w.add('t.amount_cents > 0');
@@ -204,7 +204,7 @@ export const getSpendingSummaryTool = defineTool({
     const w = new Where();
     addRange(w, a.from, a.to);
     w.in('t.account_id', a.account_ids);
-    w.in('t.category', expandCategories(ctx, a.categories));
+    w.in('t.category', expandCategories(ctx, a.categories, a.include_sensitive_detail));
     if (a.direction === 'in') w.add('t.amount_cents > 0');
     if (a.direction === 'out') w.add('t.amount_cents < 0');
 

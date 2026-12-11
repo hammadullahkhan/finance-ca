@@ -78,11 +78,18 @@ export function addRange(w: Where, from: string | undefined, to: string | undefi
 }
 
 /** Expands parent category names to their leaves, so "Food" means all food. */
-export function expandCategories(ctx: AppContext, names: readonly string[] | undefined): string[] | undefined {
+export function expandCategories(ctx: AppContext, names: readonly string[] | undefined, includeSensitive: boolean): string[] | undefined {
   if (!names || names.length === 0) return undefined;
-  const rows = ctx.db.prepare(`SELECT name, parent FROM categories`).all() as { name: string; parent: string | null }[];
+  const rows = ctx.db.prepare(`SELECT name, parent, is_sensitive FROM categories`).all() as { name: string; parent: string | null; is_sensitive: number }[];
+  const info = new Map(rows.map((r) => [r.name, r]));
   const out = new Set<string>();
   for (const n of names) {
+    // A sensitive sub-category is shown under its parent (doc 06 §3.1); a filter naming it would reveal by what it
+    // matches which rows are, say, Pharmacy. The parent may be named; the sub-category needs include_sensitive_detail.
+    const c = info.get(n);
+    if (!includeSensitive && c?.parent != null && (c.is_sensitive === 1 || info.get(c.parent)?.is_sensitive === 1)) {
+      throw new ToolError(`${n} is a sensitive category, reported as ${c.parent} unless include_sensitive_detail is true; filter by ${c.parent}, or pass include_sensitive_detail: true`);
+    }
     out.add(n);
     for (const r of rows) if (r.parent === n) out.add(r.name);
   }

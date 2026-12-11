@@ -105,7 +105,9 @@ But pharmacy transactions can reveal a diagnosis. Design consequences:
   `category: "Health"`, the amount and the date, and with `merchant` and
   `raw_description` set to `null`.
 - Text filters such as `merchant_contains` never match a redacted row, so a
-  query cannot reveal a pharmacy or clinic name by whether it matches.
+  query cannot reveal a pharmacy or clinic name by whether it matches. For the
+  same reason a `categories` filter naming a sensitive sub-category (Pharmacy)
+  is refused; its parent (Health) may be named.
 - Full detail requires either `include_sensitive_detail: true` on the call, or
   an empty `sensitive_categories` list.
 - `list_potential_deductions` returns the **total** for medical expenses without
