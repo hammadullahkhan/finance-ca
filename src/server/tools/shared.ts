@@ -149,6 +149,21 @@ export function balanceWarning(ctx: AppContext, batchIds: Iterable<string | null
   return buildWarning(bad, []);
 }
 
+/**
+ * Stored names close to `name` (case ignored): one contains the other, or they share a start of at least 4 letters
+ * and within 2 of the shorter's length ("grocery" / "Groceries"). At most `max`.
+ */
+export function similarNames(stored: readonly string[], name: string, max = 3): string[] {
+  const b = name.toLowerCase();
+  const close = (a: string): boolean => {
+    if (a.includes(b) || b.includes(a)) return true;
+    let n = 0;
+    while (n < a.length && a[n] === b[n]) n++;
+    return n >= 4 && n >= Math.min(a.length, b.length) - 2; // not-a-figure: letters of a shared start
+  };
+  return stored.filter((s) => close(s.toLowerCase())).slice(0, max);
+}
+
 /** coverage_warning for an answer built from no stored data at all: empty or zero there means unknown. */
 export function noCoverageWarning(): CoverageWarning {
   const w = buildWarning([], [], [], true);

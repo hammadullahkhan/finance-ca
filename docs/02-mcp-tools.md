@@ -425,6 +425,11 @@ is `true`; counts and totals remain.
 
 **Returns:** `{ rule_id, transactions_affected, preview: [...] }`
 
+A new category whose name equals an existing one but for case or spacing
+(`groceries`, `Groceries `) is refused: it would split one kind of spending
+across two names. A merely similar name (`Grocery`) is created, and the answer
+lists `similar_existing_categories`.
+
 ### `remove_category_rule`
 Removes a rule added with `set_category_rule`; `list_categories` lists them
 with their `rule_id`. Built-in default rules cannot be removed (a user rule

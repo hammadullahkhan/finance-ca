@@ -29,6 +29,7 @@ First public version. Local only: no network access at runtime.
   dates; rows of empty cells
 - Blank rows no longer stop a file being recognized; a TD card export with ISO dates is no longer
   mistaken for a CIBC card export
+- Creating a category that differs from an existing one only by case or spacing is refused
 - New tool `remove_category_rule`; `list_categories` lists your rules
 - A database held by another process past the wait explains itself instead of "database is locked"
 - query_transactions pages with `cursor` / `next_cursor`

@@ -7,7 +7,7 @@ import { detectTransfers } from '../../categorize/transfers.js';
 import { sha256 } from '../../ingest/natural-key.js';
 import type { AppContext } from '../context.js';
 import { defineTool, ToolError } from '../tool.js';
-import { categoryNameInput, display, idInput, sensitiveInput, textInput } from './shared.js';
+import { categoryNameInput, display, idInput, sensitiveInput, similarNames, textInput } from './shared.js';
 
 /** Change preview with sensitive rows redacted (doc 02 Conventions). */
 function previewOf(ctx: AppContext, changes: readonly CategoryChange[], includeSensitive: boolean, limit: number): unknown[] {
@@ -61,8 +61,15 @@ export const setCategoryRuleTool = defineTool({
       throw err;
     }
     const exists = ctx.db.prepare(`SELECT name FROM categories WHERE name = ?`).get(a.category);
+    let similar: string[] = [];
     if (!exists) {
       if (!a.create_category) throw new ToolError(`category ${a.category} does not exist; pass create_category: true to create it`);
+      // A category differing only by case or spacing would split one kind of spending across two names.
+      if (a.category !== a.category.trim() || /\s{2}/.test(a.category)) throw new ToolError(`category name ${JSON.stringify(a.category)} has stray spaces`);
+      const stored = ctx.db.prepare(`SELECT name FROM categories ORDER BY name`).pluck().all() as string[];
+      const same = stored.find((s) => s.toLowerCase() === a.category.toLowerCase());
+      if (same !== undefined) throw new ToolError(`category ${same} already exists; use that name (names are matched exactly)`);
+      similar = similarNames(stored, a.category);
       if (a.parent !== undefined) {
         const parent = ctx.db.prepare(`SELECT parent FROM categories WHERE name = ?`).get(a.parent) as { parent: string | null } | undefined;
         if (!parent) throw new ToolError(`parent category ${a.parent} does not exist`);
@@ -97,6 +104,8 @@ export const setCategoryRuleTool = defineTool({
       applied: a.apply_to_existing,
       transactions_affected: a.apply_to_existing ? changes.length : 0,
       transactions_that_would_change: changes.length,
+      // A new category with a name close to an existing one is allowed (Pet vs Pets may both be meant), but named.
+      ...(similar.length > 0 ? { similar_existing_categories: similar } : {}),
       preview: previewOf(ctx, changes, a.include_sensitive_detail, 10),
     };
   },

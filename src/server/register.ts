@@ -5,6 +5,7 @@ import type { AppContext } from './context.js';
 import { ToolError, type ToolDef } from './tool.js';
 import { ALL_TOOLS } from './tools/index.js';
 import { logError } from '../log.js';
+import { similarNames } from './tools/shared.js';
 import { storageErrorMessage } from '../store/db.js';
 
 export const SERVER_NAME = 'mcp-canadian-finance';
@@ -43,13 +44,6 @@ function checkCommonArgs(ctx: AppContext, args: unknown): void {
 }
 
 /** A likely intended name: same letters, one inside the other, or a shared start ("grocery" / "groceries"). */
-function close(a: string, b: string): boolean {
-  if (a.includes(b) || b.includes(a)) return true;
-  let n = 0;
-  while (n < a.length && a[n] === b[n]) n++;
-  return n >= 4 && n >= Math.min(a.length, b.length) - 2; // not-a-figure: letters of a shared start
-}
-
 function checkCategories(ctx: AppContext, names: readonly string[]): void {
   if (names.length === 0) return;
   const stored = ctx.db.prepare('SELECT name FROM categories ORDER BY name').pluck().all() as string[];
@@ -57,8 +51,7 @@ function checkCategories(ctx: AppContext, names: readonly string[]): void {
   const unknown = names.filter((n) => !known.has(n));
   if (unknown.length === 0) return;
   const parts = unknown.slice(0, LISTED).map((u) => {
-    const lower = u.toLowerCase();
-    const near = stored.filter((s) => close(s.toLowerCase(), lower)).slice(0, 3);
+    const near = similarNames(stored, u);
     return JSON.stringify(u) + (near.length > 0 ? ` (did you mean ${near.map((n) => JSON.stringify(n)).join(' or ')}?)` : '');
   });
   throw new ToolError(`unknown category ${parts.join(', ')}${unknown.length > LISTED ? `, and ${String(unknown.length - LISTED)} more` : ''}; list_categories shows the names`);
