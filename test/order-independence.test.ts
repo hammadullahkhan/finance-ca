@@ -79,7 +79,8 @@ async function ingestAll(order: number[]): Promise<Record<string, string[]>> {
   const h = await createHarness();
   for (const i of order) {
     const [name, rel] = FILES[i] ?? ['', ''];
-    const r = (await h.call('ingest_statement', { path: h.putStatement(name, content(rel)) })) as { status: string };
+    // The synthetic bank fixtures repeat each other's rows; here they stand for distinct accounts.
+    const r = (await h.call('ingest_statement', { path: h.putStatement(name, content(rel)), allow_matching_account: true })) as { status: string };
     expect(r.status, name).toBe('ok');
   }
   return { ...state(h), ...(await answers(h)) };
@@ -90,13 +91,14 @@ async function ingestWith(files: [string, Buffer][], replace?: { name: string; f
   let replaceId: string | undefined;
   for (const [name] of files) {
     if (replace && name === replace.name) {
-      const r = (await h.call('ingest_statement', { path: h.putStatement(`first-${name}`, replace.first) })) as { status: string; batch_id: string };
+      const r = (await h.call('ingest_statement', { path: h.putStatement(`first-${name}`, replace.first), allow_matching_account: true })) as { status: string; batch_id: string };
       expect(r.status, name).toBe('ok');
       replaceId = r.batch_id;
     }
   }
   for (const [name, bytes] of files) {
-    const args: Record<string, unknown> = { path: h.putStatement(name, bytes) };
+    // The synthetic bank fixtures repeat each other's rows; here they stand for distinct accounts.
+    const args: Record<string, unknown> = { path: h.putStatement(name, bytes), allow_matching_account: true };
     if (replace && name === replace.name) args['replace_batch_id'] = replaceId;
     const r = (await h.call('ingest_statement', args)) as { status: string };
     expect(r.status, name).toBe('ok');

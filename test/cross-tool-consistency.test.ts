@@ -36,7 +36,8 @@ describe('cross-tool consistency', () => {
     const h = await createHarness();
     for (const rel of FILES) {
       const name = rel.replace(/\//g, '-').replace('bank-csv-', '');
-      const r = (await h.call('ingest_statement', { path: h.putStatement(name, readFileSync(join(F, rel))) })) as { status: string };
+      // The synthetic bank fixtures repeat each other's rows; here they stand for distinct accounts.
+      const r = (await h.call('ingest_statement', { path: h.putStatement(name, readFileSync(join(F, rel))), allow_matching_account: true })) as { status: string };
       expect(r.status, rel).toBe('ok');
     }
     // A second TD chequing account holding a pharmacy charge and refund (sensitive category).

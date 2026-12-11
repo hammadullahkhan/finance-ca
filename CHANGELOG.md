@@ -46,6 +46,8 @@ First public version. Local only: no network access at runtime.
 - The same files give the same answers whatever order they are ingested in, a replaced
   statement leaves no trace, and overlapping exports equal one export (natural-key dedup).
   Transfer pairs are recomputed over all rows; ambiguous matches are left unpaired.
+- One account downloaded in two formats (a CSV without an account number, an OFX with one) is
+  refused as `matches_other_account` instead of being stored twice under two account ids.
 - Spending, cash flow and individual transactions always agree.
 - "Today" is the user's local date, so a Canadian evening (or December 31) is not read as
   tomorrow (or next year).

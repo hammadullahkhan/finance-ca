@@ -25,6 +25,7 @@ import { resolveStatementPath } from './paths.js';
 import { FORMATS_FOR_KIND, PARSERS, resolveParser } from './registry.js';
 import { extractPdfLayout, isPdf } from './pdf/layout.js';
 import { MAX_STATEMENT_BYTES, type ParseResult, type ParserInput, type ParserWarning, type StatementParser } from './types.js';
+import { findMatchingAccount, MATCH_WINDOW_DAYS, type AccountMatch } from './cross-account.js';
 
 export interface IngestRequest {
   path: string;
@@ -32,6 +33,8 @@ export interface IngestRequest {
   format?: StatementFormat | undefined;
   accountId?: string | undefined;
   replaceBatchId?: string | undefined;
+  /** Store the file even though most of its rows are already in another account (see cross-account.ts). */
+  allowMatchingAccount?: boolean | undefined;
 }
 
 /** Derives merchant/category/transfer flag for a row. Defaults to the rule engine. */
@@ -83,7 +86,8 @@ export type IngestResult =
       overlapping_batches: OverlapInfo[];
       message: string;
       comparison?: { overlap: DateRange; rows_only_in_file: number; rows_only_stored: number };
-    };
+    }
+  | ({ status: 'matches_other_account'; account_id: string; message: string } & AccountMatch);
 
 export async function ingestStatement(
   ctx: AppContext,
@@ -229,7 +233,7 @@ export async function ingestStatement(
               overlapping_batches: info,
               comparison: { overlap, rows_only_in_file: onlyInFile, rows_only_stored: onlyStored },
               message:
-                'This export overlaps stored data and the overlapping dates do not match row for row. Nothing was written. To replace a stored batch, call again with replace_batch_id.',
+                'This export overlaps stored data and the overlapping dates do not match row for row. Nothing was written. To replace a stored batch, call again with replace_batch_id. If this file is a different account (one without an account number in its export), call again with account_id set to a new id instead: replace_batch_id would delete the stored batch.',
             };
           }
           skipKeys = inFile;
@@ -237,6 +241,21 @@ export async function ingestStatement(
             code: 'period_overlap_deduplicated',
             message: `${inFile.size} rows from ${overlap.from} to ${overlap.to} were already stored and were skipped.`,
           });
+        }
+      }
+
+      // 4b. The same account stored under another id (another format of the same download)?
+      if (req.allowMatchingAccount !== true) {
+        const fresh = parsed.rows.filter((_r, i) => !skipKeys.has(keys[i] ?? ''));
+        const match = findMatchingAccount(ctx.db, accountId, fresh);
+        if (match) {
+          return {
+            status: 'matches_other_account',
+            account_id: accountId,
+            ...match,
+            message:
+              `${String(match.matching_rows)} of the file's ${String(match.compared_rows)} new rows have the same amounts and dates (within ${String(MATCH_WINDOW_DAYS)} days) as rows already stored in ${match.other_account_id}: probably the same account downloaded in another format, which would count every row twice. Nothing was written. If it really is a different account, call again with allow_matching_account: true.`,
+          };
         }
       }
 

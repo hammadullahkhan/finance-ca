@@ -33,6 +33,10 @@ export const ingestStatementTool = defineTool({
     format: z.enum(STATEMENT_FORMATS).optional().describe('Statement format, if auto-detection needs help.'),
     account_id: idInput.optional().describe('Existing account to attach the transactions to. Created if new.'),
     replace_batch_id: idInput.optional().describe('After a "period_overlap" result: the stored batch to delete and replace with this file.'),
+    allow_matching_account: z
+      .boolean()
+      .default(false)
+      .describe('After a "matches_other_account" result, when the user confirms the file is a different account: store it anyway.'),
   },
   handler: async (ctx, args) => {
     try {
@@ -42,6 +46,7 @@ export const ingestStatementTool = defineTool({
         format: args.format,
         accountId: args.account_id,
         replaceBatchId: args.replace_batch_id,
+        allowMatchingAccount: args.allow_matching_account,
       });
     } catch (err) {
       if (err instanceof PathError || err instanceof IngestError) throw new ToolError(err.message);

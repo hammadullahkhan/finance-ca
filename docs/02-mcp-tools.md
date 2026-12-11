@@ -98,10 +98,12 @@ the same file is a no-op based on content hash.
 | `format` | enum | no | `chequing_csv`\|`chequing_pdf`\|`credit_card_csv`\|`credit_card_pdf`\|`ofx`. Auto-detected if omitted. |
 | `account_id` | string | no | Links to an existing account; created if new. |
 | `replace_batch_id` | string | no | Required to proceed after a `period_overlap` result. Deletes that batch and all its transactions, then ingests this file, in one SQLite transaction. |
+| `allow_matching_account` | boolean | no | Default false. After a `matches_other_account` result, when the user confirms the file is a different account: store it anyway. |
 
 `status` ∈ `ok` | `already_ingested` (same content hash; nothing written) |
-`period_overlap` (nothing written; see below) | `needs_bank` (detection
-confidence < 0.6; nothing written, call again with `bank` and `format`).
+`period_overlap` (nothing written; see below) | `matches_other_account`
+(nothing written; see below) | `needs_bank` (detection confidence < 0.6;
+nothing written, call again with `bank` and `format`).
 
 **Period overlap.** The rules differ by whether the file states its own period:
 
@@ -114,7 +116,21 @@ confidence < 0.6; nothing written, call again with `bank` and `format`).
   rows are compared with the stored rows by natural key. If they match exactly,
   the overlapping rows are skipped, the rest are inserted, and the response
   carries a `period_overlap_deduplicated` warning. If they differ, the result
-  is `period_overlap` as above.
+  is `period_overlap` as above. That can also mean the file is a different
+  account whose export carries no account number (two TD chequing CSVs both
+  become `td-chequing`): then call again with `account_id` set to a new id, not
+  `replace_batch_id`, which would delete the other account's batch.
+
+**Same account in another format.** A CSV with no account number and an OFX
+with the last 4 digits of the same account become two accounts, and their
+natural keys differ (descriptions are printed differently), so every row would
+count twice. Before writing, the file's new rows are compared with every other
+account's stored rows by sign, amount and date (within 3 days). If at least 3
+rows and at least half match one account, the result is
+`status: "matches_other_account"` with `other_account_id`, `compared_rows`
+and `matching_rows`, and nothing is written. Transfers between the user's own
+accounts have opposite signs and never match. `allow_matching_account: true`
+stores the file anyway.
 
 **Returns:**
 ```json
