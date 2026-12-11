@@ -61,7 +61,10 @@ export function detectShape(input: ParserInput): DetectionResult {
   if (!input.filename.toLowerCase().endsWith('.csv')) return { confidence: 0, reason: 'not a .csv file' };
   let records: CsvRecord[];
   try {
-    records = readRecords({ ...input, bytes: input.bytes.subarray(0, SNIFF_BYTES) }).slice(0, 8);
+    // Rows of empty cells (Excel leaves ",,,," after the data) are skipped by parse, so not sampled here.
+    records = readRecords({ ...input, bytes: input.bytes.subarray(0, SNIFF_BYTES) })
+      .filter((r) => r.record.some((c) => c.trim() !== ''))
+      .slice(0, 8);
   } catch {
     return { confidence: 0, reason: 'not parseable as CSV' };
   }

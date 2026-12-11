@@ -27,6 +27,8 @@ First public version. Local only: no network access at runtime.
 - Semicolon- and tab-separated exports (French-locale Excel)
 - Exports re-saved in Excel: ISO, year-first, two-digit-year, dashed, named-month and long English/French
   dates; rows of empty cells
+- Blank rows no longer stop a file being recognized; a TD card export with ISO dates is no longer
+  mistaken for a CIBC card export
 - Accented letters in either Unicode form (NFC or NFD) dedup as the same text
 - OFX text decoded by its bytes, not its declared charset; Windows-1252 quotes, dashes and € read the same on every Node version
 - French amount formats in CSV exports ("1 234,56", "12,34 $") and day/month/year dates, the

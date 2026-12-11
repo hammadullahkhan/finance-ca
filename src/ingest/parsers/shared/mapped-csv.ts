@@ -25,6 +25,9 @@ import { decodeText } from './decode.js';
 export type DateFormat = 'mdy' | 'iso' | 'compact';
 export type Field = 'date' | 'posted' | 'description' | 'amount' | 'debit' | 'credit' | 'account' | 'account_type' | 'type';
 
+/** A row of empty cells (",,,,"), as Excel leaves after the data: not a row, for detection or parsing. */
+const notBlank = (r: { record: string[] }): boolean => r.record.some((c) => c.trim() !== '');
+
 export interface Layout {
   institution: Institution;
   /** Header names per field (case- and space-insensitive), or `positions` for headerless files. */
@@ -100,9 +103,9 @@ function readTable(input: ParserInput, layout: Layout, limitBytes?: number): Tab
   const body = records.slice(start);
   if (layout.headers) {
     const [head, ...rest] = body;
-    return { header: head ? head.record.map((h) => h.trim()) : null, rows: rest.map((r) => ({ line: r.info.lines, cells: r.record, raw: r.raw.trim() })) };
+    return { header: head ? head.record.map((h) => h.trim()) : null, rows: rest.filter(notBlank).map((r) => ({ line: r.info.lines, cells: r.record, raw: r.raw.trim() })) };
   }
-  return { header: null, rows: body.map((r) => ({ line: r.info.lines, cells: r.record, raw: r.raw.trim() })) };
+  return { header: null, rows: body.filter(notBlank).map((r) => ({ line: r.info.lines, cells: r.record, raw: r.raw.trim() })) };
 }
 
 /** Column index per field from the header, or null when a required field is missing. */

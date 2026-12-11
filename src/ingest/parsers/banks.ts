@@ -87,6 +87,9 @@ const CIBC_CARD: Layout = {
   dateFormat: 'iso',
   amountSign: 'as_is',
   impliedKind: () => 'credit_card',
+  // The fifth column is the card number. A money amount there ("657.24") is a TD card export's balance,
+  // whose date,description,debit,credit,balance shape is otherwise this one once Excel rewrites its dates as ISO.
+  rowCheck: (c) => !/^\(?-?\$?[\d, ]*[.,]\d{1,2}\)?-?$/.test((c[4] ?? '').trim()),
 };
 
 // Tangerine chequing: Transaction date,Transaction,Name,Memo,Amount   (signed amounts; Transaction is DEBIT/CREDIT/OTHER).
