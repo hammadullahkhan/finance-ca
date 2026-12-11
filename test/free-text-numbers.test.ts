@@ -45,4 +45,14 @@ describe('full numbers in typed text', () => {
     const report = JSON.stringify(await h.call('get_ingest_report', { batch_id: r.batch_id }));
     expect(report).not.toMatch(/1234567890123/);
   });
+
+  it('refuses a new category name holding an account number, and stores nothing', async () => {
+    const h = await createHarness();
+    const err = await h.callError('set_category_rule', { match_type: 'merchant_contains', pattern: 'TFR-TO', category: 'Transfer to 1234567890123', create_category: true });
+    expect(err).toMatch(/category name "Transfer to …0123" holds a long number/);
+    expect(err).not.toMatch(/1234567890123/);
+    expect(h.ctx.db.prepare("SELECT COUNT(*) FROM categories WHERE name LIKE 'Transfer to%'").pluck().get()).toBe(0);
+    const ok = (await h.call('set_category_rule', { match_type: 'merchant_contains', pattern: 'TFR-TO', category: 'Transfer to …0123', create_category: true })) as { rule_id: string };
+    expect(ok.rule_id).toMatch(/^r_/);
+  });
 });

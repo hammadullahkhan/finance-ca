@@ -62,7 +62,8 @@ provides:
   fact (`lender`), an RESP beneficiary label and a category rule's pattern (a
   masked pattern still matches the masked description). An `account_id`
   holding 7+ digits is refused by `upsert_account_facts` and
-  `ingest_statement` rather than silently changed. A statement's stored
+  `ingest_statement` rather than silently changed; so is a new category
+  name (`set_category_rule` with `create_category`), a key later calls repeat. A statement's stored
   `source_path` is masked too: bank downloads are often named with the
   account number. Migration 6 masks these fields in a database written
   before; the `finance.db.pre-v5.bak` it leaves holds the old text.

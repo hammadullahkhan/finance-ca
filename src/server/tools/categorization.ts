@@ -69,6 +69,11 @@ export const setCategoryRuleTool = defineTool({
       if (!a.create_category) throw new ToolError(`category ${a.category} does not exist; pass create_category: true to create it`);
       // A category differing only by case or spacing would split one kind of spending across two names.
       if (a.category !== a.category.trim() || /\s{2}/.test(a.category)) throw new ToolError(`category name ${JSON.stringify(a.category)} has stray spaces`);
+      // Rule 8: a category name is a key every later call repeats, so one holding an account number is refused, not
+      // silently masked (the model would go on using the unmasked name).
+      if (maskLongNumbers(a.category) !== a.category) {
+        throw new ToolError(`category name ${JSON.stringify(maskLongNumbers(a.category))} holds a long number; a category name must not carry an account number (the last 4 digits at most)`);
+      }
       const stored = ctx.db.prepare(`SELECT name FROM categories ORDER BY name`).pluck().all() as string[];
       const same = stored.find((s) => s.toLowerCase() === a.category.toLowerCase());
       if (same !== undefined) throw new ToolError(`category ${same} already exists; use that name (names are matched exactly)`);
