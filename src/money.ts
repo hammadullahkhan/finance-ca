@@ -87,6 +87,8 @@ export function parseCents(text: string): Cents {
  */
 export function parseStatementAmount(text: string): Cents {
   let s = text.replace(/[\u00a0\u202f]/g, ' ').trim();
+  // The minus sign U+2212 (typeset and some French exports) is a minus; a leading plus is no sign.
+  s = s.replace(/\u2212/g, '-').replace(/^\+(?=[\d$.])/, '');
   // "12,34 $", "-12,34 $", "12,34 $-", "(12,34 $)": dollar sign after the number.
   s = s.replace(/\s*\$\s*([)-]?)$/, (_m, tail: string) => tail);
   // Spaces between digit groups: "1 234,56", "1 234.56".

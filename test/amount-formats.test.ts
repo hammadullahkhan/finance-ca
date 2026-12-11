@@ -28,11 +28,14 @@ describe('parseStatementAmount', () => {
     ['1 234.56', 123456],
     ['0,99', 99],
     ['1,234', 123400], // English thousands: three digits after the comma
+    ['\u221260.00', -6000],
+    ['+60.00', 6000],
+    ['+$1,940.00', 194000],
   ])('%j → %i cents', (text, cents) => {
     expect(parseStatementAmount(text)).toBe(cents);
   });
 
-  it.each(['12,3', '12,345,6', '1.234,56', '1,23,45', '12 34', '12,34,56', '', 'abc', '--5'])('refuses %j', (text) => {
+  it.each(['12,3', '12,345,6', '1.234,56', '1,23,45', '12 34', '12,34,56', '', 'abc', '--5', '+-5.00', '++5.00', '+', '1.94E+03'])('refuses %j', (text) => {
     expect(() => parseStatementAmount(text)).toThrow();
   });
 });
