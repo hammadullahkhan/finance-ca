@@ -195,7 +195,10 @@ statement**, which makes it stable across re-ingests of the same file.
 `normalize()` applies Unicode NFC (an accented letter written as one
 character or as a letter plus a combining accent is the same text), strips
 whitespace runs, uppercases, and removes trailing reference numbers that some
-banks vary between exports. Stored descriptions are NFC too.
+banks vary between exports. Stored descriptions are NFC too, with invisible
+format characters (zero-width, soft hyphen, bidi overrides) removed and other
+control characters turned into spaces, before the card-number mask runs
+(`cleanText()` in `src/ingest/mask.ts`).
 
 ### Known limitation
 
