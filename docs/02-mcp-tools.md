@@ -454,6 +454,14 @@ supplies scenarios to compare), `schedule?` ∈ `none`|`yearly`|`full`
 **Returns:** `{ balance_at_term_end_cents, total_interest_to_term_cents,
 months_saved_vs_baseline, interest_saved_vs_baseline_cents, schedule: [...] }`
 
+A `lump_sum_date` before the balance the projection starts from is refused.
+The scenario reports `lump_sum_applied_cents`: capped at the balance, `0` when
+the date falls after payoff. Under negative amortization (the payment no
+longer covers interest) the term-end figures are still given, but
+`total_interest_cents` and `interest_saved_vs_baseline_cents` are `null`: the
+loan never ends. `schedule: "full"` lists at most 520 payments per projection,
+with `schedule_rows_total` and `schedule_truncated`.
+
 ### `get_bills`
 Recurring non-subscription obligations detected from transactions or entered
 manually: utilities, property tax, insurance, phone.

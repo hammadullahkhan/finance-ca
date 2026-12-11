@@ -92,7 +92,7 @@ const summaryOf = (p: Projection): Record<string, unknown> => ({
   balance_at_term_end_cents: p.balance_at_term_end_cents,
   total_interest_to_term_cents: p.total_interest_to_term_cents,
   total_interest_cents: p.total_interest_cents,
-  total_interest_display: display(p.total_interest_cents),
+  total_interest_display: p.total_interest_cents === null ? null : display(p.total_interest_cents),
   payment_after_renewal_cents: p.payment_after_renewal_cents,
   negative_amortization: p.negative_amortization,
 });
@@ -138,6 +138,9 @@ export const getMortgageSummaryTool = defineTool({
   },
 });
 
+/** Payments listed per projection with schedule: 'full' (ten years weekly, over 40 years monthly). */
+const MAX_FULL_ROWS = 520; // not-a-figure: row cap
+
 export const projectMortgageTool = defineTool({
   name: 'project_mortgage',
   description:
@@ -146,7 +149,9 @@ export const projectMortgageTool = defineTool({
     'the rate; the server never predicts one). At renewal both baseline and scenario re-amortize over the baseline ' +
     'remaining amortization. Returns balance at term end, interest to term end and in total, payoff date, months ' +
     'saved and interest saved vs baseline, whether the lump sum exceeds the annual prepayment privilege, and a ' +
-    'schedule (yearly by default; full per-payment on request). Amounts owed are positive in this tool’s schedule.',
+    'schedule (yearly by default; full per-payment on request, at most 520 rows each). Amounts owed are positive in this tool’s ' +
+    'schedule. lump_sum_applied_cents says how much of the lump sum applied (0 if dated after payoff). Under ' +
+    'negative_amortization total interest is null: the loan never ends.',
   inputSchema: {
     account_id: idInput.optional(),
     extra_monthly_cents: centsInput.optional(),
@@ -159,6 +164,9 @@ export const projectMortgageTool = defineTool({
     if ((a.lump_sum_cents === undefined) !== (a.lump_sum_date === undefined)) throw new ToolError('lump_sum_cents and lump_sum_date go together');
     const m = loadMortgage(ctx, a.account_id);
     if (!m.terms) return { account_id: m.account_id, requires_user_input: m.requires_user_input, notes: m.notes };
+    if (a.lump_sum_date !== undefined && a.lump_sum_date < m.terms.balance_as_of) {
+      throw new ToolError(`lump_sum_date ${a.lump_sum_date} is before the balance this projection starts from (${m.terms.balance_as_of})`);
+    }
     const noRenewal = project(m.terms);
     const renewal = { rate_at_renewal_percent: a.rate_at_renewal_percent, renewal_amortization_end: noRenewal.payoff_date ?? undefined };
     const baseline = project(m.terms, renewal);
@@ -169,14 +177,20 @@ export const projectMortgageTool = defineTool({
     const principal = typeof m.facts.original_principal_cents === 'number' ? m.facts.original_principal_cents : null;
     const privilege = typeof m.facts.prepayment_privilege_percent === 'number' ? m.facts.prepayment_privilege_percent : null;
     const privilegeCents = principal !== null && privilege !== null ? applyPercent(principal, privilege) : null;
-    const sched = (p: Projection): unknown => (a.schedule === 'none' ? undefined : a.schedule === 'yearly' ? yearlySummary(p.schedule) : p.schedule);
+    // A weekly schedule over 30 years is ~1,560 rows per projection (~400 KB for both): the full schedule stops at
+    // MAX_FULL_ROWS and says how many rows there are.
+    const sched = (p: Projection): unknown =>
+      a.schedule === 'none' ? undefined : a.schedule === 'yearly' ? yearlySummary(p.schedule) : p.schedule.slice(0, MAX_FULL_ROWS);
+    const full = (p: Projection): Record<string, unknown> =>
+      a.schedule === 'full' ? { schedule_rows_total: p.schedule.length, schedule_truncated: p.schedule.length > MAX_FULL_ROWS } : {};
     return {
       account_id: m.account_id,
       inputs: { balance_cents: m.terms.balance_cents, balance_as_of: m.terms.balance_as_of, rate_percent: m.terms.rate_percent, payment_cents: m.terms.payment_cents, payment_frequency: m.terms.frequency, compounding: m.terms.compounding, term_end_date: m.terms.term_end_date },
-      baseline: { ...summaryOf(baseline), schedule: sched(baseline) },
-      scenario: { ...summaryOf(scenario), schedule: sched(scenario) },
+      baseline: { ...summaryOf(baseline), schedule: sched(baseline), ...full(baseline) },
+      scenario: { ...summaryOf(scenario), lump_sum_applied_cents: scenario.lump_sum_applied_cents, schedule: sched(scenario), ...full(scenario) },
       months_saved_vs_baseline: baseline.months_to_payoff !== null && scenario.months_to_payoff !== null ? baseline.months_to_payoff - scenario.months_to_payoff : null,
-      interest_saved_vs_baseline_cents: baseline.total_interest_cents - scenario.total_interest_cents,
+      interest_saved_vs_baseline_cents:
+        baseline.total_interest_cents === null || scenario.total_interest_cents === null ? null : baseline.total_interest_cents - scenario.total_interest_cents,
       prepayment_privilege_annual_cents: privilegeCents,
       lump_sum_exceeds_annual_privilege: a.lump_sum_cents === undefined || privilegeCents === null ? null : a.lump_sum_cents > privilegeCents,
       notes: [

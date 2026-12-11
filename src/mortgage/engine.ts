@@ -95,8 +95,11 @@ export interface Projection {
   months_to_payoff: number | null;
   balance_at_term_end_cents: number | null;
   total_interest_to_term_cents: number | null;
-  total_interest_cents: number;
+  /** Null under negative amortization: the loan never ends, so total interest has no value. */
+  total_interest_cents: number | null;
   payment_after_renewal_cents: number | null;
+  /** Of a scenario's lump sum, what was applied: capped at the balance, 0 if its date falls after payoff; null without one. */
+  lump_sum_applied_cents: number | null;
   schedule: ScheduleRow[];
   /** True when the payment no longer covers interest (the loan would never be paid off). */
   negative_amortization: boolean;
@@ -116,6 +119,7 @@ export function project(terms: MortgageTerms, s: Scenario = {}): Projection {
   let interestTotal = 0;
   let renewed = false;
   let lumpDone = s.lump_sum_cents === undefined || s.lump_sum_cents === 0;
+  let lumpApplied: number | null = s.lump_sum_cents === undefined ? null : 0;
   let atTermEnd: { balance: number; interest: number } | null = null;
   let paymentAfterRenewal: number | null = null;
   const schedule: ScheduleRow[] = [];
@@ -141,13 +145,26 @@ export function project(terms: MortgageTerms, s: Scenario = {}): Projection {
     }
     const interest = applyRate(balance, rate);
     if (payment <= interest && extraPer === 0 && extra === 0) {
-      return { payoff_date: null, payments: n, months_to_payoff: null, balance_at_term_end_cents: null, total_interest_to_term_cents: null, total_interest_cents: interestTotal, payment_after_renewal_cents: paymentAfterRenewal, schedule, negative_amortization: true };
+      // The term-end figures, if the term ended before the payment stopped covering interest, are still known.
+      return {
+        payoff_date: null,
+        payments: n,
+        months_to_payoff: null,
+        balance_at_term_end_cents: atTermEnd?.balance ?? null,
+        total_interest_to_term_cents: atTermEnd?.interest ?? null,
+        total_interest_cents: null,
+        payment_after_renewal_cents: paymentAfterRenewal,
+        lump_sum_applied_cents: lumpApplied,
+        schedule,
+        negative_amortization: true,
+      };
     }
     const due = Math.min(payment, balance + interest);
     const principal = due - interest;
     const after = balance - principal;
     const extraApplied = Math.min(extra + extraPer, Math.max(0, after));
     balance = after - extraApplied;
+    if (extra > 0) lumpApplied = Math.min(extra, extraApplied);
     interestTotal += interest;
     schedule.push({ date, payment_cents: due, interest_cents: interest, principal_cents: principal, extra_cents: extraApplied, balance_cents: balance });
     if (balance > 0) date = paymentDate(first, terms.frequency, n + 1);
@@ -162,6 +179,7 @@ export function project(terms: MortgageTerms, s: Scenario = {}): Projection {
     total_interest_to_term_cents: atTermEnd?.interest ?? null,
     total_interest_cents: interestTotal,
     payment_after_renewal_cents: paymentAfterRenewal,
+    lump_sum_applied_cents: lumpApplied,
     schedule,
     negative_amortization: false,
   };

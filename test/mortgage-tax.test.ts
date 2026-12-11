@@ -56,7 +56,7 @@ describe('mortgage engine', () => {
     const monthly = project(terms({ term_end_date: null }));
     const accel = project(terms({ term_end_date: null, frequency: 'accelerated_biweekly', payment_cents: 145401, next_payment_date: '2026-01-15' }));
     expect(accel.months_to_payoff).toBeLessThan((monthly.months_to_payoff ?? 0) - 36);
-    expect(accel.total_interest_cents).toBeLessThan(monthly.total_interest_cents);
+    expect(accel.total_interest_cents).toBeLessThan(monthly.total_interest_cents ?? 0);
   });
 
   it('reports balance and interest at term end, and a lump sum lowers both', () => {
@@ -64,14 +64,14 @@ describe('mortgage engine', () => {
     const lump = project(terms(), { lump_sum_cents: 2000000, lump_sum_date: '2026-06-01' });
     expect(base.balance_at_term_end_cents).toBeGreaterThan(0);
     expect((base.balance_at_term_end_cents ?? 0) - (lump.balance_at_term_end_cents ?? 0)).toBeGreaterThan(2000000);
-    expect(lump.total_interest_cents).toBeLessThan(base.total_interest_cents);
+    expect(lump.total_interest_cents).toBeLessThan(base.total_interest_cents ?? 0);
   });
 
   it('re-amortizes at a renewal rate the caller supplies', () => {
     const base = project(terms());
     const higher = project(terms(), { rate_at_renewal_percent: 7, renewal_amortization_end: base.payoff_date ?? undefined });
     expect(higher.payment_after_renewal_cents).toBeGreaterThan(290802);
-    expect(higher.total_interest_cents).toBeGreaterThan(base.total_interest_cents);
+    expect(higher.total_interest_cents).toBeGreaterThan(base.total_interest_cents ?? 0);
     expect(Math.abs((higher.months_to_payoff ?? 0) - (base.months_to_payoff ?? 0))).toBeLessThanOrEqual(1);
   });
 
