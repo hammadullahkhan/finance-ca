@@ -40,6 +40,8 @@ export interface Layout {
    * debit/credit columns are always unsigned: debit = out.
    */
   amountSign: 'as_is' | 'charge_positive' | 'by_type';
+  /** A second amount column in another currency (RBC's USD$): a row with only that amount is refused, never summed as CAD. */
+  foreignAmount?: { header: string; currency: string };
   /** Account kind from an account-type column value. */
   kindFromType?: (value: string) => AccountKind | undefined;
   /** Kind when the file itself cannot say (no type column): decided per parser. */
@@ -195,6 +197,8 @@ export function mappedCsvParser(o: MappedCsvParserOptions): StatementParser {
       const descCols = layout.positions ? layout.positions.description : [cols.description ?? -1];
       const extra = layout.descriptionExtra && t.header ? layout.descriptionExtra.map((n) => t.header?.map(norm).indexOf(norm(n)) ?? -1).filter((i) => i >= 0) : [];
 
+      const foreignCol = layout.foreignAmount && t.header ? t.header.map(norm).indexOf(norm(layout.foreignAmount.header)) : -1;
+      const foreignReason = layout.foreignAmount ? `amount is in the ${layout.foreignAmount.currency} column only; ` + `${layout.foreignAmount.currency} accounts are not supported: their amounts would be added to Canadian-dollar totals, and the server looks up no exchange rates` : '';
       for (const r of t.rows) {
         const cell = (f: Field): string => (cols[f] === undefined ? '' : (r.cells[cols[f]] ?? '').trim());
         const fail = (reason: string): void => {
@@ -210,6 +214,7 @@ export function mappedCsvParser(o: MappedCsvParserOptions): StatementParser {
         try {
           if (cols.amount !== undefined) {
             const a = money(cell('amount'));
+            if (a === null && foreignCol >= 0 && (r.cells[foreignCol] ?? '').trim() !== '') throw new Error(foreignReason);
             if (a === null) throw new Error('blank amount');
             if (layout.amountSign === 'charge_positive') cents = -a;
             else if (layout.amountSign === 'by_type') {
@@ -240,6 +245,9 @@ export function mappedCsvParser(o: MappedCsvParserOptions): StatementParser {
         rows.push(row);
       }
 
+      if (layout.foreignAmount && rows.length === 0 && failedRows.length > 0 && failedRows.every((f) => f.reason === foreignReason)) {
+        throw new Error(`every row's amount is in the ${layout.foreignAmount.currency} column: this is a ${foreignReason.slice(foreignReason.indexOf('; ') + 2)}`);
+      }
       if (masks.size > 1) {
         throw new Error(`this file holds ${masks.size} accounts (ending ${[...masks].sort().join(', ')}); export one account per file so each is ingested into its own account`);
       }

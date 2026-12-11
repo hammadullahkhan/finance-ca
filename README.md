@@ -43,6 +43,9 @@ Personal-finance tooling is mostly built for the US. Canadians get weak support 
 > or download OFX/QFX from your bank, which is a published standard.
 
 Scanned PDFs (images with no text layer) are not supported: there is no OCR.
+Canadian-dollar accounts only: a US-dollar account (OFX `CURDEF` USD, or an RBC
+export with its amounts in the USD$ column) is refused, since its amounts cannot
+be added to Canadian-dollar totals and the server looks up no exchange rates.
 
 ## Install
 

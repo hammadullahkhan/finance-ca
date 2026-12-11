@@ -63,6 +63,10 @@ A parser **must**:
   header/footer when present
 - Put every row it could not parse into `failedRows` with the raw line — never
   silently drop a line
+- Refuse a non-CAD account (OFX `CURDEF`, a CSV's foreign-currency amount
+  column) with the reason, rather than return its amounts as CAD: totals are
+  summed in Canadian dollars and no exchange rate is looked up. A foreign
+  purchase on a CAD account is already in CAD and is unaffected
 - Read text with `decodeText()` (`parsers/shared/decode.ts`): UTF-8 when the
   bytes are valid UTF-8 (a byte-order mark is dropped), otherwise Windows-1252,
   which Excel on Windows and French exports use. The same rows in any of these

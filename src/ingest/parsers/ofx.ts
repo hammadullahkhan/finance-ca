@@ -115,6 +115,9 @@ export const ofx: StatementParser = {
     if (statements.length > 1) {
       throw new Error(`this OFX file holds ${statements.length} accounts; export one account per file so each is ingested into its own account`);
     }
+    // A US-dollar account (TRNAMT is in the account's currency, CURDEF) must not be summed with CAD.
+    const currency = tag(stmt.body, 'CURDEF')?.trim().toUpperCase();
+    if (currency !== undefined && currency !== '' && currency !== 'CAD') throw new Error(`this OFX file is a ${currency} account (CURDEF); ` + `${currency} accounts are not supported: their amounts would be added to Canadian-dollar totals, and the server looks up no exchange rates`);
 
     const acctBlock = blocks(stmt.body, stmt.isCard ? 'CCACCTFROM' : 'BANKACCTFROM')[0]?.body ?? stmt.body;
     const acctId = tag(acctBlock, 'ACCTID');

@@ -26,6 +26,7 @@ const RBC: Layout = {
   institution: 'RBC',
   headers: { account_type: ['Account Type'], account: ['Account Number'], date: ['Transaction Date'], description: ['Description 1'], amount: ['CAD$'] },
   descriptionExtra: ['Description 2'],
+  foreignAmount: { header: 'USD$', currency: 'USD' },
   dateFormat: 'mdy',
   amountSign: 'as_is',
   kindFromType: cardOrBank,

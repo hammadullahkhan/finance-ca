@@ -81,6 +81,8 @@ First public version. Local only: no network access at runtime.
 ### Known gaps
 - Parsers are provisional until checked against real (altered) export lines.
 - No OCR: scanned PDFs without a text layer are refused.
+- Canadian-dollar accounts only: a US-dollar account is refused with the reason rather than
+  summed into CAD totals.
 - Tax estimate: federal plus provinces present in the rules data; only Ontario is tested.
 - 2027 Additional CESG income bands follow ESDC's stated rule until ESDC publishes its 2027 table.
 - The database is not encrypted; rely on OS disk encryption (README, "Privacy — what this does and doesn't protect").
