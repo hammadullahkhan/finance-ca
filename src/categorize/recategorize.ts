@@ -81,7 +81,7 @@ export function recategorizeAll(db: DB, opts: { dryRun: boolean }): CategoryChan
       for (const { change, next } of changes) {
         update.run(next.merchant, next.category, next.category_source, next.is_transfer, next.transfer_source, change.id);
       }
-    })();
+    }).immediate();
   }
   return changes.map((c) => c.change);
 }

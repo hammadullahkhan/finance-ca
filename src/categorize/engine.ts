@@ -116,7 +116,7 @@ export function seedDefaultRules(db: DB, clock: Clock): void {
     const existing = db.prepare(`SELECT rule_id FROM category_rules WHERE is_user_defined = 0`).all() as { rule_id: string }[];
     const del = db.prepare(`DELETE FROM category_rules WHERE rule_id = ?`);
     for (const { rule_id } of existing) if (!keep.has(rule_id)) del.run(rule_id);
-  })();
+  }).immediate();
 }
 
 export { USER_RULE_PRIORITY };

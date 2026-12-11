@@ -173,7 +173,7 @@ export const upsertAccountFactsTool = defineTool({
             updated.push(`beneficiary:${id}`);
           }
         }
-      })();
+      }).immediate();
     } catch (err) {
       if (err instanceof FactError) throw new ToolError(err.message);
       if (err instanceof Error && /UNIQUE constraint failed: resp_beneficiaries/.test(err.message)) {

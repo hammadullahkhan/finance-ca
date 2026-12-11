@@ -30,6 +30,10 @@ contract a major. Parser output changes also bump that parser's `version`.
   response, same content.
 
 ### Fixed
+- Two server processes on one database (e.g. Claude Desktop and a CLI client) could fail when ingesting
+  the same file at once (`UNIQUE constraint failed`) or when both upgraded an older database. Ingest now
+  decides and writes under one `BEGIN IMMEDIATE` lock, every write transaction is immediate, and
+  migrations and the pre-upgrade backup tolerate another process doing them first.
 - Tool inputs had no size limits: 40,000 account ids failed inside SQLite ("too many SQL variables"), and a
   1 MB category name was stored and returned by every `list_categories`. Ids are now at most 100
   characters, lists 200 items, category names 60, text filters and patterns 200, string facts 100.

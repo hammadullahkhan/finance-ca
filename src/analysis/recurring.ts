@@ -220,5 +220,5 @@ export function refreshRecurring(db: DB, clock: Clock): void {
       insert.run(s.recurring_id, s.merchant, s.category, s.cadence, s.typical_amount_cents, s.first_seen, s.last_seen, s.occurrences, s.appears_active ? 1 : 0, now);
       for (const id of s.member_ids) member.run(s.recurring_id, id);
     }
-  })();
+  }).immediate();
 }

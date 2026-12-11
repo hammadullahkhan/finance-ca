@@ -163,6 +163,18 @@ CREATE TABLE schema_meta (
 );  -- 'schema_version' => '1'
 ```
 
+## Several processes, one database
+
+Claude Desktop and another MCP client may each start a server on the same
+`finance.db`. SQLite runs in WAL mode (readers never block) and every write
+transaction is `BEGIN IMMEDIATE`: it takes the write lock before reading, so
+it waits (up to 5 s) instead of failing when another process committed first.
+Ingest makes its duplicate and overlap decisions and writes under that one
+lock, so two processes ingesting the same or overlapping files store them
+once. Migrations re-read the schema version under the lock, and the
+pre-upgrade backup is written by whichever process gets there first.
+`test/e2e/concurrent.test.ts` runs real processes against one file.
+
 ## The natural key
 
 Duplicate detection is the hardest correctness problem in statement ingestion.

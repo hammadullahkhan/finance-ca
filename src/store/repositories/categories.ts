@@ -24,7 +24,7 @@ export function seedDefaultCategories(db: DB, clock: Clock): void {
     for (const c of DEFAULT_CATEGORIES) {
       insert.run(c.name, c.parent, c.isDiscretionary ? 1 : 0, c.isTransfer ? 1 : 0, c.isSensitive ? 1 : 0, now);
     }
-  })();
+  }).immediate();
 }
 
 /**
@@ -41,7 +41,7 @@ export function applySensitiveCategories(db: DB, names: readonly string[]): void
     db.prepare(`UPDATE categories SET is_sensitive = 0`).run();
     const mark = db.prepare(`UPDATE categories SET is_sensitive = 1 WHERE name = ? OR parent = ?`);
     for (const n of names) mark.run(n, n);
-  })();
+  }).immediate();
 }
 
 export function listCategories(db: DB): CategoryRow[] {

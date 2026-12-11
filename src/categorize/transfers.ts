@@ -62,7 +62,7 @@ export function detectTransfers(db: DB): TransferReport {
   return db.transaction(() => {
     undoPairs(db);
     return pairAll(db);
-  })();
+  }).immediate();
 }
 
 function pairAll(db: DB): TransferReport {

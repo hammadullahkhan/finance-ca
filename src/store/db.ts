@@ -39,7 +39,14 @@ export function openDatabase(path: string): DB {
     if (path !== ':memory:' && current > 0 && current < LATEST_SCHEMA_VERSION) {
       const backup = `${path}.pre-v${current}.bak`;
       // VACUUM INTO refuses to overwrite; an existing copy is from the same version, so keep it.
-      if (!existsSync(backup)) db.prepare('VACUUM INTO ?').run(backup);
+      // Another process starting at the same moment may write it first: that copy serves.
+      if (!existsSync(backup)) {
+        try {
+          db.prepare('VACUUM INTO ?').run(backup);
+        } catch (err) {
+          if (!existsSync(backup)) throw err;
+        }
+      }
     }
     migrate(db);
   } catch (err) {
@@ -86,6 +93,8 @@ export function migrate(db: DB): void {
     if (m.rebuildsTables) db.pragma('foreign_keys = OFF');
     try {
       db.transaction(() => {
+        // Under the write lock: another process may have applied this migration since `current` was read.
+        if (schemaVersion(db) >= m.version) return;
         db.exec(m.sql);
         if (m.rebuildsTables) {
           const broken = db.pragma('foreign_key_check') as unknown[];
@@ -95,7 +104,7 @@ export function migrate(db: DB): void {
           `INSERT INTO schema_meta (key, value) VALUES ('schema_version', ?)
            ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
         ).run(String(m.version));
-      })();
+      }).immediate();
     } finally {
       if (m.rebuildsTables) db.pragma('foreign_keys = ON');
     }
