@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { defineTool } from '../tool.js';
+import { defineTool, ToolError } from '../tool.js';
 import { addRange, categoryListInput, centsInput, idListInput, textInput, coverageWarning, display, expandCategories, rangeInput, sensitiveInput, SENSITIVE_SQL, TXN_FROM, Where } from './shared.js';
 import { foldText } from '../../categorize/merchants.js';
 
@@ -20,10 +20,41 @@ interface Row {
   sensitive: number;
 }
 
+interface Cursor {
+  o: 'date' | 'amount';
+  date: string;
+  id: string;
+  abs?: number;
+}
+
+function encodeCursor(order: 'date' | 'amount', r: { txn_date: string; id: string; amount_cents: number }): string {
+  const c: Cursor = { o: order, date: r.txn_date, id: r.id, ...(order === 'amount' ? { abs: Math.abs(r.amount_cents) } : {}) };
+  return Buffer.from(JSON.stringify(c)).toString('base64url');
+}
+
+function decodeCursor(text: string, order: 'date' | 'amount'): Cursor {
+  let c: unknown;
+  try {
+    c = JSON.parse(Buffer.from(text, 'base64url').toString('utf8'));
+  } catch {
+    throw new ToolError('cursor is not one this tool returned; pass next_cursor unchanged, or leave it out for the first page');
+  }
+  const ok =
+    typeof c === 'object' && c !== null &&
+    'o' in c && 'date' in c && 'id' in c &&
+    typeof c.date === 'string' && typeof c.id === 'string' &&
+    (c.o === 'date' || (c.o === 'amount' && 'abs' in c && typeof c.abs === 'number'));
+  if (!ok) throw new ToolError('cursor is not one this tool returned; pass next_cursor unchanged, or leave it out for the first page');
+  const cur = c as Cursor;
+  if (cur.o !== order) throw new ToolError(`this cursor is for order_by ${cur.o}; call again with order_by: ${cur.o}, or without the cursor`);
+  return cur;
+}
+
 export const queryTransactionsTool = defineTool({
   name: 'query_transactions',
   description:
-    'Returns individual transactions matching filters, newest first by default. Amounts are integer cents; money out is ' +
+    'Returns individual transactions matching filters, newest first by default, at most limit per page: when truncated, ' +
+    'pass next_cursor as cursor for the next page. Amounts are integer cents; money out is ' +
     'negative. For totals, get_spending_summary is cheaper and keeps individual transactions out of the conversation. ' +
     '`truncated: true` means more rows matched than were returned, so the list must not be summed as if complete. ' +
     'Rows in sensitive categories come back with merchant and description set to null unless include_sensitive_detail is true, ' +
@@ -41,6 +72,7 @@ export const queryTransactionsTool = defineTool({
     ...sensitiveInput,
     limit: z.number().int().min(1).max(1000).default(100), // not-a-figure: row cap per page
     order_by: z.enum(['date', 'amount']).default('date').describe('date: newest first. amount: largest absolute amount first.'),
+    cursor: z.string().max(300).optional().describe('next_cursor from the previous page, with the same filters and order_by.'),
   },
   handler: (ctx, a) => {
     const w = new Where();
@@ -76,6 +108,23 @@ export const queryTransactionsTool = defineTool({
 
     const order = a.order_by === 'amount' ? 'ABS(t.amount_cents) DESC, t.txn_date DESC, t.id' : 't.txn_date DESC, t.id';
     const total = (ctx.db.prepare(`SELECT COUNT(*) AS n ${TXN_FROM} ${w.toSql()}`).get(...w.params) as { n: number }).n;
+    // Keyset paging: the cursor holds the sort key of the last row returned, so a statement ingested between pages
+    // neither shifts nor repeats rows (an offset would). Added after the count: total_matching covers every page.
+    if (a.cursor !== undefined) {
+      const c = decodeCursor(a.cursor, a.order_by);
+      if (a.order_by === 'amount') {
+        w.add(
+          '(ABS(t.amount_cents) < ? OR (ABS(t.amount_cents) = ? AND (t.txn_date < ? OR (t.txn_date = ? AND t.id > ?))))',
+          c.abs ?? 0,
+          c.abs ?? 0,
+          c.date,
+          c.date,
+          c.id,
+        );
+      } else {
+        w.add('(t.txn_date < ? OR (t.txn_date = ? AND t.id > ?))', c.date, c.date, c.id);
+      }
+    }
     const rows = ctx.db
       .prepare(
         `SELECT t.id, t.account_id, t.txn_date, t.posted_date, t.amount_cents, t.raw_description, t.merchant,
@@ -84,7 +133,10 @@ export const queryTransactionsTool = defineTool({
                 ${SENSITIVE_SQL} AS sensitive
          ${TXN_FROM} ${w.toSql()} ORDER BY ${order} LIMIT ?`,
       )
-      .all(...w.params, a.limit) as Row[];
+      .all(...w.params, a.limit + 1) as Row[];
+    const more = rows.length > a.limit;
+    if (more) rows.pop();
+    const last = rows[rows.length - 1];
 
     return {
       transactions: rows.map((r) => {
@@ -109,7 +161,9 @@ export const queryTransactionsTool = defineTool({
       }),
       total_matching: total,
       returned: rows.length,
-      truncated: total > rows.length,
+      // More rows after this page: pass next_cursor to get them.
+      truncated: more,
+      next_cursor: more && last ? encodeCursor(a.order_by, last) : null,
       ...(notSearched > 0
         ? {
             rows_not_searched: {

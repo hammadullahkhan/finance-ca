@@ -287,8 +287,14 @@ The general-purpose retrieval tool.
 | `include_sensitive_detail` | bool | default `false`; see Conventions |
 | `limit` | int | default 100, max 1000 |
 | `order_by` | `date`\|`amount` | default `date` desc |
+| `cursor` | string | `next_cursor` of the previous page; same filters and `order_by` |
 
-**Returns:** `{ transactions: [...], total_matching: n, returned: m, truncated: bool, rows_not_searched?: { count, reason }, coverage_warning }`
+**Returns:** `{ transactions: [...], total_matching: n, returned: m, truncated: bool, next_cursor: string|null, rows_not_searched?: { count, reason }, coverage_warning }`
+
+`truncated` means more rows follow this page; `next_cursor` fetches them. The
+cursor holds the sort key of the last row returned (keyset paging, not an
+offset), so a statement ingested between pages neither repeats nor skips rows.
+`total_matching` counts every page.
 
 `rows_not_searched` appears when `merchant_contains` skipped redacted rows
 (health categories, or every row under `redact_merchants`) and counts them
