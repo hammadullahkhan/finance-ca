@@ -176,6 +176,16 @@ export async function ingestStatement(
         throw new IngestError(`${parser.id} could not read ${basename(input.filename)}: ${err instanceof Error ? err.message : String(err)}`);
       }
 
+      // Every row failed: storing an empty batch would record the file's hash, so the same file would
+      // answer "already_ingested" even after an upgrade that can read it. Nothing is stored. (A statement
+      // with no transactions has no failed rows either and is stored: it still covers its period.)
+      if (parsed.rows.length === 0 && parsed.failedRows.length > 0) {
+        const reasons = [...new Set(parsed.failedRows.map((f) => f.reason.replace(/"(?:[^"\\]|\\.)*"/g, '(text withheld)')))].slice(0, 3);
+        throw new IngestError(
+          `${parser.id} could not read any row of ${basename(input.filename)} (${String(parsed.failedRows.length)} failed; for example: ${reasons.join('; ')}). Nothing was stored, so the file can be ingested again once it is readable (another bank or format?).`,
+        );
+      }
+
       // 3. Account.
       const accountId = req.accountId ?? makeAccountId(parsed.accountHint.institution, parsed.accountHint.kind, parsed.accountHint.mask);
       const known = getAccount(ctx.db, accountId);

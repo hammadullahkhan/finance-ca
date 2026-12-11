@@ -122,6 +122,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.55 ingest_statement description brought up to date: period_overlap (replace only for the same account, a new account_id for a different one), matches_other_account (override only on the user's confirmation), and the balance_break / date-order warnings
 - [x] 5.56 Timed the new checks at 60k rows: cross-account refusal of a 60k copy 0.73 s, allowed copy 3.5 s, restart after a rule change with 120k rows 1.4 s; nothing to fix. UTF-16 files with a byte-order mark (Excel "Unicode" save) are decoded as UTF-16: their bytes were valid UTF-8 with a NUL after every letter, so they decoded to garbage instead of failing
 - [x] 5.57 Separators: French-locale Excel saves "CSV" with semicolons (comma = decimal separator), "Unicode text" with tabs; both families assumed commas, so every row failed. `detectDelimiter()` picks comma / semicolon / tab from a sample (consistent field count, most fields, tie → comma) (`test/csv-delimiter.test.ts`). Ingest at 60k unchanged (3.1 s)
+- [x] 5.58 A file whose every row failed was stored as an empty "ok" batch, recording its hash: the same file answered already_ingested even after an upgrade that could read it. Now refused with the count and reasons (quoted text withheld), nothing stored (`test/unreadable-file.test.ts`)
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user

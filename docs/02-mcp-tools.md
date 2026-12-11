@@ -125,6 +125,12 @@ nothing written, call again with `bank` and `format`).
   become `td-chequing`): then call again with `account_id` set to a new id, not
   `replace_batch_id`, which would delete the other account's batch.
 
+**No readable row.** A file where every row failed is refused with an error
+(the count and the first reasons, quoted field text withheld) and nothing is
+stored, so its hash is not recorded and the same file can be ingested again
+once it is readable. A statement with no transactions and no failed rows is
+stored: it still covers its period.
+
 **Same account in another format.** A CSV with no account number and an OFX
 with the last 4 digits of the same account become two accounts, and their
 natural keys differ (descriptions are printed differently), so every row would

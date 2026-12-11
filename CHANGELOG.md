@@ -57,6 +57,7 @@ First public version. Local only: no network access at runtime.
   tomorrow (or next year).
 - Two server processes on one database (Claude Desktop and another client) ingest and
   upgrade safely: decisions and writes happen under one `BEGIN IMMEDIATE` lock.
+- A file with no readable row is refused and not stored, so it can be ingested again once readable.
 - Before migrating an existing database, a copy is written to `data/finance.db.pre-v<N>.bak`;
   a database from a newer version is refused, unchanged.
 
