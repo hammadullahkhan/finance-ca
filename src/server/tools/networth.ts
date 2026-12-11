@@ -2,7 +2,7 @@ import { daysBetween, localDate } from '../../ingest/dates.js';
 import { latestBalance } from '../../store/repositories/balances.js';
 import { listAccounts } from '../../store/repositories/accounts.js';
 import { defineTool } from '../tool.js';
-import { balanceWarning, display, isoDateSchema } from './shared.js';
+import { balanceWarning, display, isoDateSchema, noCoverageWarning } from './shared.js';
 
 /** A balance older than this (about two statement cycles) is not "recent". A setting, not a money figure. */
 export const STALE_BALANCE_DAYS = 62;
@@ -53,7 +53,8 @@ export const getNetWorthTool = defineTool({
       total_cents: total,
       total_display: display(total),
       excluded_accounts: excluded,
-      coverage_warning: balanceWarning(ctx, usedBatches),
+      // Nothing included (no accounts, or none with a recent balance): the zero total is unknown, not zero.
+      coverage_warning: assets.length + liabilities.length === 0 ? noCoverageWarning() : balanceWarning(ctx, usedBatches),
     };
   },
 });

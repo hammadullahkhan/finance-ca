@@ -149,6 +149,13 @@ export function balanceWarning(ctx: AppContext, batchIds: Iterable<string | null
   return buildWarning(bad, []);
 }
 
+/** coverage_warning for an answer built from no stored data at all: empty or zero there means unknown. */
+export function noCoverageWarning(): CoverageWarning {
+  const w = buildWarning([], [], [], true);
+  if (!w) throw new Error('unreachable: a no_coverage warning is never null');
+  return w;
+}
+
 /** Last day of the month before `today`: the latest month a statement can already exist for. */
 export const lastClosedMonthEnd = (today: string): string => addDays(`${today.slice(0, 7)}-01`, -1);
 

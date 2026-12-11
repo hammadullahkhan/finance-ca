@@ -60,7 +60,9 @@ implementation detail.
   missed one makes room read too high — the window runs from the tax year (or
   an older room figure) to the last closed month, as this month's statement
   cannot exist yet; `get_balance_history` and `get_net_worth` name only the
-  batches whose balances they show (`unreconciled_batches` only).
+  batches whose balances they show (`unreconciled_batches` only), and
+  `get_net_worth` gives `no_coverage` when no account has a recent balance;
+  `get_recurring_charges` gives `no_coverage` when no transaction is stored.
   `test/coverage-warning-sweep.test.ts` lists every tool as checked or exempt.
 
 - **Input limits.** Ids are at most 100 characters, id and category lists at

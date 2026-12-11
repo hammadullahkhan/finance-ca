@@ -7,7 +7,7 @@ import { addMonths } from '../../ingest/dates.js';
 import { roundRatio } from '../../money.js';
 import { getAccount } from '../../store/repositories/accounts.js';
 import { defineTool, ToolError } from '../tool.js';
-import { addRange, balanceWarning, idInput, idListInput, coverageWarning, display, rangeInput, redactor, sensitiveInput, Where } from './shared.js';
+import { addRange, balanceWarning, idInput, idListInput, coverageWarning, display, rangeInput, redactor, sensitiveInput, Where, noCoverageWarning } from './shared.js';
 
 const includeTransfersInput = {
   include_transfers: z.boolean().default(false).describe('Count transfers between your own accounts (card payments, savings moves). Off by default.'),
@@ -56,7 +56,7 @@ export const getRecurringChargesTool = defineTool({
           redacted: r.redacted,
         };
       }),
-      coverage_warning: latest === null ? null : coverageWarning(ctx, from, latest),
+      coverage_warning: latest === null ? noCoverageWarning() : coverageWarning(ctx, from, latest),
     };
   },
 });
