@@ -10,7 +10,7 @@
 import { parse } from 'csv-parse/sync';
 import { MoneyError, parseStatementAmount } from '../../../money.js';
 import type { AccountKind, Institution } from '../../../types.js';
-import { dateOrderWarning, parseDmy, parseMdy, parseSlashDateEither, slashDateOrder } from '../../dates.js';
+import { dateOrderWarning, parseExportDate, parseExportDateEither, slashDateOrder } from '../../dates.js';
 import { SNIFF_BYTES, type DetectionResult, type FailedRow, type ParseResult, type ParsedRow, type ParserInput, type ParserWarning } from '../../types.js';
 import { csvErrorReason } from './csv-error.js';
 import { detectDelimiter } from './csv-delimiter.js';
@@ -68,7 +68,7 @@ export function detectShape(input: ParserInput): DetectionResult {
   // The 4 KB slice may cut the last record; ignore it.
   const sample = records.slice(0, Math.max(1, records.length - 1));
   const matching = sample.filter(
-    (r) => r.record.length === COLUMNS && parseSlashDateEither(r.record[0] ?? '') !== null && isAmount(r.record[4] ?? ''),
+    (r) => r.record.length === COLUMNS && parseExportDateEither(r.record[0] ?? '') !== null && isAmount(r.record[4] ?? ''),
   );
   if (sample.length === 0 || matching.length / sample.length < 0.8) {
     return { confidence: 0, reason: 'not date,description,debit,credit,balance' };
@@ -117,7 +117,7 @@ export function parseDebitCreditBalanceCsv(input: ParserInput, opts: DebitCredit
     throw new Error('the dates are neither consistently month/day/year nor day/month/year (some first numbers and some second numbers are above 12)');
   }
   const order = reading.order;
-  const parseDate = order === 'dmy' ? parseDmy : parseMdy;
+  const parseDate = (t: string): string | null => parseExportDate(t, order);
   const orderWarning = dateOrderWarning(reading);
   if (orderWarning) warnings.push(orderWarning);
 
@@ -127,6 +127,7 @@ export function parseDebitCreditBalanceCsv(input: ParserInput, opts: DebitCredit
       failedRows.push({ line, raw: raw.replace(/\r?\n$/, ''), reason });
     };
 
+    if (f.every((c) => c.trim() === '')) continue; // a blank row, as Excel leaves (",,,,")
     if (f.length !== COLUMNS) {
       fail(`expected ${COLUMNS} columns, got ${f.length}`);
       continue;

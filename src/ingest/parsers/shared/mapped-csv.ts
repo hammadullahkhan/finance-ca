@@ -15,7 +15,7 @@
 import { parse } from 'csv-parse/sync';
 import { parseStatementAmount } from '../../../money.js';
 import type { AccountKind, Institution, StatementFormat } from '../../../types.js';
-import { dateOrderWarning, isoDate, parseDmy, parseMdy, parseSlashDateEither, slashDateOrder } from '../../dates.js';
+import { dateOrderWarning, isoDate, parseExportDate, parseExportDateEither, slashDateOrder } from '../../dates.js';
 import { maskLongNumbers } from '../../mask.js';
 import { SNIFF_BYTES, type DetectionResult, type FailedRow, type ParseResult, type ParsedRow, type ParserInput, type ParserWarning, type StatementParser } from '../../types.js';
 import { csvErrorReason } from './csv-error.js';
@@ -59,9 +59,8 @@ const norm = (s: string): string => s.toLowerCase().replace(/[^a-z0-9#$]/g, '');
 /** 'dmy' and 'either' are never a layout's format: a file's own dates select dmy (slashDateOrder), and sniffing accepts either. */
 function parseDate(v: string, f: DateFormat | 'dmy' | 'either'): string | null {
   const s = v.trim().replace(/^'/, '');
-  if (f === 'mdy') return parseMdy(s);
-  if (f === 'dmy') return parseDmy(s);
-  if (f === 'either') return parseSlashDateEither(s);
+  if (f === 'mdy' || f === 'dmy') return parseExportDate(s, f);
+  if (f === 'either') return parseExportDateEither(s);
   const m = f === 'iso' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(s) : /^(\d{4})(\d{2})(\d{2})$/.exec(s);
   return m ? isoDate(Number(m[1]), Number(m[2]), Number(m[3])) : null;
 }

@@ -21,8 +21,8 @@
   "failedRows": [
     {
       "line": 2,
-      "raw": "2026-11-21,\"WRONG DATE FORMAT\",-1.00",
-      "reason": "invalid date \"2026-11-21\""
+      "raw": "11.21.2026,\"WRONG DATE FORMAT\",-1.00",
+      "reason": "invalid date \"11.21.2026\""
     },
     {
       "line": 3,

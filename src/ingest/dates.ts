@@ -22,6 +22,33 @@ export function parseDmy(text: string): IsoDate | null {
   return isoDate(Number(m[3]), Number(m[2]), Number(m[1]));
 }
 
+const MONTHS: Readonly<Record<string, number>> = {
+  jan: 1, janv: 1, feb: 2, fev: 2, fevr: 2, mar: 3, mars: 3, apr: 4, avr: 4, may: 5, mai: 5, jun: 6, juin: 6,
+  jul: 7, juil: 7, aug: 8, aou: 8, aout: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12,
+}; // not-a-figure: month numbers
+
+/**
+ * A date as a bank export prints it, or as Excel rewrites it on saving: an ISO
+ * date ("2026-11-03"), a named month ("03-Nov-26", "3 nov. 2026", English or
+ * French; a two-digit year is 20YY), or a slash date in the file's order. The
+ * first two are unambiguous whatever the file's order.
+ */
+export function parseExportDate(text: string, order: 'mdy' | 'dmy'): IsoDate | null {
+  const t = text.trim();
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t);
+  if (iso) return isoDate(Number(iso[1]), Number(iso[2]), Number(iso[3]));
+  const named = /^(\d{1,2})[- ]([A-Za-zÀ-ÿ]{3,5})\.?[- ](\d{2}|\d{4})$/.exec(t);
+  if (named) {
+    const month = MONTHS[(named[2] ?? '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')];
+    const y = Number(named[3]);
+    return month === undefined ? null : isoDate((named[3] ?? '').length === 2 ? 2000 + y : y, month, Number(named[1])); // not-a-figure: century of a two-digit year
+  }
+  return order === 'dmy' ? parseDmy(t) : parseMdy(t);
+}
+
+/** For sniffing only: a date in any form parseExportDate reads, slash dates in either order. */
+export const parseExportDateEither = (text: string): IsoDate | null => parseExportDate(text, 'mdy') ?? parseExportDate(text, 'dmy');
+
 /** For sniffing only: a slash date in either order. */
 export const parseSlashDateEither = (text: string): IsoDate | null => parseMdy(text) ?? parseDmy(text);
 

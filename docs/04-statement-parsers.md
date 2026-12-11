@@ -67,6 +67,10 @@ A parser **must**:
   column) with the reason, rather than return its amounts as CAD: totals are
   summed in Canadian dollars and no exchange rate is looked up. A foreign
   purchase on a CAD account is already in CAD and is unaffected
+- Read a date as an export prints it or as Excel rewrites it on saving
+  (`parseExportDate()`): ISO ("2026-11-03"), a named month in English or
+  French ("03-Nov-26", "3 nov. 2026"), or a slash date. Skip rows whose cells
+  are all empty (Excel leaves ",,,," rows)
 - Read slash dates in the order the whole file shows (`slashDateOrder()` in
   `dates.ts`): a first number above 12 anywhere means day/month, a second
   above 12 month/day, both a refused file; if no number decides, the reading

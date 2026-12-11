@@ -25,6 +25,7 @@ First public version. Local only: no network access at runtime.
 - Generic OFX / QFX (any institution, any account kind)
 - CSV files in UTF-8 (with or without a byte-order mark), UTF-16 (with one) or Windows-1252 read the same
 - Semicolon- and tab-separated exports (French-locale Excel)
+- Exports re-saved in Excel: ISO and named-month dates, rows of empty cells
 - French amount formats in CSV exports ("1 234,56", "12,34 $") and day/month/year dates, the
   order decided from the whole file
 - French-language descriptions: card payments, transfers, payroll, fees, interest, cash, benefits,
