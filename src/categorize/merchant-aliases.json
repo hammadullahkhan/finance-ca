@@ -793,6 +793,84 @@
       "match": "CLEARLY",
       "merchant": "Clearly",
       "category": "Vision"
+    },
+    {
+      "match": "HYDRO QUEBEC",
+      "merchant": "Hydro-Québec",
+      "category": "Utilities"
+    },
+    {
+      "match": "MANITOBA HYDRO",
+      "merchant": "Manitoba Hydro",
+      "category": "Utilities"
+    },
+    {
+      "match": "SASKPOWER",
+      "merchant": "SaskPower",
+      "category": "Utilities"
+    },
+    {
+      "match": "SASKENERGY",
+      "merchant": "SaskEnergy",
+      "category": "Utilities"
+    },
+    {
+      "match": "NS POWER",
+      "merchant": "Nova Scotia Power",
+      "category": "Utilities"
+    },
+    {
+      "match": "NOVA SCOTIA POWER",
+      "merchant": "Nova Scotia Power",
+      "category": "Utilities"
+    },
+    {
+      "match": "NB POWER",
+      "merchant": "NB Power",
+      "category": "Utilities"
+    },
+    {
+      "match": "NEWFOUNDLAND POWER",
+      "merchant": "Newfoundland Power",
+      "category": "Utilities"
+    },
+    {
+      "match": "MARITIME ELECTRIC",
+      "merchant": "Maritime Electric",
+      "category": "Utilities"
+    },
+    {
+      "match": "ATCO",
+      "merchant": "ATCO",
+      "category": "Utilities"
+    },
+    {
+      "match": "ENERGIR",
+      "merchant": "Énergir",
+      "category": "Utilities"
+    },
+    {
+      "match": "LONDON HYDRO",
+      "merchant": "London Hydro",
+      "category": "Utilities"
+    },
+    {
+      "match": "SUPER C",
+      "merchant": "Super C",
+      "category": "Groceries"
+    },
+    {
+      "match": "BEER STORE",
+      "merchant": "The Beer Store",
+      "category": "Shopping"
+    },
+    {
+      "match": "COUCHE-TARD",
+      "merchant": "Couche-Tard"
+    },
+    {
+      "match": "CIRCLE K",
+      "merchant": "Circle K"
     }
   ]
 }

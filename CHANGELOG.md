@@ -27,6 +27,8 @@ First public version. Local only: no network access at runtime.
 - French-language descriptions: card payments, transfers, payroll, fees, interest, cash, benefits,
   mortgage, property tax and registered contributions are recognised; accents are folded so a
   merchant printed with and without them groups as one
+- Utilities in every province, income-tax payments to CRA and Revenu Québec (an Income Tax
+  category under Financial), and more Quebec chains are recognised
 - Every bank layout except OFX is **provisional**: written without a real export to check
   against. Corrections via the "Statement format" issue form.
 

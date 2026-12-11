@@ -33,6 +33,9 @@ const KEYWORDS: readonly [string, string, string][] = [
   ['kw_registered', '\\b(RRSP|TFSA|RESP|FHSA) (CONTRIB|DEPOSIT)|\\bCOTISATION (AU |[AÀ] )?(REER|CELI|REEE|CELIAPP)\\b|\\b(REER|CELI|REEE|CELIAPP) (COTIS|D[EÉ]P[OÔ]T)', 'Investments'],
   ['kw_mortgage', '\\bMORTGAGE\\b|\\bMTG\\b|\\bHYPOTH[EÉ]', 'Mortgage/Rent'],
   ['kw_property_tax', '\\bPROPERTY TAX\\b|\\bPROP TAX\\b|\\bTAXES? MUNICIPALES?\\b|\\bTAXES? FONCI[EÈ]RES?\\b|\\bIMP[OÔ]TS? FONCIERS?\\b', 'Property Tax'],
+  // Payments to (and refunds from) CRA and Revenu Québec: instalments, balances owing. Not "GOVERNMENT OF
+  // CANADA", which also pays benefits.
+  ['kw_income_tax', '\\bCRA (TAX|PAYMENT|INSTAL)|\\bCANADA REVENUE AGENCY\\b|\\bRECEIVER GENERAL\\b|\\bREVENU QU[EÉ]BEC\\b|\\bTAX INSTAL?LMENT|\\bACOMPTES? PROVISIONNELS?\\b', 'Income Tax'],
   // Health (sensitive: the merchant is withheld). A miss shows the merchant, so these lean wide;
   // French forms included. A pattern never ends with \\b after an accented letter (\\b is ASCII-only).
   ['kw_pharmacy', '\\bPHARMAC(Y|IE|IST)\\b|\\bDRUG ?(STORE|MART)\\b|\\bAPOTHECARY\\b', 'Pharmacy'],

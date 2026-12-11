@@ -56,6 +56,7 @@ const GROUPS: readonly Group[] = [
     leaves: [
       'Interest',
       'Bank Fees',
+      'Income Tax',
       { name: 'Transfers', transfer: true },
       { name: 'Credit Card Payment', transfer: true },
       { name: 'Investments', transfer: true },

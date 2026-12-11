@@ -256,7 +256,7 @@ Two levels. Parent categories in bold.
 **Children** — Childcare, Activities, Tuition, Clothing (kids)
 **Health** — Pharmacy, Dental, Vision, Practitioners *(`is_sensitive`; see doc 06 §3.1)*
 **Work** — Union Dues, Home Office
-**Financial** — Interest, Bank Fees, Transfers†, Credit Card Payment†, Investments†
+**Financial** — Interest, Bank Fees, Income Tax, Transfers†, Credit Card Payment†, Investments†
 **Discretionary** — Shopping, Subscriptions, Entertainment, Travel, Gifts
 **Giving** — Donations
 **Income** — Payroll, Benefits, Refunds, Other Income
