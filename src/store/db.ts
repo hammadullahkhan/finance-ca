@@ -33,7 +33,14 @@ export function openDatabase(path: string): DB {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new Database(path);
   db.pragma('foreign_keys = ON');
-  if (path !== ':memory:') db.pragma('journal_mode = WAL');
+  if (path !== ':memory:') {
+    try {
+      enableWal(db);
+    } catch (err) {
+      db.close();
+      throw err;
+    }
+  }
   try {
     const current = existingSchemaVersion(db);
     if (path !== ':memory:' && current > 0 && current < LATEST_SCHEMA_VERSION) {
@@ -54,6 +61,30 @@ export function openDatabase(path: string): DB {
     throw err;
   }
   return db;
+}
+
+const BUSY_WAIT_MS = 5000; // not-a-figure: milliseconds, as better-sqlite3's default busy timeout
+
+/**
+ * WAL mode is stored in the database file, so only the process that creates
+ * the file has to switch it on. Switching needs an exclusive lock, and SQLite
+ * can answer SQLITE_BUSY at once rather than waiting out the busy timeout when
+ * another process is opening the same new file (seen on Windows CI). So the
+ * mode is read first, and the read or the switch is retried for up to 5 s.
+ */
+function enableWal(db: DB): void {
+  const deadline = Date.now() + BUSY_WAIT_MS;
+  const pause = new Int32Array(new SharedArrayBuffer(4));
+  for (;;) {
+    try {
+      if (db.pragma('journal_mode', { simple: true }) !== 'wal') db.pragma('journal_mode = WAL');
+      return;
+    } catch (err) {
+      const busy = err instanceof Error && 'code' in err && (err.code === 'SQLITE_BUSY' || String(err.code).startsWith('SQLITE_BUSY_'));
+      if (!busy || Date.now() >= deadline) throw err;
+      Atomics.wait(pause, 0, 0, 25); // a synchronous 25 ms pause: opening the database is synchronous
+    }
+  }
 }
 
 /** The newest schema this build knows. */

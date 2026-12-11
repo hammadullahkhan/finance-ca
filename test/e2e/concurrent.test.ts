@@ -72,9 +72,10 @@ describe('several processes on one database', () => {
   it('a fresh database is created once and the same file is stored once', async () => {
     const home = freshHome({ 'a.csv': TYPICAL });
     const startAt = Date.now() + 1500;
-    const results = await Promise.all(Array.from({ length: 4 }, () => run(home, 'statements/a.csv', startAt)));
+    // Eight at once: creating a new file races on switching it to WAL (SQLITE_BUSY without waiting; seen on Windows CI).
+    const results = await Promise.all(Array.from({ length: 8 }, () => run(home, 'statements/a.csv', startAt)));
     expect(results.filter((r) => r.error)).toEqual([]);
-    expect(results.map((r) => r.status).sort()).toEqual(['already_ingested', 'already_ingested', 'already_ingested', 'ok']);
+    expect(results.map((r) => r.status).sort()).toEqual([...Array<string>(7).fill('already_ingested'), 'ok']);
     expect(count(home, 'SELECT COUNT(*) AS n FROM ingest_batches')).toBe(1);
   }, 60_000);
 
