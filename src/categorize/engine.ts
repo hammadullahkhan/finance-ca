@@ -6,7 +6,7 @@
 import type { Clock, DB } from '../store/db.js';
 import { DEFAULT_RULES, USER_RULE_PRIORITY } from './default-rules.js';
 import { normalizeMerchant } from './merchants.js';
-import { linearMatcher, LINEAR_REGEX_AVAILABLE } from './safe-regex.js';
+import { linearMatcher } from './safe-regex.js';
 
 export interface Enrichment {
   merchant: string | null;
@@ -46,8 +46,10 @@ export function compileRule(r: RuleRow): CompiledRule {
     case 'merchant_contains':
       return { ...r, test: (m, raw) => (m ?? raw).toUpperCase().includes(p) };
     case 'description_regex': {
-      // The shipped defaults are our own patterns: if this Node lacks the linear engine they may backtrack.
-      if (r.is_user_defined === 0 && !LINEAR_REGEX_AVAILABLE) {
+      // The shipped defaults are our own fixed patterns (literal alternations, no nested
+      // quantifiers), so they use the faster backtracking engine; only patterns from
+      // set_category_rule need the linear-time guarantee.
+      if (r.is_user_defined === 0) {
         const re = new RegExp(r.pattern, 'i');
         return { ...r, test: (_m, raw) => re.test(raw) };
       }
