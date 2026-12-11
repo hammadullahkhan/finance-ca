@@ -42,7 +42,11 @@ interface StatementParser {
 - **Period:** a statement with a printed period uses `periodSource: 'statement'`.
   A date-range download uses `'derived_from_rows'`.
 - **Account:** `accountHint.mask` is the **last 4 digits only**. Never put a
-  full number anywhere in the result, including `failedRows[].raw`.
+  full number anywhere in the result, including `failedRows[].raw`. The
+  pipeline also cleans and masks every text field after parsing
+  (`src/ingest/mask.ts`: control characters removed, then 7+ digit runs and
+  12+ digit numbers written in dashed, dotted or spaced groups keep their last
+  4), but that is a backstop, not a licence.
 - **Bad rows:** never drop a row silently. Put it in `failedRows` with its line
   and a reason, and keep parsing. Throw only when the whole file can't be read
   (wrong structure, several accounts in one file), with a message a user can

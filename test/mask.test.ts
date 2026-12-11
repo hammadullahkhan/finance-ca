@@ -7,7 +7,7 @@ import { createHarness } from './helpers/harness.js';
 describe('maskLongNumbers (CLAUDE.md rule 8)', () => {
   it.each([
     ['CARD 4500 1234 5678 9012 PURCHASE', 'CARD …9012 PURCHASE'],
-    ['TFR-TO 01234-5678901', 'TFR-TO 01234-…8901'],
+    ['TFR-TO 01234-5678901', 'TFR-TO …8901'],
     ['<ACCTID>123456789012', '<ACCTID>…9012'],
     ['11/02/2026,FAKE GROCER #12,87.45,,1234.56', '11/02/2026,FAKE GROCER #12,87.45,,1234.56'],
     ['2026-11-01 STORE #123456', '2026-11-01 STORE #123456'],
@@ -39,4 +39,24 @@ describe('no full account number reaches storage or tool output', () => {
     expect(all).not.toMatch(/56789012|5678 ?9012/);
     expect(all).toMatch(/…9012/); // masked, not dropped
   });
+});
+
+describe('numbers written in groups (dashes, dots, several spaces)', () => {
+  it.each([
+    ['CARD 4500-1234-5678-9012', 'CARD …9012'],
+    ['CARD 4500.1234.5678.9012', 'CARD …9012'],
+    ['AMEX 3712-345678-90123', 'AMEX …0123'],
+    ['ACCT 12345-6789012', 'ACCT …9012'],
+    ['TRANSIT 00123-004-1234567', 'TRANSIT …4567'],
+    ['4500  1234  5678  9012', '…9012'],
+  ])('masks %j → %j', (raw, masked) => {
+    expect(maskLongNumbers(raw)).toBe(masked);
+  });
+
+  it.each(['ON 2026-11-03', 'X 2026.11.03', 'PHONE 416-555-1234', 'PERIOD 2026-11-03-2026-11-30', 'ID 123-456-789', 'AMT 1,234,567.89', 'V1.2.3', '4500********9012'])(
+    'leaves %j alone',
+    (raw) => {
+      expect(maskLongNumbers(raw)).toBe(raw);
+    },
+  );
 });

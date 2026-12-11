@@ -29,6 +29,7 @@ First public version. Local only: no network access at runtime.
   dates; rows of empty cells
 - Blank rows no longer stop a file being recognized; a TD card export with ISO dates is no longer
   mistaken for a CIBC card export
+- Card and account numbers written with dashes, dots or several spaces are masked to their last 4 digits
 - Control and invisible characters removed from statement text before it is masked, categorized or
   stored (a card number split by zero-width spaces is now masked)
 - Accented letters in either Unicode form (NFC or NFD) dedup as the same text

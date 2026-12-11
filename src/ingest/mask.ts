@@ -3,15 +3,27 @@
  * usually mask them, but a description ("CARD 4500 1234 5678 9012"), a failed
  * row's raw text or an OFX transfer block (<BANKACCTTO><ACCTID>…) can carry
  * one. Any run of 7 or more digits, optionally split by single spaces, keeps
- * only its last 4 digits. Dates written with "/" or "-" and money amounts
- * (which break at the decimal point) are untouched.
+ * only its last 4 digits. So does a number written in groups joined by dashes,
+ * dots or several spaces ("4500-1234-5678-9012", "3712-345678-90123",
+ * "00123-004-1234567") when it has 12 or more digits in groups of 3 or more.
+ * Dates (2-digit groups), phone numbers (10 digits) and money amounts (which
+ * break at the decimal point or comma) are untouched.
  */
 import type { ParseResult } from './types.js';
 
 const LONG_NUMBER = /\d(?: ?\d){6,}/g;
+const GROUPED_NUMBER = /\d+(?:(?:[-.]| {2,})\d+)+/g;
+const MIN_GROUPED_DIGITS = 12; // not-a-figure: shortest card/account number written in groups
+const MIN_GROUP = 3; // not-a-figure: dates have 2-digit groups
 
 export function maskLongNumbers(text: string): string {
-  return text.replace(LONG_NUMBER, (run) => `…${run.replace(/ /g, '').slice(-4)}`);
+  const last4 = (run: string): string => `…${run.replace(/\D/g, '').slice(-4)}`;
+  return text
+    .replace(GROUPED_NUMBER, (run) => {
+      const groups = run.split(/[-.]| {2,}/);
+      return groups.join('').length >= MIN_GROUPED_DIGITS && groups.every((g) => g.length >= MIN_GROUP) ? last4(run) : run;
+    })
+    .replace(LONG_NUMBER, last4);
 }
 
 /**
