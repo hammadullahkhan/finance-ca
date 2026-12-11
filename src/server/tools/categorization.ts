@@ -39,7 +39,8 @@ export const setCategoryRuleTool = defineTool({
   description:
     'Adds a categorization rule. User rules take precedence over the built-in defaults. match_type: merchant_exact ' +
     '(equals the normalized merchant), merchant_contains (substring of the merchant), or description_regex (regular ' +
-    'expression on the raw bank description, case-insensitive). The category must exist unless create_category is ' +
+    'expression on the raw bank description, case-insensitive; no backreferences or lookaround, since patterns run in ' +
+    'linear time). The category must exist unless create_category is ' +
     'true. With apply_to_existing (default), every stored transaction is re-categorized and the number changed is ' +
     'returned with a preview. Assigning a transfer category (Transfers, Credit Card Payment, Investments) also marks ' +
     'the transactions as transfers, which removes them from spending totals.',

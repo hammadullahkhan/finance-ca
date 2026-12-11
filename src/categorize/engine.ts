@@ -6,6 +6,7 @@
 import type { Clock, DB } from '../store/db.js';
 import { DEFAULT_RULES, USER_RULE_PRIORITY } from './default-rules.js';
 import { normalizeMerchant } from './merchants.js';
+import { linearMatcher, LINEAR_REGEX_AVAILABLE } from './safe-regex.js';
 
 export interface Enrichment {
   merchant: string | null;
@@ -25,6 +26,8 @@ interface RuleRow {
   pattern: string;
   category: string;
   priority: number;
+  /** 0 for the shipped defaults. User patterns must run in linear time (safe-regex.ts). */
+  is_user_defined?: number;
 }
 
 interface CompiledRule extends RuleRow {
@@ -43,13 +46,18 @@ export function compileRule(r: RuleRow): CompiledRule {
     case 'merchant_contains':
       return { ...r, test: (m, raw) => (m ?? raw).toUpperCase().includes(p) };
     case 'description_regex': {
-      let re: RegExp;
+      // The shipped defaults are our own patterns: if this Node lacks the linear engine they may backtrack.
+      if (r.is_user_defined === 0 && !LINEAR_REGEX_AVAILABLE) {
+        const re = new RegExp(r.pattern, 'i');
+        return { ...r, test: (_m, raw) => re.test(raw) };
+      }
+      let match: (text: string) => boolean;
       try {
-        re = new RegExp(r.pattern, 'i');
+        match = linearMatcher(r.pattern);
       } catch (err) {
         throw new RuleError(`invalid regular expression ${JSON.stringify(r.pattern)}: ${err instanceof Error ? err.message : String(err)}`);
       }
-      return { ...r, test: (_m, raw) => re.test(raw) };
+      return { ...r, test: (_m, raw) => match(raw) };
     }
   }
 }
@@ -63,7 +71,7 @@ export class Categorizer {
   static load(db: DB): Categorizer {
     // Lower priority wins; among equals the newest rule wins, so a user can refine.
     const rows = db
-      .prepare(`SELECT rule_id, match_type, pattern, category, priority FROM category_rules ORDER BY priority, created_at DESC, rule_id`)
+      .prepare(`SELECT rule_id, match_type, pattern, category, priority, is_user_defined FROM category_rules ORDER BY priority, created_at DESC, rule_id`)
       .all() as RuleRow[];
     const rules = rows.flatMap((r) => {
       try {

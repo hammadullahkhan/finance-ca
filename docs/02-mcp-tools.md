@@ -322,7 +322,7 @@ is `true`; counts and totals remain.
 | Field | Type | Notes |
 |---|---|---|
 | `match_type` | `merchant_exact`\|`merchant_contains`\|`description_regex` | |
-| `pattern` | string | |
+| `pattern` | string | for `description_regex`: case-insensitive, run on V8's linear-time engine so no pattern can hang the server; backreferences and lookaround are refused |
 | `category` | string | must exist, or `create_category: true` |
 | `create_category` | bool | default `false` |
 | `parent` | string | parent when creating a category; omit for a new top-level one |

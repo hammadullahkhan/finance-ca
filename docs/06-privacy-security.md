@@ -161,6 +161,7 @@ Fixtures are committed to a public repo, so:
 | Supply-chain attack via npm dependency | ⚠️ Partial | Minimal dependency count; `npm audit` in CI; lockfile committed; prefer stdlib over a package |
 | Another process reading `finance.db` | ❌ Not mitigated | Out of scope. Document that the DB is unencrypted and the user should rely on OS disk encryption (BitLocker / FileVault). Optional SQLCipher support is a post-v1 consideration. |
 | A prompt-injected instruction inside a statement description field causing the model to act | ⚠️ Noted | Transaction descriptions are untrusted text. Tool output should be plainly structured data, and the README should note that a merchant string is data, not instruction. |
+| A regular expression in `set_category_rule` (from a model acting on injected text) that backtracks exponentially and, being stored, hangs every later start | ✅ | User patterns run on V8's linear-time regex engine (`src/categorize/safe-regex.ts`); backreferences and lookaround are refused |
 | Someone else's statements ingested by mistake | ❌ | Single-user tool; no mitigation attempted |
 
 The two honest ❌ rows belong in the public README. A security section that

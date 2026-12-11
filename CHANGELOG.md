@@ -30,6 +30,40 @@ contract a major. Parser output changes also bump that parser's `version`.
   response, same content.
 
 ### Fixed
+- A `description_regex` rule such as `(a+)+# Changelog
+
+All notable changes. Versions follow [Semantic Versioning](https://semver.org/):
+a parser layout fix is a patch, a new tool or parser a minor, a changed tool
+contract a major. Parser output changes also bump that parser's `version`.
+
+## [Unreleased]
+
+### Added
+- Month-end balances inside a reconciled statement, derived from its closing balance
+  (`get_balance_history` source `statement_month_end`; migration 5). A 12-month export now gives
+  12 points instead of 1, and `get_net_worth` at a past month end uses them.
+- `--help` and `--version`; SECURITY.md (private vulnerability reporting).
+- Tangerine chequing CSV parser (`tangerine-chequing-csv`), PROVISIONAL like the other bank layouts.
+- Rules data for tax year 2027 (`src/rules/data/2027.json`), from canada.ca.
+- `additional_cesg_received_to_date_cents` on RESP beneficiaries (`upsert_account_facts`, `get_resp_status`).
+- Before migrating an existing database, the server writes a consistent copy to
+  `data/finance.db.pre-v<N>.bak`.
+- `too_large` on each `list_pending_statements` entry (see Fixed).
+- End-to-end test of the built server over real stdio (`npm run test:e2e`, run in CI).
+- Parser robustness test: every parser against mutated copies of every fixture (`test/parsers/robustness.test.ts`).
+- Docs drift test: doc 02 and the README must match the registered tools and their parameters.
+- Privacy sweep: every tool, default arguments, no health merchant; with `redact_merchants`, no merchant at all.
+- Invariant tests: write tools idempotent, ingest order-independent, replace = fresh, overlapping exports = one export, spending = cash flow = rows.
+- Tool-input probe: every tool against boundary and adversarial arguments (`test/tool-inputs.test.ts`).
+
+### Changed
+- Ingest is about twice as fast (60,000 rows: 5.9 s → 2.8 s): the row insert is prepared once per database.
+- Tool results are compact JSON instead of indented: about 26% less of the model's context per
+  response, same content.
+
+ could hang the server (26 characters: 10 s, exponential),
+  and being stored it ran again on every ingest and start. User patterns now run on V8's linear-time
+  regex engine; backreferences and lookaround are refused (a stored rule using them is skipped).
 - A file of junk rows stored every failed row whole (200k rows: 19 MB) and `get_ingest_report` returned
   them all; now the first 100 are kept (`failed_rows_truncated`), each line at most 200 characters.
   Descriptions over 200 characters are shortened at ingest (`description_truncated`).

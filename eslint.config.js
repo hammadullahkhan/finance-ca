@@ -11,6 +11,8 @@ export default tseslint.config(
     rules: {
       // CLAUDE.md: strict TS, no `any`.
       '@typescript-eslint/no-explicit-any': 'error',
+      // 'l' = V8's linear-time regex engine, used for user patterns (src/categorize/safe-regex.ts).
+      'no-invalid-regexp': ['error', { allowConstructorFlags: ['l'] }],
       // Money must never be a float: parseFloat on amounts is a bug. Use money.ts.
       'no-restricted-globals': ['error', { name: 'parseFloat', message: 'Parse money with parseCents() in src/money.ts.' }],
       'no-restricted-properties': [
