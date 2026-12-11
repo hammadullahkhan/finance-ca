@@ -7,6 +7,7 @@ import type { Clock, DB } from '../store/db.js';
 import { DEFAULT_RULES, USER_RULE_PRIORITY } from './default-rules.js';
 import { normalizeMerchant } from './merchants.js';
 import { linearMatcher } from './safe-regex.js';
+import { logError } from '../log.js';
 
 export interface Enrichment {
   merchant: string | null;
@@ -79,7 +80,8 @@ export class Categorizer {
       try {
         return [compileRule(r)];
       } catch (err) {
-        console.error(`skipping rule ${r.rule_id}:`, err);
+        // The rule id, not its pattern: a pattern can name a merchant.
+        logError(`skipping rule ${r.rule_id}`, err instanceof RuleError ? new RuleError('pattern cannot be used') : err);
         return [];
       }
     });

@@ -30,6 +30,9 @@ contract a major. Parser output changes also bump that parser's `version`.
   response, same content.
 
 ### Fixed
+- An unexpected tool error was logged to stderr as a whole object, which prints its properties and its
+  cause: a CSV parse error carries the offending row (merchant, any card number). MCP hosts keep stderr on
+  disk. Errors are now logged as name, masked message and stack frames only (`src/log.ts`).
 - Two server processes on one database (e.g. Claude Desktop and a CLI client) could fail when ingesting
   the same file at once (`UNIQUE constraint failed`) or when both upgraded an older database. Ingest now
   decides and writes under one `BEGIN IMMEDIATE` lock, every write transaction is immediate, and

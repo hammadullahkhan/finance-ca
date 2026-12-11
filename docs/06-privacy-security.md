@@ -162,6 +162,7 @@ Fixtures are committed to a public repo, so:
 | Another process reading `finance.db` | ❌ Not mitigated | Out of scope. Document that the DB is unencrypted and the user should rely on OS disk encryption (BitLocker / FileVault). Optional SQLCipher support is a post-v1 consideration. |
 | A prompt-injected instruction inside a statement description field causing the model to act | ⚠️ Noted | Transaction descriptions are untrusted text. Tool output should be plainly structured data, and the README should note that a merchant string is data, not instruction. |
 | A regular expression in `set_category_rule` (from a model acting on injected text) that backtracks exponentially and, being stored, hangs every later start | ✅ | User patterns run on V8's linear-time regex engine (`src/categorize/safe-regex.ts`); backreferences and lookaround are refused |
+| Financial data in the server's stderr, which MCP hosts keep on disk (e.g. Claude Desktop's `mcp-server-*.log`) | ✅ | All diagnostics go through `logError()` (`src/log.ts`): error name, a shortened message with long numbers masked, and stack frames only — never an error's own properties or its cause's (a CSV parser error carries the whole offending row). Rule failures log the rule id, not the pattern. ESLint bans `console` elsewhere in `src/`; normal operation writes nothing |
 | Someone else's statements ingested by mistake | ❌ | Single-user tool; no mitigation attempted |
 
 The two honest ❌ rows belong in the public README. A security section that

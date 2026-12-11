@@ -11,6 +11,7 @@ import { ConfigError } from './config.js';
 import { NewerSchemaError } from './store/db.js';
 import { parseCli, USAGE } from './cli.js';
 import { createServer, SERVER_VERSION } from './server/register.js';
+import { logError } from './log.js';
 
 async function main(): Promise<void> {
   const action = parseCli(process.argv.slice(2), process.env, process.cwd());
@@ -29,6 +30,7 @@ async function main(): Promise<void> {
 
 main().catch((err: unknown) => {
   // A settings problem is the user's to fix: say what it is, without a stack trace.
-  console.error(err instanceof ConfigError || err instanceof NewerSchemaError ? `mcp-canadian-finance: ${err.message}` : err);
+  if (err instanceof ConfigError || err instanceof NewerSchemaError) console.error(`mcp-canadian-finance: ${err.message}`);
+  else logError('mcp-canadian-finance', err);
   process.exit(1);
 });

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import type { AppContext } from './context.js';
 import { ToolError, type ToolDef } from './tool.js';
 import { ALL_TOOLS } from './tools/index.js';
+import { logError } from '../log.js';
 
 export const SERVER_NAME = 'mcp-canadian-finance';
 /** From package.json, which sits two levels above both src/server/ and dist/server/ (and is always packed). */
@@ -35,7 +36,7 @@ export function createServer(ctx: AppContext, tools: readonly ToolDef[] = ALL_TO
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
           // Unexpected errors go to stderr (never stdout: that is the protocol channel).
-          if (!(err instanceof ToolError)) console.error(`[${tool.name}]`, err);
+          if (!(err instanceof ToolError)) logError(`[${tool.name}]`, err);
           return { isError: true, content: [{ type: 'text' as const, text: message }] };
         }
       },

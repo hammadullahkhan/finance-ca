@@ -22,6 +22,13 @@ export default tseslint.config(
     },
   },
   {
+    // stderr is kept on disk by MCP hosts: diagnostics go through logError() (src/log.ts), which never
+    // prints the data an error object carries. stdout is the MCP channel and must stay clean.
+    files: ['src/**/*.ts'],
+    ignores: ['src/log.ts', 'src/index.ts', 'src/app.ts'],
+    rules: { 'no-console': 'error' },
+  },
+  {
     files: ['scripts/**/*.mjs'],
     languageOptions: { globals: { process: 'readonly', console: 'readonly' } },
   },
