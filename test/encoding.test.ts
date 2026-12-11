@@ -5,6 +5,7 @@
  * description text, same category, same natural key (so re-downloading the same
  * period in another encoding is a duplicate, not new rows).
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodeText } from '../src/ingest/parsers/shared/decode.js';
 import { createHarness } from './helpers/harness.js';
@@ -53,5 +54,32 @@ describe('CSV text encodings', () => {
     const bytes = Buffer.from('DATE,CAFÉ', 'utf8');
     expect(decodeText(bytes.subarray(0, bytes.length - 1), { partial: true })).toBe('DATE,CAF');
     expect(decodeText(bytes)).toBe('DATE,CAFÉ');
+  });
+});
+
+describe('OFX text is decoded by its bytes, not its header', () => {
+  const base = readFileSync('test/fixtures/ofx/typical-chequing.ofx', 'latin1'); // header: ENCODING:USASCII, CHARSET:1252
+  const names = async (bytes: Buffer): Promise<unknown> => {
+    const h = await createHarness();
+    await h.call('ingest_statement', { path: h.putStatement('x.ofx', bytes) });
+    return h.ctx.db.prepare("SELECT raw_description FROM transactions WHERE raw_description LIKE 'CLINIQUE%' OR raw_description LIKE 'TIM%'").pluck().all();
+  };
+
+  it('UTF-8 bytes under a USASCII/1252 header keep their accents, and the health rule matches', async () => {
+    const h = await createHarness();
+    await h.call('ingest_statement', { path: h.putStatement('x.ofx', Buffer.from(base.replace('FAKE GROCER #12', 'CLINIQUE MÉDICALE'), 'utf8')) });
+    expect(h.ctx.db.prepare("SELECT raw_description FROM transactions WHERE raw_description LIKE 'CLINIQUE%'").pluck().get()).toMatch(/^CLINIQUE MÉDICALE/);
+    expect(JSON.stringify(await h.call('query_transactions', { from: '2026-11-01', to: '2026-11-30' }))).not.toMatch(/CLINIQUE/);
+  });
+
+  it('Windows-1252 bytes keep the curly apostrophe', async () => {
+    expect(await names(Buffer.from(base.replace('FAKE GROCER #12', 'TIM\u0092S CAFÉ'), 'latin1'))).toEqual([expect.stringMatching(/^TIM’S CAFÉ/)]);
+  });
+});
+
+describe('Windows-1252 bytes 0x80–0x9F', () => {
+  it('decode to their 1252 characters on every Node version, not Latin-1 controls', () => {
+    // 0x92 ’, 0x80 €, 0x96 –, 0x97 —, 0x93 “, 0x94 ”, 0xC9 É; 0x81 is undefined in 1252 and stays U+0081.
+    expect(decodeText(Uint8Array.from([0x92, 0x80, 0x96, 0x97, 0x93, 0x94, 0xc9, 0x81]))).toBe('’€–—“”É\u0081');
   });
 });

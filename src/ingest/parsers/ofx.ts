@@ -18,6 +18,7 @@
 import { parseCents } from '../../money.js';
 import type { AccountKind, Institution } from '../../types.js';
 import { isoDate } from '../dates.js';
+import { decodeText } from './shared/decode.js';
 import { SNIFF_BYTES, type FailedRow, type ParsedRow, type ParserWarning, type StatementParser } from '../types.js';
 
 /** Value of the first <TAG> in `s`: up to the next tag (SGML) or its closing tag (XML). */
@@ -101,8 +102,10 @@ export const ofx: StatementParser = {
   },
 
   parse(input) {
-    // OFX 1.x declares CHARSET:1252; 2.x is UTF-8. latin1 keeps every byte for ASCII-range tags.
-    const raw = input.bytes.toString(/ENCODING:\s*UTF-?8|encoding="utf-8"/i.test(input.bytes.subarray(0, 512).toString('latin1')) ? 'utf8' : 'latin1');
+    // Decoded by the bytes, not the header: banks declare ENCODING:USASCII/CHARSET:1252 and send UTF-8, so the
+    // header would garble every accent (MÉDICALE → MÃ\u0089DICALE, missing its health rule). Valid UTF-8 is
+    // read as UTF-8, else Windows-1252, whose ’ and – latin1 would turn into control characters.
+    const raw = decodeText(input.bytes);
     const warnings: ParserWarning[] = [];
     const failedRows: FailedRow[] = [];
     const lineAt = (index: number): number => raw.slice(0, index).split('\n').length;

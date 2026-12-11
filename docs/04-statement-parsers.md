@@ -85,6 +85,8 @@ A parser **must**:
   semicolon (French-locale Excel, where the comma is the decimal separator) or
   tab; the one that splits the sample rows into one consistent, largest field
   count wins, a tie keeps the comma
+- Read text with `decodeText()` in every parser, OFX included (decide by the
+  bytes, never by a declared charset: banks declare 1252 and send UTF-8)
 - Read text with `decodeText()` (`parsers/shared/decode.ts`): UTF-16 when a
   UTF-16 byte-order mark says so; UTF-8 when the
   bytes are valid UTF-8 (a byte-order mark is dropped), otherwise Windows-1252,
