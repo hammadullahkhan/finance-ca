@@ -19,7 +19,7 @@ export interface Harness {
   putStatement: (relPath: string, content: string | Buffer) => string;
 }
 
-export async function createHarness(settings: Record<string, unknown> = {}, opts: { rulesDir?: string } = {}): Promise<Harness> {
+export async function createHarness(settings: Record<string, unknown> = {}, opts: { rulesDir?: string; clock?: () => string } = {}): Promise<Harness> {
   const home = mkdtempSync(join(tmpdir(), 'mcf-test-'));
   mkdirSync(join(home, 'config'), { recursive: true });
   writeFileSync(join(home, 'config', 'settings.json'), JSON.stringify(settings));
