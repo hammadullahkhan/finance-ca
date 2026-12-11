@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { addDays, isIsoDate } from '../../ingest/dates.js';
 import { formatCents, MAX_INPUT_CENTS } from '../../money.js';
 import { findCoverageGaps, type AccountGap } from '../../analysis/coverage.js';
-import { findUnreconciledBatches, type BatchRow } from '../../store/repositories/batches.js';
+import { findBatchesWithFailedRows, findUnreconciledBatches, type BatchRow } from '../../store/repositories/batches.js';
 import type { AppContext } from '../context.js';
 import { findBalanceBreaks, type BalanceBreak } from '../../analysis/balance-breaks.js';
 
@@ -89,10 +89,12 @@ export function expandCategories(ctx: AppContext, names: readonly string[] | und
 }
 
 export interface CoverageWarning {
-  codes: ('no_coverage' | 'unreconciled_batches' | 'missing_months' | 'balance_breaks')[];
+  codes: ('no_coverage' | 'unreconciled_batches' | 'failed_rows' | 'missing_months' | 'balance_breaks')[];
   message: string;
   /** Batches in range that did not reconcile (opening + transactions ≠ closing). */
   batches: { batch_id: string; account_id: string; period: { from: string | null; to: string | null } }[];
+  /** Batches in range stored with rows that could not be read (not stored): totals are missing those rows. */
+  failed_rows: { batch_id: string; account_id: string; rows_failed: number }[];
   /** Months in range with no ingested statement, per account; consecutive months as one "YYYY-MM..YYYY-MM" run. */
   missing_months: { account_id: string; months: string[] }[];
   /** Consecutive batches of one account whose balances do not chain: rows missing between them, or another account. */
@@ -115,6 +117,7 @@ export function coverageWarning(
     findCoverageGaps(ctx.db, { from, to, accountIds }),
     findBalanceBreaks(ctx.db, { from, to, accountIds }),
     !anyBatchOverlaps(ctx, from, to, accountIds),
+    findBatchesWithFailedRows(ctx.db, from ?? null, to ?? null, accountIds),
   );
 }
 
@@ -172,12 +175,20 @@ export function monthRuns(months: readonly string[]): string[] {
   return out;
 }
 
-function buildWarning(bad: readonly BatchRow[], gaps: readonly AccountGap[], breaks: readonly BalanceBreak[] = [], noCoverage = false): CoverageWarning | null {
-  if (!noCoverage && bad.length === 0 && gaps.length === 0 && breaks.length === 0) return null;
+function buildWarning(
+  bad: readonly BatchRow[],
+  gaps: readonly AccountGap[],
+  breaks: readonly BalanceBreak[] = [],
+  noCoverage = false,
+  failed: readonly BatchRow[] = [],
+): CoverageWarning | null {
+  if (!noCoverage && bad.length === 0 && gaps.length === 0 && breaks.length === 0 && failed.length === 0) return null;
   const parts: string[] = [];
   // First: with no statement in range, an empty answer is unknown, not zero.
   if (noCoverage) parts.push('no stored statement covers any part of this range, so an empty result or a zero total here means unknown, not zero; get_coverage_gaps and list_accounts show what is stored');
   if (bad.length > 0) parts.push('some statements in this range did not reconcile (opening + transactions ≠ closing), so totals may be wrong; get_ingest_report shows the details');
+  if (failed.length > 0)
+    parts.push('some statements in this range had rows that could not be read and were not stored, so totals may be missing them; get_ingest_report lists the rows');
   if (gaps.length > 0) parts.push('some accounts have months in this range with no statement ingested, so totals cover less than the full range');
   if (breaks.length > 0)
     parts.push("in some accounts a statement's opening balance does not continue from the previous one's closing balance, so transactions between them are missing (or a file belongs to another account)");
@@ -185,11 +196,13 @@ function buildWarning(bad: readonly BatchRow[], gaps: readonly AccountGap[], bre
     codes: [
       ...(noCoverage ? (['no_coverage'] as const) : []),
       ...(bad.length > 0 ? (['unreconciled_batches'] as const) : []),
+      ...(failed.length > 0 ? (['failed_rows'] as const) : []),
       ...(gaps.length > 0 ? (['missing_months'] as const) : []),
       ...(breaks.length > 0 ? (['balance_breaks'] as const) : []),
     ],
     message: parts.join('; ') + '.',
     batches: bad.map((b) => ({ batch_id: b.batch_id, account_id: b.account_id, period: { from: b.period_from, to: b.period_to } })),
+    failed_rows: failed.map((b) => ({ batch_id: b.batch_id, account_id: b.account_id, rows_failed: b.rows_failed })),
     // Runs, not every month: this warning rides on most responses, and a wide range listed month by month cost
     // ~4 KB per account. get_coverage_gaps keeps the full list.
     missing_months: gaps.map((g) => ({ account_id: g.account_id, months: monthRuns(g.missing_months) })),

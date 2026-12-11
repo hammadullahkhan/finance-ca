@@ -61,7 +61,16 @@ export function findOverlappingBatches(db: DB, accountId: string, from: IsoDate,
 
 /** Batches whose balance did not reconcile and whose period intersects [from, to]. */
 export function findUnreconciledBatches(db: DB, from: IsoDate | null, to: IsoDate | null, accountIds?: readonly string[]): BatchRow[] {
-  const where = ['balance_reconciles = 0'];
+  return batchesInRange(db, 'balance_reconciles = 0', from, to, accountIds);
+}
+
+/** Batches in range stored with rows that could not be read: totals over their period are missing those rows. */
+export function findBatchesWithFailedRows(db: DB, from: IsoDate | null, to: IsoDate | null, accountIds?: readonly string[]): BatchRow[] {
+  return batchesInRange(db, 'rows_failed > 0', from, to, accountIds);
+}
+
+function batchesInRange(db: DB, condition: string, from: IsoDate | null, to: IsoDate | null, accountIds?: readonly string[]): BatchRow[] {
+  const where = [condition];
   const params: (string | number)[] = [];
   if (to) {
     where.push('(period_from IS NULL OR period_from <= ?)');

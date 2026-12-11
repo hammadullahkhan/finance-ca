@@ -50,8 +50,10 @@ implementation detail.
   fall in the range. When no stored statement (of the filtered accounts)
   covers any day of the range, `no_coverage` comes first: an empty result or a
   zero total there is unknown, not zero. In `missing_months`, consecutive
-  months are one `"YYYY-MM..YYYY-MM"` run (`get_coverage_gaps` lists each):
-  `{ codes: ["no_coverage"|"unreconciled_batches"|"missing_months"|"balance_breaks"], message, batches: [...], missing_months: [{ account_id, months }], balance_breaks: [...] }`.
+  months are one `"YYYY-MM..YYYY-MM"` run (`get_coverage_gaps` lists each).
+  `failed_rows` names batches stored with rows that could not be read: such a
+  batch can reconcile over the rows it kept, yet totals lack the failed ones:
+  `{ codes: ["no_coverage"|"unreconciled_batches"|"failed_rows"|"missing_months"|"balance_breaks"], message, batches: [...], failed_rows: [{ batch_id, account_id, rows_failed }], missing_months: [{ account_id, months }], balance_breaks: [...] }`.
   Which data each tool checks: tools that sum transactions check their range
   (and account filter); `get_registered_room` and `get_resp_status` check every
   account, since a chequing row naming the plan counts as a contribution and a

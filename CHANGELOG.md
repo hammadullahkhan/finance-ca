@@ -29,6 +29,7 @@ First public version. Local only: no network access at runtime.
   dates; rows of empty cells
 - Blank rows no longer stop a file being recognized; a TD card export with ISO dates is no longer
   mistaken for a CIBC card export
+- coverage_warning names statements stored with unreadable rows (`failed_rows`)
 - A statement with rows dated after today is refused (a misread date) instead of stretching coverage into the future
 - Account facts dated in the future, future birth years and future opened dates are refused
 - Money facts other than contribution room and balance refuse negative values; a refused call no longer leaves a new account behind
