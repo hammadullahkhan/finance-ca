@@ -68,8 +68,10 @@ A parser **must**:
   summed in Canadian dollars and no exchange rate is looked up. A foreign
   purchase on a CAD account is already in CAD and is unaffected
 - Read a date as an export prints it or as Excel rewrites it on saving
-  (`parseExportDate()`): ISO ("2026-11-03"), a named month in English or
-  French ("03-Nov-26", "3 nov. 2026"), or a slash date. Skip rows whose cells
+  (`parseExportDate()`): year first ("2026-11-03", "2026/11/3"), a named month
+  in English or French, short or full ("03-Nov-26", "3 novembre 2026",
+  "Nov 3, 2026"), or day and month as numbers ("11/03/2026", "11-03-2026",
+  "11/3/26"; a two-digit year is 20YY). Dotted dates are refused. Skip rows whose cells
   are all empty (Excel leaves ",,,," rows)
 - Read slash dates in the order the whole file shows (`slashDateOrder()` in
   `dates.ts`): a first number above 12 anywhere means day/month, a second

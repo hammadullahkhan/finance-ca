@@ -13,35 +13,48 @@ export function isoDate(year: number, month: number, day: number): IsoDate | nul
   return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
-const SLASH_DATE = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
+/** "11/03/2026", "11-03-2026", "11/3/26": day and month in either order, a two-digit year is 20YY. */
+const SLASH_DATE = /^(\d{1,2})([/-])(\d{1,2})\2(\d{4}|\d{2})$/;
+const yearOf2or4 = (y: string): number => (y.length === 2 ? 2000 + Number(y) : Number(y)); // not-a-figure: century of a two-digit year
 
 /** "DD/MM/YYYY" → "YYYY-MM-DD", or null if malformed or not a real date. */
 export function parseDmy(text: string): IsoDate | null {
   const m = SLASH_DATE.exec(text.trim());
   if (!m) return null;
-  return isoDate(Number(m[3]), Number(m[2]), Number(m[1]));
+  return isoDate(yearOf2or4(m[4] ?? ''), Number(m[3]), Number(m[1]));
 }
 
 const MONTHS: Readonly<Record<string, number>> = {
   jan: 1, janv: 1, feb: 2, fev: 2, fevr: 2, mar: 3, mars: 3, apr: 4, avr: 4, may: 5, mai: 5, jun: 6, juin: 6,
   jul: 7, juil: 7, aug: 8, aou: 8, aout: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12,
+  january: 1, janvier: 1, february: 2, fevrier: 2, march: 3, april: 4, avril: 4, june: 6, july: 7, juillet: 7,
+  august: 8, september: 9, septembre: 9, october: 10, octobre: 10, november: 11, novembre: 11, december: 12, decembre: 12,
 }; // not-a-figure: month numbers
 
+const monthNumber = (name: string): number | undefined => MONTHS[name.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')];
+
 /**
- * A date as a bank export prints it, or as Excel rewrites it on saving: an ISO
- * date ("2026-11-03"), a named month ("03-Nov-26", "3 nov. 2026", English or
- * French; a two-digit year is 20YY), or a slash date in the file's order. The
- * first two are unambiguous whatever the file's order.
+ * A date as a bank export prints it, or as Excel rewrites it on saving: year
+ * first ("2026-11-03", "2026/11/3"), a named month, English or French, short or
+ * full ("03-Nov-26", "3 nov. 2026", "3 novembre 2026", "Nov 3, 2026",
+ * "November 3, 2026"), or day and month as numbers ("11/03/2026",
+ * "11-03-2026", "11/3/26") in the file's order. A two-digit year is 20YY. All
+ * but the last are unambiguous whatever the file's order. Dotted dates
+ * ("03.11.2026") are not Canadian and are refused.
  */
 export function parseExportDate(text: string, order: 'mdy' | 'dmy'): IsoDate | null {
   const t = text.trim();
-  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t);
-  if (iso) return isoDate(Number(iso[1]), Number(iso[2]), Number(iso[3]));
-  const named = /^(\d{1,2})[- ]([A-Za-zÀ-ÿ]{3,5})\.?[- ](\d{2}|\d{4})$/.exec(t);
-  if (named) {
-    const month = MONTHS[(named[2] ?? '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')];
-    const y = Number(named[3]);
-    return month === undefined ? null : isoDate((named[3] ?? '').length === 2 ? 2000 + y : y, month, Number(named[1])); // not-a-figure: century of a two-digit year
+  const yearFirst = /^(\d{4})([/-])(\d{1,2})\2(\d{1,2})$/.exec(t);
+  if (yearFirst) return isoDate(Number(yearFirst[1]), Number(yearFirst[3]), Number(yearFirst[4]));
+  const dayName = /^(\d{1,2})[- ]([A-Za-zÀ-ÿ]{3,9})\.?[- ](\d{2}|\d{4})$/.exec(t);
+  if (dayName) {
+    const month = monthNumber(dayName[2] ?? '');
+    return month === undefined ? null : isoDate(yearOf2or4(dayName[3] ?? ''), month, Number(dayName[1]));
+  }
+  const nameDay = /^([A-Za-zÀ-ÿ]{3,9})\.? (\d{1,2}),? (\d{4})$/.exec(t.replace(/\s+/g, ' '));
+  if (nameDay) {
+    const month = monthNumber(nameDay[1] ?? '');
+    return month === undefined ? null : isoDate(Number(nameDay[3]), month, Number(nameDay[2]));
   }
   return order === 'dmy' ? parseDmy(t) : parseMdy(t);
 }
@@ -76,7 +89,7 @@ export function slashDateOrder(texts: readonly string[]): SlashDateReading {
     const m = SLASH_DATE.exec(t);
     if (!m) continue;
     if (Number(m[1]) > 12) firstOver = true; // not-a-figure: months in a year
-    if (Number(m[2]) > 12) secondOver = true; // not-a-figure: months in a year
+    if (Number(m[3]) > 12) secondOver = true; // not-a-figure: months in a year
   }
   if (firstOver && secondOver) return { order: 'mixed', basis: 'numbers' };
   if (firstOver) return { order: 'dmy', basis: 'numbers' };
@@ -110,7 +123,7 @@ export function dateOrderWarning(r: SlashDateReading): { code: string; message: 
 export function parseMdy(text: string): IsoDate | null {
   const m = SLASH_DATE.exec(text.trim());
   if (!m) return null;
-  return isoDate(Number(m[3]), Number(m[1]), Number(m[2]));
+  return isoDate(yearOf2or4(m[4] ?? ''), Number(m[1]), Number(m[3]));
 }
 
 export function isIsoDate(s: string): boolean {

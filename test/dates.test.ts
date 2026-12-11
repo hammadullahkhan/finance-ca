@@ -6,11 +6,13 @@ describe('dates (no Date objects — rule 4)', () => {
     ['11/14/2026', '2026-11-14'],
     ['1/5/2027', '2027-01-05'],
     ['02/29/2028', '2028-02-29'],
+    ['11-14-2026', '2026-11-14'], // dashes, as some exports and Excel locales write
+    ['11/14/26', '2026-11-14'], // two-digit year is 20YY
   ])('parseMdy %s → %s', (input, out) => {
     expect(parseMdy(input)).toBe(out);
   });
 
-  it.each(['13/01/2026', '02/29/2027', '02/30/2028', '00/10/2026', '11-14-2026', '2026-11-14', ''])('parseMdy rejects %j', (input) => {
+  it.each(['13/01/2026', '02/29/2027', '02/30/2028', '00/10/2026', '11/14-2026', '11-14/2026', '2026-11-14', '11/14/202', ''])('parseMdy rejects %j', (input) => {
     expect(parseMdy(input)).toBeNull();
   });
 
