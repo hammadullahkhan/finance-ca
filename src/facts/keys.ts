@@ -14,6 +14,8 @@ export interface FactSpec {
   /** Account kinds the fact applies to; omitted = any. */
   kinds?: readonly AccountKind[];
   values?: readonly string[];
+  /** int_cents only: the value may be negative (room after an over-contribution, an amount owed). Others are refused below zero. */
+  signed?: true;
   description: string;
 }
 
@@ -22,10 +24,12 @@ const REGISTERED: readonly AccountKind[] = ['rrsp', 'tfsa', 'fhsa'];
 export const FACT_KEYS: Readonly<Record<string, FactSpec>> = {
   cra_reported_room_cents: {
     type: 'int_cents',
+    signed: true,
     kinds: REGISTERED,
     description:
       'Contribution/deduction room exactly as shown on CRA My Account or the Notice of Assessment, as of as_of_date. ' +
-      'RRSP: the deduction limit for the year. TFSA: room on January 1. FHSA: participation room for the year.',
+      'RRSP: the deduction limit for the year. TFSA: room on January 1. FHSA: participation room for the year. Negative if ' +
+      'CRA shows an excess (over-contribution): enter it as shown.',
   },
   fhsa_lifetime_contributions_cents: { type: 'int_cents', kinds: ['fhsa'], description: 'Total ever contributed to FHSAs, as of as_of_date.' },
   family_net_income_cents: {
@@ -36,6 +40,7 @@ export const FACT_KEYS: Readonly<Record<string, FactSpec>> = {
   opened_date: { type: 'date', description: 'Date the account was opened.' },
   balance_cents: {
     type: 'int_cents',
+    signed: true,
     description:
       'Account balance on as_of_date, for accounts with no ingested statements (RRSP, TFSA, RESP, mortgage…). Stored as a ' +
       'user-stated balance. Amounts owed (mortgage, card, line of credit) are negative.',
@@ -81,6 +86,7 @@ export function encodeFact(key: string, value: unknown, kind: AccountKind): { st
     case 'int':
       if (typeof value !== 'number' || !Number.isSafeInteger(value)) bad(spec.type === 'int_cents' ? 'an integer number of cents' : 'an integer');
       if (spec.type === 'int' && (value as number) < 0) bad('a non-negative integer');
+      if (spec.type === 'int_cents' && !spec.signed && (value as number) < 0) bad('a non-negative integer number of cents');
       if (spec.type === 'int_cents' && Math.abs(value as number) > MAX_INPUT_CENTS) bad(`at most ${MAX_INPUT_CENTS} cents in magnitude`);
       return { stored: String(value), type: spec.type };
     case 'percent':

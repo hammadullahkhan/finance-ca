@@ -67,6 +67,7 @@ export const upsertAccountFactsTool = defineTool({
     const today = localDate(now);
     const asOf = a.as_of_date ?? today;
     let account = getAccount(ctx.db, a.account_id);
+    const created = !account;
     if (!account) {
       if (!a.create_account) throw new ToolError(`unknown account ${a.account_id}; pass create_account to create it, or list_accounts for existing ids`);
       account = ensureAccount(ctx.db, ctx.clock, {
@@ -176,6 +177,8 @@ export const upsertAccountFactsTool = defineTool({
         }
       }).immediate();
     } catch (err) {
+      // A refused call leaves nothing behind, including an account it was about to create.
+      if (created) ctx.db.prepare(`DELETE FROM accounts WHERE account_id = ?`).run(a.account_id);
       if (err instanceof FactError) throw new ToolError(err.message);
       if (err instanceof Error && /UNIQUE constraint failed: resp_beneficiaries/.test(err.message)) {
         throw new ToolError('a beneficiary with that label and birth year already exists; give its beneficiary_id to update it');
