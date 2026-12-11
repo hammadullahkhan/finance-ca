@@ -12,6 +12,33 @@ export const SERVER_VERSION = (JSON.parse(readFileSync(new URL('../../package.js
 /** CLAUDE.md rule 1: a tool name that implies advice is a design failure. */
 export const FORBIDDEN_TOOL_NAME = /^(advise|suggest|recommend|should_i)_/;
 
+/**
+ * Checks every read tool's arguments share, before its handler runs. Without
+ * them a reversed range or a mistyped account id returns empty results, which
+ * read exactly like "no spending" or "no transactions": a wrong answer, not an
+ * error. Write tools are exempt: ingest_statement and upsert_account_facts
+ * create accounts by id.
+ */
+const LISTED = 5; // not-a-figure: unknown ids named in the error
+
+function checkCommonArgs(ctx: AppContext, args: unknown): void {
+  if (typeof args !== 'object' || args === null) return;
+  const a = args as Record<string, unknown>;
+  if (typeof a['from'] === 'string' && typeof a['to'] === 'string' && a['from'] > a['to']) {
+    throw new ToolError(`from (${a['from']}) is after to (${a['to']})`);
+  }
+  const ids = [...(Array.isArray(a['account_ids']) ? a['account_ids'] : []), ...(typeof a['account_id'] === 'string' ? [a['account_id']] : [])].filter(
+    (x): x is string => typeof x === 'string',
+  );
+  if (ids.length === 0) return;
+  const known = new Set((ctx.db.prepare('SELECT account_id FROM accounts ORDER BY account_id').pluck().all() as string[]));
+  const unknown = ids.filter((id) => !known.has(id));
+  if (unknown.length > 0) {
+    const shown = unknown.slice(0, LISTED).map((u) => JSON.stringify(u)).join(', ') + (unknown.length > LISTED ? `, and ${String(unknown.length - LISTED)} more` : '');
+    throw new ToolError(`unknown account_id ${shown}; stored accounts: ${known.size > 0 ? [...known].join(', ') : 'none'} (list_accounts)`);
+  }
+}
+
 export function createServer(ctx: AppContext, tools: readonly ToolDef[] = ALL_TOOLS): McpServer {
   const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION });
 
@@ -30,6 +57,7 @@ export function createServer(ctx: AppContext, tools: readonly ToolDef[] = ALL_TO
       },
       async (args: unknown) => {
         try {
+          if (!tool.writes) checkCommonArgs(ctx, args);
           const result = await tool.handler(ctx, args as never);
           // Compact JSON: the reader is a model, and indentation cost ~26% more context per response for nothing.
           return { content: [{ type: 'text' as const, text: JSON.stringify(result) }] };

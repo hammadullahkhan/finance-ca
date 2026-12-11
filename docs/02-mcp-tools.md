@@ -7,6 +7,10 @@ implementation detail.
 
 ## Conventions
 
+- **Bad arguments are errors, never empty results.** Every read tool refuses
+  a `from` after `to` and an `account_id` / `account_ids` value that is not a
+  stored account (the error lists the stored ids), before its handler runs:
+  an empty answer would read as "no spending".
 - **Money is integer cents** in every input and output field named `*_cents`.
   Tools additionally return a `*_display` string (e.g. `"$1,204.55"`) for
   convenience, but the model should compute from cents.

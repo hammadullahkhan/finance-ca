@@ -16,8 +16,8 @@ describe('input bounds', () => {
     expect(await h.callError('query_transactions', { account_ids: many })).toMatch(/too big|at most/i);
     expect(await h.callError('get_spending_summary', { group_by: 'month', categories: many })).toMatch(/too big|at most/i);
     expect(internal).not.toHaveBeenCalled();
-    // The limit is far above real use.
-    expect(await h.call('query_transactions', { account_ids: many.slice(0, 200) })).toMatchObject({ returned: 0 });
+    // The limit is far above real use: 200 ids pass it, and are then refused only as unknown accounts.
+    expect(await h.callError('query_transactions', { account_ids: many.slice(0, 200) })).toMatch(/^unknown account_id "acct-0", .*and 195 more; stored accounts: none/);
   });
 
   it('a huge category name is refused, not stored', async () => {
