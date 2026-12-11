@@ -82,3 +82,29 @@ describe.each(fixtures)('$file', ({ file, text }) => {
     expect(h.ctx.db.prepare('SELECT COUNT(*) FROM transactions').pluck().get()).toBe(before);
   });
 });
+
+// OFX/QFX: only byte-level transforms apply (no table to rewrite). Tags are ASCII, so every encoding keeps them.
+const OFX_COMBOS = [['CRLF'], ['UTF-8 BOM'], ['NFD'], ['Windows-1252'], ['CRLF', 'Windows-1252'], ['NFD', 'UTF-8 BOM']];
+const ofxFixtures = readdirSync('test/fixtures/ofx')
+  .filter((f) => !f.startsWith('malformed'))
+  .map((f) => ({ file: f, text: readFileSync(join('test/fixtures/ofx', f), 'utf8').replace(/\r\n/g, '\n') }));
+
+function applyText(original: string, names: string[]): Buffer {
+  const chain = names.map((n) => TRANSFORMS.find((t) => t.name === n) ?? (() => { throw new Error(n); })());
+  let text = original;
+  for (const t of chain) if (t.text) text = t.text(text);
+  return (chain.find((t) => t.encode)?.encode ?? ((s: string) => Buffer.from(s, 'utf8')))(text);
+}
+
+describe.each(ofxFixtures)('ofx/$file', ({ file, text }) => {
+  it.each(OFX_COMBOS.map((c) => [c.join(' + '), c]))('%s adds nothing', async (_label, names) => {
+    const h = await createHarness();
+    const first = (await h.call('ingest_statement', { path: h.putStatement(file, text) })) as Record<string, unknown>;
+    expect(first['status']).toBe('ok');
+    const before = h.ctx.db.prepare('SELECT COUNT(*) FROM transactions').pluck().get();
+    const again = (await h.call('ingest_statement', { path: h.putStatement('copy-' + file, applyText(text, names as string[])) }).catch((e: unknown) => ({ error: String(e) }))) as Record<string, unknown>;
+    const status = again['status'] === 'already_ingested' ? 'ok' : again['status'];
+    expect({ status, error: again['error'], inserted: again['transactions_inserted'] ?? 0 }).toEqual({ status: 'ok', error: undefined, inserted: 0 });
+    expect(h.ctx.db.prepare('SELECT COUNT(*) FROM transactions').pluck().get()).toBe(before);
+  });
+});
