@@ -1,0 +1,53 @@
+/**
+ * PDFs whose text cannot be read: a scan (no text layer) and a
+ * password-protected file. Each is refused with what it is and what to do,
+ * whether or not bank and format were given, and nothing is stored. A file no
+ * parser recognises lists the supported formats instead of pointing at a doc
+ * the model cannot read.
+ */
+import { describe, expect, it } from 'vitest';
+import { createHarness } from './helpers/harness.js';
+
+/** A minimal valid PDF: one empty page, no text. */
+function pdf(extraTrailer = ''): Buffer {
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>'];
+  let s = '%PDF-1.4\n';
+  const offs: number[] = [];
+  objs.forEach((o, i) => {
+    offs.push(s.length);
+    s += `${String(i + 1)} 0 obj\n${o}\nendobj\n`;
+  });
+  const x = s.length;
+  s += `xref\n0 ${String(objs.length + 1)}\n0000000000 65535 f \n` + offs.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('');
+  s += `trailer\n<< /Size ${String(objs.length + 1)} /Root 1 0 R ${extraTrailer} >>\nstartxref\n${String(x)}\n%%EOF\n`;
+  return Buffer.from(s, 'latin1');
+}
+
+// Standard security handler with O/U values the empty password does not open.
+const ENCRYPTED = `/Encrypt << /Filter /Standard /V 1 /R 2 /O <${'ab'.repeat(32)}> /U <${'cd'.repeat(32)}> /P -4 >> /ID [<${'11'.repeat(16)}><${'11'.repeat(16)}>]`;
+
+describe('unreadable PDFs', () => {
+  it.each([
+    ['without bank', {}],
+    ['with bank and format', { bank: 'TD', format: 'credit_card_pdf' }],
+  ])('a scan %s: no text layer, nothing stored', async (_label, extra) => {
+    const h = await createHarness();
+    const err = await h.callError('ingest_statement', { path: h.putStatement('scan.pdf', pdf()), ...extra });
+    expect(err).toMatch(/^scan\.pdf has no text layer \(a scanned image\?\), and OCR is not supported; nothing was stored\./);
+    expect(h.ctx.db.prepare('SELECT COUNT(*) FROM ingest_batches').pluck().get()).toBe(0);
+  });
+
+  it('a password-protected PDF: says so and what to do', async () => {
+    const h = await createHarness();
+    const err = await h.callError('ingest_statement', { path: h.putStatement('locked.pdf', pdf(ENCRYPTED)) });
+    expect(err).toMatch(/^locked\.pdf is password-protected, so its text cannot be read; nothing was stored\. .*CSV or OFX export\.$/);
+  });
+
+  it('a file no parser recognises lists what is supported', async () => {
+    const h = await createHarness();
+    const r = (await h.call('ingest_statement', { path: h.putStatement('notes.csv', 'hello,world\nnothing,here\n') })) as { status: string; message: string };
+    expect(r.status).toBe('needs_bank');
+    expect(r.message).toMatch(/^No parser recognises this file\. Supported: .*TD chequing_csv.*RBC .*ofx/);
+    expect(r.message).not.toMatch(/doc 04/);
+  });
+});

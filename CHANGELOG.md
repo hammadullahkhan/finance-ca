@@ -29,6 +29,7 @@ First public version. Local only: no network access at runtime.
   dates; rows of empty cells
 - Blank rows no longer stop a file being recognized; a TD card export with ISO dates is no longer
   mistaken for a CIBC card export
+- Scanned and password-protected PDFs are refused with what they are and what to download instead
 - list_pending_statements reads only statement file types and lists at most `limit` files
 - Read-only, full-disk and unopenable-path failures are explained in plain words
 - A damaged database file stops startup with a plain message and recovery steps, not a stack trace

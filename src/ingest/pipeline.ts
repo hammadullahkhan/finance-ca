@@ -90,6 +90,11 @@ export type IngestResult =
     }
   | ({ status: 'matches_other_account'; account_id: string; message: string } & AccountMatch);
 
+/** Every bank and format a parser exists for, as "TD chequing_csv, TD credit_card_csv, ...". */
+function supportedList(): string {
+  return [...new Set(PARSERS.map((x) => (x.institution === 'Other' ? `${x.format} (any bank)` : `${x.institution} ${x.format}`)))].join(', ');
+}
+
 export async function ingestStatement(
   ctx: AppContext,
   req: IngestRequest,
@@ -126,7 +131,20 @@ export async function ingestStatement(
     try {
       input.pdf = await extractPdfLayout(bytes);
     } catch (err) {
+      if (err instanceof Error && err.name === 'PasswordException') {
+        throw new IngestError(
+          `${basename(abs)} is password-protected, so its text cannot be read; nothing was stored. Download the statement again ` +
+            "without a password, save an unprotected copy (print it to PDF), or use the bank's CSV or OFX export.",
+        );
+      }
       throw new IngestError(`could not read the text of ${basename(abs)}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    // Before any parser: a scan has no text for any of them, and "which bank?" would be the wrong question.
+    if (input.pdf.lines.length === 0) {
+      throw new IngestError(
+        `${basename(abs)} has no text layer (a scanned image?), and OCR is not supported; nothing was stored. Download the ` +
+          'statement from online banking as a PDF (those carry text), or as CSV or OFX.',
+      );
     }
   }
   // From here to the write, hold SQLite's write lock (BEGIN IMMEDIATE). Within
@@ -160,7 +178,7 @@ export async function ingestStatement(
           status: 'needs_bank',
           message:
             resolution.candidates.length === 0
-              ? 'No parser recognises this file. Supported formats are listed in doc 04 §3.'
+              ? `No parser recognises this file. Supported: ${supportedList()}.`
               : 'More than one format fits, or none fits confidently. Call again with `bank` and `format`.',
           candidates: resolution.candidates,
         };
