@@ -81,3 +81,17 @@ export function monthsBetween(from: IsoDate, to: IsoDate): string[] {
 export function yearOf(date: string): number {
   return Number(date.slice(0, 4));
 }
+
+/**
+ * The user's calendar date at an instant (the clock gives UTC timestamps). The
+ * server runs on the user's machine, so its local time zone is the user's: at
+ * 7 pm on December 31 in Vancouver it is already January 1 in UTC, and taking
+ * the UTC date would move "this year", the last closed month and the RRSP
+ * deadline a day early. A Date is used here only to read the local calendar,
+ * never stored (rule 4).
+ */
+export function localDate(instant: string): IsoDate {
+  const t = new Date(instant);
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `${String(t.getFullYear())}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`;
+}

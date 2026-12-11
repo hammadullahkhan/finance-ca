@@ -6,6 +6,7 @@ import { latestBalance } from '../../store/repositories/balances.js';
 import type { AppContext } from '../context.js';
 import { defineTool, ToolError } from '../tool.js';
 import { centsInput, display, idInput, isoDateSchema } from './shared.js';
+import { localDate } from '../../ingest/dates.js';
 
 interface Loaded {
   account_id: string;
@@ -30,7 +31,7 @@ function loadMortgage(ctx: AppContext, accountId: string | undefined): Loaded {
     );
   }
   if (!ids.includes(id)) throw new ToolError(`${id} is not a mortgage account`);
-  const today = ctx.clock().slice(0, 10);
+  const today = localDate(ctx.clock());
   const facts = Object.fromEntries(getFacts(ctx.db, id, today).map((f) => [f.key, f.value]));
   const num = (k: string): number | undefined => (typeof facts[k] === 'number' ? facts[k] : undefined);
   const str = (k: string): string | undefined => (typeof facts[k] === 'string' ? facts[k] : undefined);

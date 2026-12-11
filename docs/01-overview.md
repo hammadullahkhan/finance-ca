@@ -110,6 +110,9 @@ These are non-negotiable and should be enforced in code review:
   arriving is **positive** — regardless of how the source statement signs it.
   Credit card statements in particular often invert this; the parser normalizes.
 - **Dates are `YYYY-MM-DD` strings, no times, no `Date` objects in storage.**
+  "Today" is the local calendar date of the machine the server runs on (the
+  user's), via `localDate()`; the clock's UTC date would be tomorrow every
+  Canadian evening, and next year on December 31.
 - **Rates are not money.** Interest rates, grant match rates and tax rates are
   plain numbers (`4.89` means 4.89%). Math that combines a rate with money
   (periodic interest, a grant match, tax on a bracket) is done in floating

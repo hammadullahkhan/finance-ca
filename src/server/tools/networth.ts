@@ -1,4 +1,4 @@
-import { daysBetween } from '../../ingest/dates.js';
+import { daysBetween, localDate } from '../../ingest/dates.js';
 import { latestBalance } from '../../store/repositories/balances.js';
 import { listAccounts } from '../../store/repositories/accounts.js';
 import { defineTool } from '../tool.js';
@@ -17,7 +17,7 @@ export const getNetWorthTool = defineTool({
     'out of the total, so a missing account never silently lowers it.',
   inputSchema: { as_of: isoDateSchema.optional().describe('Defaults to today.') },
   handler: (ctx, a) => {
-    const asOf = a.as_of ?? ctx.clock().slice(0, 10);
+    const asOf = a.as_of ?? localDate(ctx.clock());
     const assets: Record<string, unknown>[] = [];
     const liabilities: Record<string, unknown>[] = [];
     const excluded: Record<string, unknown>[] = [];

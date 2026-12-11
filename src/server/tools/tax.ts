@@ -4,6 +4,7 @@ import { rulesMeta } from '../../rules/loader.js';
 import { estimate, type TaxInput } from '../../rules/tax.js';
 import { defineTool } from '../tool.js';
 import { centsInput, coverageWarning, display } from './shared.js';
+import { localDate } from '../../ingest/dates.js';
 
 /** The probe behind marginal_savings_per_1000_rrsp_cents: one thousand dollars, in cents. */
 const RRSP_PROBE_CENTS = 100000; // not-a-figure: the unit the output field is named for, not a policy figure
@@ -31,7 +32,7 @@ export const estimateTaxTool = defineTool({
     ...Object.fromEntries(UNSUPPORTED.map((k) => [k, cents.optional()])),
   },
   handler: (ctx, a) => {
-    const year = a.tax_year ?? Number(ctx.clock().slice(0, 4));
+    const year = a.tax_year ?? Number(localDate(ctx.clock()).slice(0, 4));
     const province = (a.province ?? ctx.config.settings.province).toUpperCase();
     const args = a as Record<string, unknown>;
     const unsupported = UNSUPPORTED.filter((k) => typeof args[k] === 'number' && args[k] !== 0);
@@ -77,7 +78,7 @@ export const listPotentialDeductionsTool = defineTool({
     'eligibility: that depends on facts the server does not have. Defaults to the previous calendar year.',
   inputSchema: { tax_year: taxYearInput.optional() },
   handler: (ctx, a) => {
-    const year = a.tax_year ?? Number(ctx.clock().slice(0, 4)) - 1;
+    const year = a.tax_year ?? Number(localDate(ctx.clock()).slice(0, 4)) - 1;
     const data = ctx.rules.get(year);
     const from = `${year}-01-01`;
     const to = `${year}-12-31`;

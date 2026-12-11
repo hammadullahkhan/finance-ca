@@ -45,6 +45,8 @@ First public version. Local only: no network access at runtime.
   statement leaves no trace, and overlapping exports equal one export (natural-key dedup).
   Transfer pairs are recomputed over all rows; ambiguous matches are left unpaired.
 - Spending, cash flow and individual transactions always agree.
+- "Today" is the user's local date, so a Canadian evening (or December 31) is not read as
+  tomorrow (or next year).
 - Two server processes on one database (Claude Desktop and another client) ingest and
   upgrade safely: decisions and writes happen under one `BEGIN IMMEDIATE` lock.
 - Before migrating an existing database, a copy is written to `data/finance.db.pre-v<N>.bak`;

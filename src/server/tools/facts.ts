@@ -6,6 +6,7 @@ import { ensureAccount, getAccount } from '../../store/repositories/accounts.js'
 import { ACCOUNT_KINDS, INSTITUTIONS } from '../../types.js';
 import { defineTool, ToolError } from '../tool.js';
 import { centsInput, idInput, isoDateSchema } from './shared.js';
+import { localDate } from '../../ingest/dates.js';
 
 const beneficiaryInput = z
   .object({
@@ -63,7 +64,7 @@ export const upsertAccountFactsTool = defineTool({
   },
   handler: (ctx, a) => {
     const now = ctx.clock();
-    const today = now.slice(0, 10);
+    const today = localDate(now);
     const asOf = a.as_of_date ?? today;
     let account = getAccount(ctx.db, a.account_id);
     if (!account) {

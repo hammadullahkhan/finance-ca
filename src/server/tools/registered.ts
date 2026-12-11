@@ -4,10 +4,11 @@ import { computeRoom } from '../../rules/registered.js';
 import { computeResp } from '../../rules/resp.js';
 import { defineTool } from '../tool.js';
 import { coverageWarning, display, idInput, lastClosedMonthEnd } from './shared.js';
+import { localDate } from '../../ingest/dates.js';
 
 const taxYearInput = z.number().int().min(2000).max(2999).optional().describe('Defaults to the current year.'); // not-a-figure: plausible tax-year bounds
 
-const thisYear = (clock: () => string): number => Number(clock().slice(0, 4));
+const thisYear = (clock: () => string): number => Number(localDate(clock()).slice(0, 4));
 
 /**
  * Contributions are counted from every account (a chequing row naming the plan
@@ -16,7 +17,7 @@ const thisYear = (clock: () => string): number => Number(clock().slice(0, 4));
  * The window ends at the last closed month: this month's statement cannot exist yet.
  */
 function contributionWarning(ctx: Parameters<typeof coverageWarning>[0], from: string | undefined, to: string): ReturnType<typeof coverageWarning> {
-  const end = lastClosedMonthEnd(ctx.clock().slice(0, 10));
+  const end = lastClosedMonthEnd(localDate(ctx.clock()));
   return coverageWarning(ctx, from, to < end ? to : end);
 }
 
@@ -39,7 +40,7 @@ export const getRegisteredRoomTool = defineTool({
   },
   handler: (ctx, a) => {
     const year = a.tax_year ?? thisYear(ctx.clock);
-    const r = computeRoom(ctx.db, ctx.rules, a.account_type, year, ctx.clock().slice(0, 10));
+    const r = computeRoom(ctx.db, ctx.rules, a.account_type, year, localDate(ctx.clock()));
     return {
       account_type: a.account_type,
       tax_year: year,
@@ -70,7 +71,7 @@ export const getRespStatusTool = defineTool({
     return {
       tax_year: year,
       ...rulesMeta(ctx.rules, year),
-      ...computeResp(ctx.db, ctx.rules, year, ctx.clock().slice(0, 10), a.beneficiary_id, ctx.config.settings.province),
+      ...computeResp(ctx.db, ctx.rules, year, localDate(ctx.clock()), a.beneficiary_id, ctx.config.settings.province),
       // Lifetime contributions and grants: the whole history matters.
       coverage_warning: contributionWarning(ctx, undefined, `${year}-12-31`),
     };
