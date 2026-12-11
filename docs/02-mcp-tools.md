@@ -11,7 +11,8 @@ implementation detail.
   a `from` after `to`, an `account_id` / `account_ids` value that is not a
   stored account (the error lists the stored ids) and a `categories` name that
   is not a stored category (the error suggests close names), before its
-  handler runs:
+  handler runs; and every tool refuses an argument it does not take (input
+  schemas are strict, listed with `additionalProperties: false`):
   an empty answer would read as "no spending".
 - **Money is integer cents** in every input and output field named `*_cents`.
   Tools additionally return a `*_display` string (e.g. `"$1,204.55"`) for

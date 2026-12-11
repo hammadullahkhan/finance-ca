@@ -70,3 +70,17 @@ describe('an unknown category name is refused by every read tool that takes cate
   });
 });
 
+
+describe('an argument a tool does not take is refused, not silently dropped', () => {
+  it('get_uncategorized with a range it does not support', async () => {
+    const h = await harnessWithData();
+    expect(await h.callError('get_uncategorized', { from: '2026-11-01', to: '2026-11-30' })).toMatch(/unrecognized key/i);
+  });
+
+  it('every listed input schema says no other properties', async () => {
+    const h = await harnessWithData();
+    const { tools } = await h.client.listTools();
+    expect(tools.length).toBe(ALL_TOOLS.length);
+    for (const t of tools) expect([t.name, t.inputSchema.additionalProperties]).toEqual([t.name, false]);
+  });
+});

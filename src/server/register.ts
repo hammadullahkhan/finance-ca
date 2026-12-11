@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { readFileSync } from 'node:fs';
+import { z } from 'zod';
 import type { AppContext } from './context.js';
 import { ToolError, type ToolDef } from './tool.js';
 import { ALL_TOOLS } from './tools/index.js';
@@ -73,7 +74,9 @@ export function createServer(ctx: AppContext, tools: readonly ToolDef[] = ALL_TO
       tool.name,
       {
         description: tool.description,
-        inputSchema: tool.inputSchema,
+        // Strict: an argument the tool does not take ("from" to get_uncategorized) is an error, not silently
+        // dropped, or the model would read an unfiltered answer as filtered. The listed schema says so too.
+        inputSchema: z.object(tool.inputSchema).strict(),
         // Every write tool is idempotent (re-ingest is a no-op; rules, categories and facts are upserts) and may
         // overwrite or delete stored data, so destructiveHint keeps its MCP default of true for them.
         annotations: tool.writes ? { readOnlyHint: false, idempotentHint: true, openWorldHint: false } : { readOnlyHint: true, openWorldHint: false },
