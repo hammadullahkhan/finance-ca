@@ -8,6 +8,7 @@ import { DEFAULT_RULES, USER_RULE_PRIORITY } from './default-rules.js';
 import { foldText, normalizeMerchant } from './merchants.js';
 import { linearMatcher } from './safe-regex.js';
 import { logError } from '../log.js';
+import { sha256 } from '../ingest/natural-key.js';
 
 export interface Enrichment {
   merchant: string | null;
@@ -15,6 +16,11 @@ export interface Enrichment {
   category_source: string | null;
   is_transfer: 0 | 1;
   transfer_source: string | null;
+}
+
+/** Id of a user rule: a hash of what it matches and assigns, so adding the same rule twice updates one row. */
+export function userRuleId(matchType: string, pattern: string, category: string): string {
+  return `r_${sha256(`${matchType}|${pattern}|${category}`).slice(0, 12)}`;
 }
 
 export const NO_ENRICHMENT: Enrichment = { merchant: null, category: null, category_source: null, is_transfer: 0, transfer_source: null };

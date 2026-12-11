@@ -7,6 +7,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { userRuleId } from '../src/categorize/engine.js';
 import { openDatabase, schemaVersion } from '../src/store/db.js';
 import { createHarness } from './helpers/harness.js';
 
@@ -24,7 +25,13 @@ describe('migration 6', () => {
     db.prepare(`UPDATE accounts SET nickname = 'Main 1234567890123' WHERE account_id = 'chq'`).run();
     db.prepare(`UPDATE account_facts SET fact_value = 'TD acct 9876543210987' WHERE fact_key = 'lender'`).run();
     db.prepare(`UPDATE resp_beneficiaries SET label = 'kid 4520 1234 1234 1234'`).run();
-    db.prepare(`UPDATE category_rules SET pattern = 'TFR-TO 123456789012' WHERE is_user_defined = 1`).run();
+    const oldId = 'r_unmasked00';
+    db.prepare(`UPDATE category_rules SET rule_id = ?, pattern = 'TFR-TO 123456789012' WHERE is_user_defined = 1`).run(oldId);
+    db.prepare(`UPDATE transactions SET category_source = ?, transfer_source = ?`).run(`rule:${oldId}`, `rule:${oldId}`);
+    // A twin: the same rule already stored with the masked pattern (added after the fix).
+    const twinPattern = 'TFR-FROM …5555';
+    db.prepare(`INSERT INTO category_rules (rule_id, match_type, pattern, category, priority, is_user_defined, created_at) VALUES (?, 'merchant_contains', ?, 'Transfers', 10, 1, '2026-12-10')`).run(userRuleId('merchant_contains', twinPattern, 'Transfers'), twinPattern);
+    db.prepare(`INSERT INTO category_rules (rule_id, match_type, pattern, category, priority, is_user_defined, created_at) VALUES ('r_twin_old00', 'merchant_contains', 'TFR-FROM 99995555', 'Transfers', 10, 1, '2026-12-01')`).run();
     db.prepare(`UPDATE ingest_batches SET source_path = 'statements/TD_1234567890123.csv'`).run();
     db.prepare(`UPDATE schema_meta SET value = '5' WHERE key = 'schema_version'`).run();
     db.close();
@@ -35,9 +42,14 @@ describe('migration 6', () => {
       after.prepare(`SELECT nickname FROM accounts WHERE account_id = 'chq'`).pluck().get(),
       after.prepare(`SELECT fact_value FROM account_facts WHERE fact_key = 'lender'`).pluck().get(),
       after.prepare(`SELECT label FROM resp_beneficiaries`).pluck().get(),
-      after.prepare(`SELECT pattern FROM category_rules WHERE is_user_defined = 1`).pluck().get(),
+      after.prepare(`SELECT pattern FROM category_rules WHERE rule_id = ?`).pluck().get(userRuleId('merchant_contains', 'TFR-TO …9012', 'Transfers')),
       after.prepare(`SELECT source_path FROM ingest_batches`).pluck().get(),
     ]).toEqual(['Main …0123', 'TD acct …0987', 'kid …1234', 'TFR-TO …9012', 'statements/TD_…0123.csv']);
+    // Transactions follow the rule to its new id; the twin rows became one rule.
+    const newId = userRuleId('merchant_contains', 'TFR-TO …9012', 'Transfers');
+    expect(after.prepare('SELECT DISTINCT category_source FROM transactions').pluck().all()).toEqual([`rule:${newId}`]);
+    expect(after.prepare('SELECT DISTINCT transfer_source FROM transactions').pluck().all()).toEqual([`rule:${newId}`]);
+    expect(after.prepare("SELECT COUNT(*) FROM category_rules WHERE pattern LIKE 'TFR-FROM%'").pluck().get()).toBe(1);
     after.close();
   });
 });

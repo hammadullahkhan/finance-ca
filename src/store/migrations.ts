@@ -9,6 +9,7 @@
  */
 import type Database from 'better-sqlite3';
 import { maskLongNumbers } from '../ingest/mask.js';
+import { userRuleId } from '../categorize/engine.js';
 
 const DATE = (col: string): string =>
   `CHECK (${col} GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]')`;
@@ -269,7 +270,24 @@ ALTER TABLE balances_v5 RENAME TO balances;
       mask('accounts', 'account_id', 'nickname');
       mask('account_facts', 'rowid', 'fact_value', "value_type = 'string'");
       mask('resp_beneficiaries', 'beneficiary_id', 'label');
-      mask('category_rules', 'rule_id', 'pattern', 'is_user_defined = 1');
+      // A user rule's id is a hash of its pattern (set_category_rule), and transactions name the rule that set their
+      // category. A masked pattern gets the id set_category_rule would now give it, so adding the same rule again
+      // updates it rather than adding a twin; if that id already exists the two are one rule.
+      const rules = db.prepare(`SELECT rule_id, match_type, pattern, category FROM category_rules WHERE is_user_defined = 1`).all() as {
+        rule_id: string;
+        match_type: string;
+        pattern: string;
+        category: string;
+      }[];
+      for (const r of rules) {
+        const masked = maskLongNumbers(r.pattern);
+        if (masked === r.pattern) continue;
+        const id = userRuleId(r.match_type, masked, r.category);
+        if (db.prepare(`SELECT 1 FROM category_rules WHERE rule_id = ?`).get(id)) db.prepare(`DELETE FROM category_rules WHERE rule_id = ?`).run(r.rule_id);
+        else db.prepare(`UPDATE category_rules SET rule_id = ?, pattern = ? WHERE rule_id = ?`).run(id, masked, r.rule_id);
+        db.prepare(`UPDATE transactions SET category_source = ? WHERE category_source = ?`).run(`rule:${id}`, `rule:${r.rule_id}`);
+        db.prepare(`UPDATE transactions SET transfer_source = ? WHERE transfer_source = ?`).run(`rule:${id}`, `rule:${r.rule_id}`);
+      }
       mask('ingest_batches', 'batch_id', 'source_path');
     },
   },

@@ -1,11 +1,10 @@
 import { z } from 'zod';
 import { refreshRecurring } from '../../analysis/recurring.js';
-import { compileRule, RuleError, USER_RULE_PRIORITY } from '../../categorize/engine.js';
+import { compileRule, RuleError, USER_RULE_PRIORITY, userRuleId } from '../../categorize/engine.js';
 import { cleanDescription, normalizeMerchant } from '../../categorize/merchants.js';
 import { recategorizeAll, type CategoryChange } from '../../categorize/recategorize.js';
 import { detectTransfers } from '../../categorize/transfers.js';
 import { maskLongNumbers } from '../../ingest/mask.js';
-import { sha256 } from '../../ingest/natural-key.js';
 import type { AppContext } from '../context.js';
 import { defineTool, ToolError } from '../tool.js';
 import { categoryNameInput, display, idInput, sensitiveInput, similarNames, textInput } from './shared.js';
@@ -89,7 +88,7 @@ export const setCategoryRuleTool = defineTool({
         .run(a.category, a.parent ?? null, a.parent ?? '', a.parent ?? '', ctx.clock());
     }
 
-    const ruleId = `r_${sha256(`${a.match_type}|${a.pattern}|${a.category}`).slice(0, 12)}`;
+    const ruleId = userRuleId(a.match_type, a.pattern, a.category);
     ctx.db
       .prepare(
         `INSERT INTO category_rules (rule_id, match_type, pattern, category, priority, is_user_defined, created_at)
