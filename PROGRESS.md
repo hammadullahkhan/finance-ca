@@ -11,8 +11,11 @@ All five phases are code-complete (0.1.0, not published); rules data for 2026
 and 2027 is in. What is left is blocked on the user: a spot-check of the rules
 figures, the Phase 3 exit checks, real (altered) export lines to confirm the
 PROVISIONAL parsers, the Claude Desktop check, README screenshots, and the OK
-to `npm publish`. Meanwhile: unblocked hardening (done: end-to-end stdio
-test, tax-year handling, scale, parser robustness, tool inputs, parallel ingest, DB upgrade safety, response size, file size cap).
+to `npm publish`. Meanwhile, unblocked hardening is done (items 5.x below):
+end-to-end and multi-process tests, invariant sweeps (order, replace, overlap,
+cross-tool, coverage_warning, redaction incl. failed rows), stateful fuzz,
+hostile-input bounds, linear-time user regex, stderr and error-text privacy,
+calendar edges, CRA-dated RRSP deadline. Further work needs real export lines.
 
 Commits: local commits without asking (user, 2026-12-10); pushes need the
 user's OK, at most once a day.
@@ -102,6 +105,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.38 Error-text audit: csv-parse "Invalid Opening Quote … value is \"<field>\"" reached the model via IngestError and failed-row reasons. `csvErrorReason()` withholds quoted text (both CSV families). Other thrown messages carry only counts, last-4 masks, ids or file names
 - [x] 5.39 CHANGELOG rewritten as one 0.1.0 entry (it had a duplicated [Unreleased] block from a `$'` replacement token; README status was stale too)
 - [x] 5.40 Stateful fuzz (`test/stateful-fuzz.test.ts`): 10 seeds × 40 random steps (ingests incl. malformed and overlapping slices, replacements, rules incl. Pharmacy and a pathological regex, recategorize, facts); after every step: no stderr, spending = cash flow = rows, no health merchant in 7 read tools, no natural key twice. Passed first time
+- [x] 5.41 Package: build now clears dist/ (a deleted module would otherwise ship stale) and emits no source maps (they pointed at unshipped .ts files): 144 → 76 files, 139 → 95 KB
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user
