@@ -297,13 +297,17 @@ Pre-aggregated totals. Use this instead of pulling thousands of rows.
 `account` | `month_category`; `categories?`, `account_ids?`,
 `direction?` (default `out`), `include_transfers?` (default `false`),
 `include_sensitive_detail?` (default `false`; affects `group_by: merchant`,
-where sensitive rows are grouped under their parent category name instead)
+where sensitive rows are grouped under their parent category name instead),
+`limit?` (default 200, max 2000: the largest groups are listed, month groupings
+in month order, and the rest summed in `other`, so `grand_total_cents` still
+covers everything)
 
 **Returns:**
 ```json
 {
   "group_by": "month_category",
   "rows": [ { "month": "2026-11", "category": "Dining", "total_cents": -61240, "txn_count": 23 } ],
+  "rows_total": 1, "truncated": false, "other": null,
   "grand_total_cents": -1842300,
   "coverage_warning": null
 }

@@ -133,10 +133,13 @@ export const getSpendingSummaryTool = defineTool({
     'Returns pre-aggregated totals grouped by month, category, merchant, account, or month and category. Defaults to ' +
     'money out (negative totals) and excludes transfers between your own accounts, reporting their total separately. ' +
     'A non-null coverage_warning means a statement in the range did not reconcile and the totals may be wrong. ' +
-    'Sensitive (health) categories are reported under their parent category unless include_sensitive_detail is true.',
+    'Sensitive (health) categories are reported under their parent category unless include_sensitive_detail is true. ' +
+    'At most `limit` rows, the largest totals (month groupings stay in month order); the rest are summed in `other`, so ' +
+    'grand_total covers everything. `truncated: true` means `other` holds groups not listed.',
   inputSchema: {
     ...rangeInput,
     group_by: z.enum(GROUP_BY),
+    limit: z.number().int().min(1).max(2000).default(200), // not-a-figure: rows per call
     categories: categoryListInput.optional().describe('Category or parent-category names. Omit for all.'),
     account_ids: idListInput.optional(),
     direction: z.enum(['in', 'out', 'both']).default('out'),
@@ -200,11 +203,22 @@ export const getSpendingSummaryTool = defineTool({
     }
 
     const grand = rows.reduce((s, r) => s + r.total_cents, 0);
+    // Keep the largest groups (by absolute total), in the query's order; sum the rest.
+    const kept = new Set([...rows].sort((x, y) => Math.abs(y.total_cents) - Math.abs(x.total_cents)).slice(0, a.limit));
+    const shown = rows.filter((r) => kept.has(r));
+    const rest = rows.filter((r) => !kept.has(r));
+    const restCents = rest.reduce((s, r) => s + r.total_cents, 0);
     return {
       group_by: a.group_by,
       direction: a.direction,
       period: { from: a.from ?? null, to: a.to ?? null },
-      rows: rows.map((r) => ({ ...r, total_display: display(r.total_cents) })),
+      rows: shown.map((r) => ({ ...r, total_display: display(r.total_cents) })),
+      rows_total: rows.length,
+      truncated: rest.length > 0,
+      other:
+        rest.length > 0
+          ? { group_count: rest.length, txn_count: rest.reduce((s, r) => s + r.txn_count, 0), total_cents: restCents, total_display: display(restCents) }
+          : null,
       grand_total_cents: grand,
       grand_total_display: display(grand),
       transfers_excluded: transfersExcluded,
