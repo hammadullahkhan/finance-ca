@@ -29,6 +29,7 @@ First public version. Local only: no network access at runtime.
   dates; rows of empty cells
 - Blank rows no longer stop a file being recognized; a TD card export with ISO dates is no longer
   mistaken for a CIBC card export
+- A statement period stated as ending after today is cut at today, with a warning
 - Migration 6 masks account numbers already stored in typed text and statement paths
 - Account numbers typed into nicknames, text facts, beneficiary labels and rule patterns are masked to the last 4 digits; account ids holding one are refused
 - Creating a category that differs from an existing one only by case or spacing is refused

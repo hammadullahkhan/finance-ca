@@ -4,6 +4,7 @@
  * months that have not happened and hide their gaps. The file is refused and
  * nothing stored; one day of slack covers a bank a time zone ahead.
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createHarness } from './helpers/harness.js';
 
@@ -25,5 +26,28 @@ describe('rows dated after today', () => {
     const csv = '12/09/2026,COFFEE,4.50,,995.50\n12/11/2026,GROCER,50.00,,945.50\n';
     const r = (await h.call('ingest_statement', { path: h.putStatement('td.csv', csv), ...TD })) as { status: string };
     expect(r.status).toBe('ok');
+  });
+
+  it('stores a stated period ending after today as ending at today, with a warning', async () => {
+    const h = await createHarness();
+    const ofx = readFileSync('test/fixtures/ofx/typical-chequing.ofx', 'latin1').replace(/<DTEND>\d{8}/, '<DTEND>20270331');
+    const r = (await h.call('ingest_statement', { path: h.putStatement('x.ofx', Buffer.from(ofx, 'latin1')), bank: 'Other', format: 'ofx' })) as {
+      period: { from: string; to: string };
+      warnings: { code: string }[];
+    };
+    expect(r.period).toEqual({ from: '2026-11-01', to: '2026-12-10' });
+    expect(r.warnings.map((w) => w.code)).toContain('period_end_after_today');
+    const gaps = (await h.call('get_coverage_gaps', { from: '2026-11-01', to: '2027-03-31' })) as { gaps: { missing_months: string[] }[] };
+    expect(gaps.gaps[0]?.missing_months).toEqual(['2027-01', '2027-02', '2027-03']);
+  });
+
+  it('refuses a stated period that starts after today', async () => {
+    const h = await createHarness();
+    const ofx = readFileSync('test/fixtures/ofx/typical-chequing.ofx', 'latin1')
+      .replace(/<DTSTART>\d{8}/, '<DTSTART>20270101')
+      .replace(/<DTEND>\d{8}/, '<DTEND>20270331')
+      .replace(/<STMTTRN>[\s\S]*<\/STMTTRN>/, '');
+    const err = await h.callError('ingest_statement', { path: h.putStatement('x.ofx', Buffer.from(ofx, 'latin1')), bank: 'Other', format: 'ofx' });
+    expect(err).toMatch(/states a period from 2027-01-01, after today \(2026-12-10\)/);
   });
 });

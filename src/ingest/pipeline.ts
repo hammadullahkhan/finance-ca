@@ -220,6 +220,23 @@ export async function ingestStatement(
         );
       }
 
+      // The same for the period a header states (OFX DTEND, a PDF's "statement period"): an end after today would make
+      // coverage claim months that have not happened. Rows are already checked, so the period ends at today or its last row.
+      if (parsed.period && parsed.period.to > latestAllowed) {
+        const today = localDate(ctx.clock());
+        if (parsed.period.from > latestAllowed) {
+          throw new IngestError(
+            `${basename(input.filename)} states a period from ${parsed.period.from}, after today (${today}); a date was probably misread. Nothing was stored.`,
+          );
+        }
+        const lastRow = parsed.rows.reduce((m, r) => maxDate(m, r.txnDate), today);
+        parsed.warnings.push({
+          code: 'period_end_after_today',
+          message: `the file states a period ending ${parsed.period.to}, after today (${today}); it is stored as ending ${lastRow}, so coverage does not claim days that have not happened.`,
+        });
+        parsed.period = { from: parsed.period.from, to: lastRow };
+      }
+
       // 3. Account.
       const accountId = req.accountId ?? makeAccountId(parsed.accountHint.institution, parsed.accountHint.kind, parsed.accountHint.mask);
       const known = getAccount(ctx.db, accountId);
