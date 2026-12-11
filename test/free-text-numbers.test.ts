@@ -37,4 +37,12 @@ describe('full numbers in typed text', () => {
     expect(await h.callError('ingest_statement', { path: h.putStatement('x.csv', '11/03/2026,X,1.00,,9.00\n'), bank: 'TD', format: 'chequing_csv', account_id: 'td-12345678901' })).toMatch(/holds a long number/);
     await h.call('upsert_account_facts', { account_id: 'td-chequing-4417', create_account: { institution: 'TD', kind: 'chequing' } });
   });
+
+  it('stores a statement path with an account number in its name masked', async () => {
+    const h = await createHarness();
+    const r = (await h.call('ingest_statement', { path: h.putStatement('TD_Chequing_1234567890123.csv', '11/03/2026,COFFEE,4.50,,995.50\n'), bank: 'TD', format: 'chequing_csv' })) as { batch_id: string };
+    expect(h.ctx.db.prepare('SELECT source_path FROM ingest_batches').pluck().get()).toBe('statements/TD_Chequing_…0123.csv');
+    const report = JSON.stringify(await h.call('get_ingest_report', { batch_id: r.batch_id }));
+    expect(report).not.toMatch(/1234567890123/);
+  });
 });

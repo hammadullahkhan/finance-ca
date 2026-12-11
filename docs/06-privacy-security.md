@@ -62,7 +62,9 @@ provides:
   fact (`lender`), an RESP beneficiary label and a category rule's pattern (a
   masked pattern still matches the masked description). An `account_id`
   holding 7+ digits is refused by `upsert_account_facts` and
-  `ingest_statement` rather than silently changed.
+  `ingest_statement` rather than silently changed. A statement's stored
+  `source_path` is masked too: bank downloads are often named with the
+  account number.
 - A `redact_merchants` setting replaces merchant names with category labels in
   tool output, for users who want category-level analysis only.
 

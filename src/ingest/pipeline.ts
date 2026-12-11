@@ -20,7 +20,7 @@ import type { DateRange, Institution, StatementFormat } from '../types.js';
 import { naturalKeys, sha256 } from './natural-key.js';
 import { boundParseResult, MAX_FAILED_ROWS_KEPT } from './bounds.js';
 import { addDays, localDate } from './dates.js';
-import { maskParseResult } from './mask.js';
+import { maskLongNumbers, maskParseResult } from './mask.js';
 import { monthEndBalances } from './month-ends.js';
 import { resolveStatementPath } from './paths.js';
 import { FORMATS_FOR_KIND, PARSERS, resolveParser } from './registry.js';
@@ -337,7 +337,8 @@ export async function ingestStatement(
         const batch: BatchRow = {
           batch_id: batchId,
           account_id: accountId,
-          source_path: display,
+          // Rule 8: bank downloads are often named with the account number; the stored path keeps its last 4 only.
+          source_path: maskLongNumbers(display),
           source_sha256: hash,
           parser_id: `${parser.id}@${parser.version}`,
           parser_version: parser.version,
