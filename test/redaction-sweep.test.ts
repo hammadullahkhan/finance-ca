@@ -6,6 +6,8 @@
  * here.
  */
 import { describe, expect, it } from 'vitest';
+import { parse } from 'csv-parse/sync';
+import { csvErrorReason } from '../src/ingest/parsers/shared/csv-error.js';
 import { createHarness } from './helpers/harness.js';
 
 const SECRET = /REXALL/i;
@@ -103,5 +105,32 @@ describe('no tool reveals a sensitive merchant by default', () => {
   it('with redact_merchants on, no merchant of any kind appears', async () => {
     const h = await createHarness({ redact_merchants: true });
     expect(await sweep(h, /REXALL|FAKE GROCER|SAMPLE EMPLOYER/i)).toEqual([]);
+  });
+});
+
+describe('parser error text carries no field content', () => {
+  it('csv-parse messages lose quoted text but keep the reason and line', () => {
+    for (const text of ['a,b\nREXALL"X,1\n', 'a,b\n"REXALL"X,1\n']) {
+      let reason = '';
+      try {
+        parse(text);
+      } catch (e) {
+        reason = csvErrorReason(e);
+      }
+      expect(reason).toMatch(/^file is not valid CSV: Invalid (Opening|Closing) Quote/);
+      expect(reason).toMatch(/line 2/);
+      expect(reason).not.toMatch(/REXALL|"X"/);
+    }
+  });
+
+  it('a TD file with a broken quote says so without the merchant', async () => {
+    const h = await createHarness();
+    const out = await h
+      .call('ingest_statement', { path: h.putStatement('td.csv', '11/01/2026,REXALL"1234,42.50,,100.00\n'), bank: 'TD', format: 'chequing_csv' })
+      .then((r) => JSON.stringify(r))
+      .catch((e: unknown) => String(e));
+    expect(out).not.toMatch(SECRET);
+    const reports = (h.ctx.db.prepare('SELECT failed_rows_json AS f FROM ingest_batches').all() as { f: string }[]).map((r) => r.f).join('');
+    expect(reports).not.toMatch(SECRET);
   });
 });

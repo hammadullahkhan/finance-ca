@@ -18,6 +18,7 @@ import type { AccountKind, Institution, StatementFormat } from '../../../types.j
 import { isoDate, parseMdy } from '../../dates.js';
 import { maskLongNumbers } from '../../mask.js';
 import { SNIFF_BYTES, type DetectionResult, type FailedRow, type ParseResult, type ParsedRow, type ParserInput, type ParserWarning, type StatementParser } from '../../types.js';
+import { csvErrorReason } from './csv-error.js';
 
 export type DateFormat = 'mdy' | 'iso' | 'compact';
 export type Field = 'date' | 'posted' | 'description' | 'amount' | 'debit' | 'credit' | 'account' | 'account_type' | 'type';
@@ -83,7 +84,7 @@ function readTable(input: ParserInput, layout: Layout, limitBytes?: number): Tab
     records = parse(text, { raw: true, info: true, relax_column_count: true, skip_empty_lines: true, bom: true, relax_quotes: true }) as unknown as typeof records;
   } catch (err) {
     // csv-parse throws its own CsvError (e.g. an unclosed quote); refuse the file in plain words.
-    throw new Error(`file is not valid CSV: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
+    throw new Error(csvErrorReason(err), { cause: err });
   }
   let start = 0;
   if (layout.preambleUntil) {

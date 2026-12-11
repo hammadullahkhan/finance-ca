@@ -12,6 +12,7 @@ import { MoneyError, parseCents } from '../../../money.js';
 import type { AccountKind, Institution } from '../../../types.js';
 import { parseMdy } from '../../dates.js';
 import { SNIFF_BYTES, type DetectionResult, type FailedRow, type ParseResult, type ParsedRow, type ParserInput, type ParserWarning } from '../../types.js';
+import { csvErrorReason } from './csv-error.js';
 
 export interface DebitCreditBalanceOptions {
   institution: Institution;
@@ -92,7 +93,7 @@ export function parseDebitCreditBalanceCsv(input: ParserInput, opts: DebitCredit
   try {
     records = readRecords(input);
   } catch (err) {
-    failedRows.push({ line: 0, raw: '', reason: `file is not valid CSV: ${err instanceof Error ? err.message : String(err)}` });
+    failedRows.push({ line: 0, raw: '', reason: csvErrorReason(err) });
     return empty();
   }
 

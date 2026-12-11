@@ -30,6 +30,8 @@ contract a major. Parser output changes also bump that parser's `version`.
   response, same content.
 
 ### Fixed
+- A CSV quoting error repeated the offending field ("value is \"REXALL …\"") in the ingest error and the
+  failed row's reason, which no redaction covers. Quoted text is now withheld; the reason and line stay.
 - `get_ingest_report` returned a failed row's raw line as is, so a pharmacy line that failed to parse
   showed the merchant despite health redaction (and despite `redact_merchants`). Failed lines are now
   categorized when read and withheld when sensitive; `include_sensitive_detail` shows them. The redaction
