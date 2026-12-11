@@ -114,7 +114,12 @@ export const ofx: StatementParser = {
     const card = blocks(raw, 'CCSTMTRS');
     const statements = [...bank.map((b) => ({ ...b, isCard: false })), ...card.map((b) => ({ ...b, isCard: true }))];
     const stmt = statements[0];
-    if (!stmt) throw new Error('no bank or credit card statement (STMTRS / CCSTMTRS) in this OFX file');
+    if (!stmt) {
+      if (/<INVSTMTRS>/i.test(raw)) {
+        throw new Error('this is an investment account statement (INVSTMTRS); only bank and credit card statements are read. Holdings and registered-account balances go in with upsert_account_facts');
+      }
+      throw new Error('no bank or credit card statement (STMTRS / CCSTMTRS) in this OFX file');
+    }
     if (statements.length > 1) {
       throw new Error(`this OFX file holds ${statements.length} accounts; export one account per file so each is ingested into its own account`);
     }

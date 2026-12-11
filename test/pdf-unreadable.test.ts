@@ -51,3 +51,13 @@ describe('unreadable PDFs', () => {
     expect(r.message).not.toMatch(/doc 04/);
   });
 });
+
+describe('an OFX investment statement', () => {
+  it('is named as one, with where its balances go', async () => {
+    const h = await createHarness();
+    const ofx = 'OFXHEADER:100\nDATA:OFXSGML\nVERSION:102\n\n<OFX><INVSTMTMSGSRSV1><INVSTMTTRNRS><INVSTMTRS><DTASOF>20261130<CURDEF>CAD<INVACCTFROM><BROKERID>x<ACCTID>0000</INVACCTFROM></INVSTMTRS></INVSTMTTRNRS></INVSTMTMSGSRSV1></OFX>\n';
+    const err = await h.callError('ingest_statement', { path: h.putStatement('brokerage.ofx', ofx), bank: 'Other', format: 'ofx' });
+    expect(err).toMatch(/investment account statement \(INVSTMTRS\); only bank and credit card statements are read\. .*upsert_account_facts/);
+  });
+});
+
