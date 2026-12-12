@@ -108,7 +108,9 @@ file and restart to begin a new database, then ingest your statements again.
 ## Connect it to Claude Desktop
 
 Add to `claude_desktop_config.json` (on Windows: `%APPDATA%\Claude\`; on macOS:
-`~/Library/Application Support/Claude/`):
+`~/Library/Application Support/Claude/`). Some Windows installs keep it in
+`%LOCALAPPDATA%\Claude-Data\<package name>\` instead; if the server does not
+appear after a restart, add it to the file there, keeping what it already holds:
 
 ```json
 {
