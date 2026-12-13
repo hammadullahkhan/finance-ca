@@ -157,7 +157,7 @@ CREATE TABLE recurring_charges (
   recurring_id      TEXT PRIMARY KEY,
   merchant          TEXT NOT NULL,
   category          TEXT,
-  cadence           TEXT NOT NULL,           -- weekly|biweekly|monthly|quarterly|annual
+  cadence           TEXT NOT NULL,           -- weekly|biweekly|semi_monthly|monthly|bimonthly|quarterly|semi_annual|annual
   typical_amount_cents INTEGER NOT NULL,
   first_seen        TEXT NOT NULL,
   last_seen         TEXT NOT NULL,

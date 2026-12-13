@@ -47,7 +47,11 @@ function loadMortgage(ctx: AppContext, accountId: string | undefined): Loaded {
   let compounding = str('compounding') as Compounding | undefined;
   if (compounding === undefined) {
     compounding = 'semi_annual';
-    notes.push('compounding not on file: semi-annual assumed (the legal convention for Canadian fixed-rate mortgages).');
+    notes.push(
+      str('rate_type') === 'variable'
+        ? 'compounding not on file: semi-annual assumed, but variable-rate mortgages often compound monthly; the mortgage contract states it.'
+        : 'compounding not on file: semi-annual assumed (the legal convention for Canadian fixed-rate mortgages).',
+    );
   }
 
   // Current balance: the latest statement or stated balance, else the principal at the start of the term.
@@ -84,6 +88,7 @@ function loadMortgage(ctx: AppContext, accountId: string | undefined): Loaded {
       ? { balance_cents: owed, balance_as_of: asOf, rate_percent: rate, compounding, frequency, payment_cents: payment, term_end_date: str('term_end_date') ?? null }
       : null;
   if (terms && terms.term_end_date === null) notes.push('term_end_date not on file: no term-end figures.');
+  if (terms?.term_end_date && terms.term_end_date < today) notes.push(`The term on file ended ${terms.term_end_date}: the rate and payment stored here may be from before the renewal.`);
   return { account_id: id, terms, facts, requires_user_input: requires, notes, balance_source: balanceSource, owed: owed ?? null, owed_as_of: asOf ?? null };
 }
 
@@ -102,14 +107,16 @@ const summaryOf = (p: Projection): Record<string, unknown> => ({
 export const getMortgageSummaryTool = defineTool({
   name: 'get_mortgage_summary',
   description:
-    'Returns the stored mortgage terms (entered with upsert_account_facts), the current balance and its date, the ' +
-    'payment, and what the current payment implies if nothing changes: payoff date, months remaining, interest to the ' +
+    'Returns the stored mortgage terms (entered with upsert_account_facts), the latest balance on file and its date, ' +
+    'scheduled_balance_today_cents (that balance after the payments scheduled since, assuming each was made), the payment, and what the current payment implies if nothing changes: payoff date, months remaining, interest to the ' +
     'end of the term and in total, and the annual prepayment privilege in cents. Missing terms are listed in ' +
     'requires_user_input. Canadian fixed-rate mortgages compound semi-annually; that is the default.',
   inputSchema: { account_id: idInput.optional().describe('Needed only when there is more than one mortgage.') },
   handler: (ctx, a) => {
     const m = loadMortgage(ctx, a.account_id);
     const p = m.terms ? project(m.terms) : null;
+    const today = localDate(ctx.clock());
+    const paidToDate = p?.schedule.filter((r) => r.date <= today) ?? [];
     const principal = typeof m.facts.original_principal_cents === 'number' ? m.facts.original_principal_cents : null;
     const privilege = typeof m.facts.prepayment_privilege_percent === 'number' ? m.facts.prepayment_privilege_percent : null;
     return {
@@ -121,6 +128,8 @@ export const getMortgageSummaryTool = defineTool({
       original_principal_cents: principal,
       current_balance_cents: m.owed === null ? null : -m.owed,
       balance_as_of: m.owed_as_of,
+      // Where the schedule puts the balance now, when the one on file is older: arithmetic, not a lender's figure.
+      scheduled_balance_today_cents: m.terms ? 0 - (paidToDate.at(-1)?.balance_cents ?? m.terms.balance_cents) : null,
       balance_source: m.balance_source,
       payment_cents: m.terms ? -m.terms.payment_cents : null,
       payment_frequency: m.terms?.frequency ?? null,

@@ -185,7 +185,7 @@ describe('coverage', () => {
     const h = await gappy();
     expect(await h.call('get_coverage_gaps')).toEqual({
       accounts_not_on_file: [],
-      gaps: [{ account_id: 'a1', coverage: { from: '2026-01-15', to: '2026-05-14' }, missing_months: ['2026-03'] }],
+      gaps: [{ account_id: 'a1', coverage: { from: '2026-01-15', to: '2026-05-14' }, missing_months: ['2026-03'], uncovered_days: [{ from: '2026-02-15', to: '2026-02-28' }, { from: '2026-04-01', to: '2026-04-14' }] }],
       balance_breaks: [],
     });
     const wider = (await h.call('get_coverage_gaps', { from: '2025-12-01', to: '2026-06-30' })) as { gaps: { missing_months: string[] }[] };
@@ -197,8 +197,8 @@ describe('coverage', () => {
     const s = (await h.call('get_spending_summary', { from: '2026-01-01', to: '2026-05-31', group_by: 'month' })) as {
       coverage_warning: { codes: string[]; missing_months: { account_id: string; months: string[] }[] } | null;
     };
-    expect(s.coverage_warning).toMatchObject({ codes: ['missing_months'], missing_months: [{ account_id: 'a1', months: ['2026-03'] }] });
-    const ok = (await h.call('get_spending_summary', { from: '2026-04-01', to: '2026-05-31', group_by: 'month' })) as { coverage_warning: unknown };
+    expect(s.coverage_warning).toMatchObject({ codes: ['missing_months', 'partial_months'], missing_months: [{ account_id: 'a1', months: ['2026-03'] }] });
+    const ok = (await h.call('get_spending_summary', { from: '2026-04-15', to: '2026-05-14', group_by: 'month' })) as { coverage_warning: unknown };
     expect(ok.coverage_warning).toBeNull();
   });
 });

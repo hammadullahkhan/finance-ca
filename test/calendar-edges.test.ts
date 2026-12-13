@@ -50,7 +50,9 @@ describe('calendar edges (year boundary, leap February, month ends)', () => {
     const y = (await h.call('get_cash_flow', { ...range, granularity: 'year' })) as { periods: { period: string }[] };
     expect(y.periods.map((p) => p.period)).toEqual(['2027', '2028']);
 
-    expect(await h.call('get_coverage_gaps', range)).toMatchObject({ gaps: [] });
+    expect(await h.call('get_coverage_gaps', range)).toMatchObject({
+      gaps: [{ missing_months: [], uncovered_days: [{ from: '2027-12-01', to: '2027-12-14' }, { from: '2028-03-11', to: '2028-03-20' }] }],
+    });
 
     // Dec 31, Jan 31, Feb 29: gaps of 31 and 29 days are one monthly cadence.
     const rec = (await h.call('get_recurring_charges', {})) as { recurring: { merchant: string; cadence: string; occurrences: number }[] };

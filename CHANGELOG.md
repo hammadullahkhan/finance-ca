@@ -39,6 +39,13 @@ First public version. Local only: no network access at runtime.
 - find_anomalies no longer flags everyday small purchases, two branches of a chain, or a recurring charge at its usual price
 - annualized_cost_cents is null for a recurring charge that has ended
 - set_category_rule can file a single transaction (match_type transaction_id): one e-transfer as rent, one gift at a grocer
+- coverage_warning and get_coverage_gaps name days no statement covers in a month one only touches (a card cycle that
+  ends mid-month), so a partial month is not presented as a whole one
+- get_recurring_charges: twice a month, every two months and every six months; a charge is no longer missed, or given the
+  wrong interval, because a statement in between is missing; two charges of one company on the same day both count; the
+  intervals the lookback window is too short to show (yearly, by default) are named
+- project_mortgage: renewing an accelerated mortgage no longer raises the payment at an unchanged rate; a loan never paid
+  off has no total interest. get_mortgage_summary gives scheduled_balance_today_cents and says when the term on file is over
 - RRSP room takes off every contribution made this year, even when the CRA figure was looked up after it; an FHSA
   over-contribution and the lifetime limit reduce later room; RRSP loan payments are not contributions
 - get_resp_status no longer offers a grant already received this year

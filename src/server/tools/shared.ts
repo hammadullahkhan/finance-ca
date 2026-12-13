@@ -98,7 +98,7 @@ export function expandCategories(ctx: AppContext, names: readonly string[] | und
 }
 
 export interface CoverageWarning {
-  codes: ('no_coverage' | 'unreconciled_batches' | 'failed_rows' | 'missing_months' | 'balance_breaks')[];
+  codes: ('no_coverage' | 'unreconciled_batches' | 'failed_rows' | 'missing_months' | 'partial_months' | 'balance_breaks')[];
   message: string;
   /** Batches in range that did not reconcile (opening + transactions ≠ closing). */
   batches: { batch_id: string; account_id: string; period: { from: string | null; to: string | null } }[];
@@ -106,6 +106,8 @@ export interface CoverageWarning {
   failed_rows: { batch_id: string; account_id: string; rows_failed: number }[];
   /** Months in range with no ingested statement, per account; consecutive months as one "YYYY-MM..YYYY-MM" run. */
   missing_months: { account_id: string; months: string[] }[];
+  /** More than a week of a month no statement covers, in a month one does touch. */
+  uncovered_days: { account_id: string; days: { from: string; to: string }[] }[];
   /** Consecutive batches of one account whose balances do not chain: rows missing between them, or another account. */
   balance_breaks: BalanceBreak[];
 }
@@ -252,12 +254,14 @@ export function monthRuns(months: readonly string[]): string[] {
 
 function buildWarning(
   bad: readonly BatchRow[],
-  gaps: readonly AccountGap[],
+  allGaps: readonly AccountGap[],
   breaks: readonly BalanceBreak[] = [],
   noCoverage = false,
   failed: readonly BatchRow[] = [],
 ): CoverageWarning | null {
-  if (!noCoverage && bad.length === 0 && gaps.length === 0 && breaks.length === 0 && failed.length === 0) return null;
+  const gaps = allGaps.filter((g) => g.missing_months.length > 0);
+  const partial = allGaps.filter((g) => g.uncovered_days.length > 0);
+  if (!noCoverage && bad.length === 0 && allGaps.length === 0 && breaks.length === 0 && failed.length === 0) return null;
   const parts: string[] = [];
   // First: with no statement in range, an empty answer is unknown, not zero.
   if (noCoverage) parts.push('no stored statement covers any part of this range, so an empty result or a zero total here means unknown, not zero; get_coverage_gaps and list_accounts show what is stored');
@@ -265,6 +269,10 @@ function buildWarning(
   if (failed.length > 0)
     parts.push('some statements in this range had rows that could not be read and were not stored, so totals may be missing them; get_ingest_report lists the rows');
   if (gaps.length > 0) parts.push('some accounts have months in this range with no statement ingested, so totals cover less than the full range');
+  if (partial.length > 0) {
+    const named = partial.slice(0, 3).map((g) => `${g.account_id}: ${g.uncovered_days.map((d) => `${d.from} to ${d.to}`).join(', ')}`); // not-a-figure: accounts named in the message
+    parts.push(`some accounts have no statement for part of a month in this range (${named.join('; ')}${partial.length > named.length ? '; …' : ''}), so that month's total is not complete`);
+  }
   if (breaks.length > 0)
     parts.push("in some accounts a statement's opening balance does not continue from the previous one's closing balance, so transactions between them are missing (or a file belongs to another account)");
   return {
@@ -273,6 +281,7 @@ function buildWarning(
       ...(bad.length > 0 ? (['unreconciled_batches'] as const) : []),
       ...(failed.length > 0 ? (['failed_rows'] as const) : []),
       ...(gaps.length > 0 ? (['missing_months'] as const) : []),
+      ...(partial.length > 0 ? (['partial_months'] as const) : []),
       ...(breaks.length > 0 ? (['balance_breaks'] as const) : []),
     ],
     message: parts.join('; ') + '.',
@@ -281,6 +290,7 @@ function buildWarning(
     // Runs, not every month: this warning rides on most responses, and a wide range listed month by month cost
     // ~4 KB per account. get_coverage_gaps keeps the full list.
     missing_months: gaps.map((g) => ({ account_id: g.account_id, months: monthRuns(g.missing_months) })),
+    uncovered_days: partial.map((g) => ({ account_id: g.account_id, days: g.uncovered_days })),
     balance_breaks: [...breaks],
   };
 }

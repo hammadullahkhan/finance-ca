@@ -15,15 +15,32 @@ import { addMonths, daysBetween } from '../ingest/dates.js';
 import type { DB } from '../store/db.js';
 import type { Clock } from '../store/db.js';
 import { sha256 } from '../ingest/natural-key.js';
+import { statementHoles, type Days } from './coverage.js';
 
-export type Cadence = 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'annual';
+export type Cadence = 'weekly' | 'biweekly' | 'semi_monthly' | 'monthly' | 'bimonthly' | 'quarterly' | 'semi_annual' | 'annual';
 
 /** Interval ranges in days, nominal length, and occurrences per year. */
-export const CADENCES: readonly { cadence: Cadence; min: number; max: number; nominal: number; perYear: number }[] = [
+interface CadenceRange {
+  cadence: Cadence;
+  min: number;
+  max: number;
+  nominal: number;
+  perYear: number;
+}
+
+/** Twice a month (the 1st and the 16th): its gaps of 13 to 16 days are told from every two weeks by their average. */
+const SEMI_MONTHLY: CadenceRange = { cadence: 'semi_monthly', min: 13, max: 17, nominal: 15, perYear: 24 };
+/** Between an average gap of 14.0 days (biweekly) and 15.2 (twice a month), from this many gaps on. */
+const SEMI_MONTHLY_MEAN_GAP = 14.6;
+const SEMI_MONTHLY_MIN_GAPS = 3;
+
+export const CADENCES: readonly CadenceRange[] = [
   { cadence: 'weekly', min: 6, max: 8, nominal: 7, perYear: 52 },
   { cadence: 'biweekly', min: 13, max: 16, nominal: 14, perYear: 26 },
   { cadence: 'monthly', min: 27, max: 33, nominal: 30, perYear: 12 },
+  { cadence: 'bimonthly', min: 57, max: 65, nominal: 61, perYear: 6 },
   { cadence: 'quarterly', min: 85, max: 95, nominal: 91, perYear: 4 },
+  { cadence: 'semi_annual', min: 175, max: 190, nominal: 182, perYear: 2 },
   { cadence: 'annual', min: 355, max: 375, nominal: 365, perYear: 1 },
 ];
 
@@ -70,16 +87,33 @@ const median = (xs: readonly number[]): number => {
 
 const similar = (a: number, b: number): boolean => Math.abs(a - b) <= AMOUNT_TOLERANCE * Math.max(Math.abs(a), Math.abs(b));
 
-function cadenceOf(dates: readonly string[]): (typeof CADENCES)[number] | undefined {
-  if (dates.length < 2) return undefined;
+function cadenceOf(txns: readonly RecurringTxn[], holes: ReadonlyMap<string, readonly Days[]>): CadenceRange | undefined {
   const gaps: number[] = [];
-  for (let i = 1; i < dates.length; i++) gaps.push(daysBetween(dates[i - 1] ?? '', dates[i] ?? ''));
+  /** Gaps with a missing statement inside: charges made there are not seen, so their length is not the interval. */
+  const unsure: number[] = [];
+  for (let i = 1; i < txns.length; i++) {
+    const a = txns[i - 1];
+    const b = txns[i];
+    if (!a || !b) continue;
+    const hidden = [a.account_id, b.account_id].some((id) => holes.get(id)?.some((h) => h.from > a.txn_date && h.to < b.txn_date));
+    (hidden ? unsure : gaps).push(daysBetween(a.txn_date, b.txn_date));
+  }
+  if (gaps.length === 0) return undefined;
   const m = median(gaps);
-  const c = CADENCES.find((k) => m >= k.min && m <= k.max);
+  let c = CADENCES.find((k) => m >= k.min && m <= k.max);
   if (!c) return undefined;
+  if (c.cadence === 'biweekly') {
+    const single = gaps.filter((g) => g >= SEMI_MONTHLY.min && g <= SEMI_MONTHLY.max);
+    if (single.length >= SEMI_MONTHLY_MIN_GAPS && single.reduce((s, g) => s + g, 0) / single.length >= SEMI_MONTHLY_MEAN_GAP) c = SEMI_MONTHLY;
+  }
+  // One short gap beside missing statements is two visits, not a habit: a weekly charge would show more of them.
+  if (unsure.length > 0 && gaps.length < 2 && c.nominal <= SEMI_MONTHLY.nominal) return undefined;
+  const { min, max } = c;
   // A missed charge doubles one gap; tolerate it, but not irregular spending.
-  const fitting = gaps.filter((g) => (g >= c.min && g <= c.max) || (g >= 2 * c.min && g <= 2 * c.max)).length;
-  return fitting / gaps.length >= REGULAR_SHARE ? c : undefined;
+  const fitting = gaps.filter((g) => (g >= min && g <= max) || (g >= 2 * min && g <= 2 * max)).length;
+  // Across a missing statement, any whole number of intervals fits.
+  const whole = unsure.filter((g) => Math.ceil(g / max) <= Math.floor(g / min)).length;
+  return (fitting + whole) / (gaps.length + unsure.length) >= REGULAR_SHARE ? c : undefined;
 }
 
 /** Consecutive runs of similar amounts. */
@@ -104,13 +138,43 @@ function clustersOf(txns: readonly RecurringTxn[]): RecurringTxn[][] {
   return clusters.map((c) => c.members.sort((a, b) => a.txn_date.localeCompare(b.txn_date) || a.id.localeCompare(b.id)));
 }
 
-/** Keeps one charge per day (a same-day duplicate is a find_anomalies matter, not a second occurrence). */
-const onePerDay = (txns: readonly RecurringTxn[]): RecurringTxn[] => txns.filter((t, i) => i === 0 || txns[i - 1]?.txn_date !== t.txn_date);
+function byDay(txns: readonly RecurringTxn[]): RecurringTxn[][] {
+  const days: RecurringTxn[][] = [];
+  for (const t of txns) {
+    const day = days[days.length - 1];
+    if (day?.[0]?.txn_date === t.txn_date) day.push(t);
+    else days.push([t]);
+  }
+  return days;
+}
+
+/**
+ * One charge per day (a same-day duplicate is a find_anomalies matter, not a second occurrence): of several, the one
+ * priced like the charge before it, else like one on the next day, so a purchase beside a bill does not replace it.
+ */
+function onePerDay(days: readonly RecurringTxn[][]): RecurringTxn[] {
+  const out: RecurringTxn[] = [];
+  days.forEach((day, i) => {
+    const prev = out[out.length - 1];
+    const pick =
+      day.find((t) => prev !== undefined && similar(prev.amount_cents, t.amount_cents)) ??
+      day.find((t) => days[i + 1]?.some((n) => similar(n.amount_cents, t.amount_cents))) ??
+      day[0];
+    if (pick) out.push(pick);
+  });
+  return out;
+}
+
+/** Intervals that `minOccurrences` charges cannot show within the lookback window. */
+export const cadencesOutsideWindow = (lookbackMonths: number, minOccurrences: number): Cadence[] =>
+  CADENCES.filter((c) => (12 / c.perYear) * (minOccurrences - 1) >= lookbackMonths).map((c) => c.cadence);
 
 export interface DetectOptions {
   minOccurrences: number;
   /** Last date with data per account. */
   dataEnd: ReadonlyMap<string, string>;
+  /** Stretches per account that a missing statement could fill (statementHoles). */
+  holes?: ReadonlyMap<string, readonly Days[]>;
 }
 
 export function detectRecurring(txns: readonly RecurringTxn[], opts: DetectOptions): RecurringSeries[] {
@@ -124,23 +188,28 @@ export function detectRecurring(txns: readonly RecurringTxn[], opts: DetectOptio
     groups.set(key, g);
   }
 
+  const holes = opts.holes ?? new Map<string, readonly Days[]>();
   const out: RecurringSeries[] = [];
   for (const [merchant, all] of groups) {
-    const sorted = onePerDay([...all].sort((a, b) => a.txn_date.localeCompare(b.txn_date) || a.id.localeCompare(b.id)));
+    const days = byDay([...all].sort((a, b) => a.txn_date.localeCompare(b.txn_date) || a.id.localeCompare(b.id)));
+    const sorted = onePerDay(days);
     if (sorted.length < opts.minOccurrences) continue;
 
     const runs = runsOf(sorted);
     const wholeIsSeries = runs.every((r, i) => i === runs.length - 1 || r.length >= 2);
-    const wholeCadence = wholeIsSeries ? cadenceOf(sorted.map((t) => t.txn_date)) : undefined;
-    const candidates: { members: RecurringTxn[]; runs: RecurringTxn[][]; c: (typeof CADENCES)[number] }[] = [];
-    if (wholeCadence) candidates.push({ members: sorted, runs, c: wholeCadence });
-    else {
-      for (const cluster of clustersOf(sorted)) {
+    const wholeCadence = wholeIsSeries ? cadenceOf(sorted, holes) : undefined;
+    const candidates: { members: RecurringTxn[]; runs: RecurringTxn[][]; c: CadenceRange }[] = [];
+    // Different prices on the same day, time after time, are separate charges (two policies, two phone lines).
+    const several = days.filter((d) => d.some((t) => !similar(t.amount_cents, d[0]?.amount_cents ?? 0))).length >= opts.minOccurrences;
+    if (!wholeCadence || several) {
+      for (const group of clustersOf(days.flat())) {
+        const cluster = onePerDay(byDay(group));
         if (cluster.length < opts.minOccurrences) continue;
-        const c = cadenceOf(cluster.map((t) => t.txn_date));
+        const c = cadenceOf(cluster, holes);
         if (c) candidates.push({ members: cluster, runs: [cluster], c });
       }
     }
+    if (wholeCadence && candidates.length === 0) candidates.push({ members: sorted, runs, c: wholeCadence });
 
     for (const { members, runs: rs, c } of candidates) {
       const first = members[0];
@@ -207,6 +276,7 @@ export function refreshRecurring(db: DB, clock: Clock): void {
   const series = detectRecurring(loadRecurringCandidates(db, { lookbackMonths: DEFAULT_LOOKBACK_MONTHS, includeTransfers: false }), {
     minOccurrences: DEFAULT_MIN_OCCURRENCES,
     dataEnd: dataEndByAccount(db),
+    holes: statementHoles(db),
   });
   const now = clock();
   const insert = db.prepare(

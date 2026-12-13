@@ -95,7 +95,7 @@ export interface Projection {
   months_to_payoff: number | null;
   balance_at_term_end_cents: number | null;
   total_interest_to_term_cents: number | null;
-  /** Null under negative amortization: the loan never ends, so total interest has no value. */
+  /** Null when the loan is never paid off (negative amortization, or still owing after the last simulated payment). */
   total_interest_cents: number | null;
   payment_after_renewal_cents: number | null;
   /** Of a scenario's lump sum, what was applied: capped at the balance, 0 if its date falls after payoff; null without one. */
@@ -133,8 +133,10 @@ export function project(terms: MortgageTerms, s: Scenario = {}): Projection {
       rate = periodicRate(s.rate_at_renewal_percent, terms.compounding, perYear);
       const end = s.renewal_amortization_end;
       if (end && end > date) {
-        const monthsLeft = Math.max(1, Math.round(daysBetween(date, end) / 30.4375)); // not-a-figure: average days per month
-        payment = scheduledPayment(balance, s.rate_at_renewal_percent, terms.compounding, terms.frequency, monthsLeft);
+        // Payments left, this one and the last included. Not scheduledPayment: an accelerated loan's end date already
+        // reflects its larger payments, and accelerating again would raise the payment at an unchanged rate.
+        const left = Math.round((daysBetween(date, end) * perYear) / 365.25) + 1; // not-a-figure: average days per year
+        payment = annuityPayment(balance, rate, left);
       }
       paymentAfterRenewal = payment;
     }
@@ -144,7 +146,7 @@ export function project(terms: MortgageTerms, s: Scenario = {}): Projection {
       lumpDone = true;
     }
     const interest = applyRate(balance, rate);
-    if (payment <= interest && extraPer === 0 && extra === 0) {
+    if (payment + extraPer <= interest && extra === 0 && lumpDone) {
       // The term-end figures, if the term ended before the payment stopped covering interest, are still known.
       return {
         payoff_date: null,
@@ -177,7 +179,7 @@ export function project(terms: MortgageTerms, s: Scenario = {}): Projection {
     months_to_payoff: paid ? Math.round((schedule.length * 12) / perYear) : null,
     balance_at_term_end_cents: atTermEnd?.balance ?? null,
     total_interest_to_term_cents: atTermEnd?.interest ?? null,
-    total_interest_cents: interestTotal,
+    total_interest_cents: paid ? interestTotal : null,
     payment_after_renewal_cents: paymentAfterRenewal,
     lump_sum_applied_cents: lumpApplied,
     schedule,

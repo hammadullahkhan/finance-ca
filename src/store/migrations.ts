@@ -376,4 +376,28 @@ INSERT INTO shared_rows
   WHERE EXISTS (SELECT 1 FROM json_each(o.warnings_json) w WHERE json_extract(w.value, '$.code') = 'period_overlap_deduplicated');
 `,
   },
+  {
+    version: 11,
+    description: 'recurring_charges.cadence: twice a month (was counted as every two weeks), every two months and every six months (were not found at all)',
+    rebuildsTables: true,
+    sql: `
+CREATE TABLE recurring_charges_v11 (
+  recurring_id          TEXT PRIMARY KEY,
+  merchant              TEXT NOT NULL,
+  category              TEXT,
+  cadence               TEXT NOT NULL CHECK (cadence IN ('weekly','biweekly','semi_monthly','monthly','bimonthly','quarterly','semi_annual','annual')),
+  typical_amount_cents  INTEGER NOT NULL,
+  first_seen            TEXT NOT NULL,
+  last_seen             TEXT NOT NULL,
+  occurrences           INTEGER NOT NULL,
+  appears_active        INTEGER NOT NULL CHECK (appears_active IN (0,1)),
+  detected_at           TEXT NOT NULL,
+  ${DATE('first_seen')},
+  ${DATE('last_seen')}
+) STRICT;
+INSERT INTO recurring_charges_v11 SELECT * FROM recurring_charges;
+DROP TABLE recurring_charges;
+ALTER TABLE recurring_charges_v11 RENAME TO recurring_charges;
+`,
+  },
 ];

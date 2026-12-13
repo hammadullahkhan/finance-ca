@@ -53,9 +53,13 @@ implementation detail.
   covers any day of the range, `no_coverage` comes first: an empty result or a
   zero total there is unknown, not zero. In `missing_months`, consecutive
   months are one `"YYYY-MM..YYYY-MM"` run (`get_coverage_gaps` lists each).
+  `uncovered_days` names stretches of more than a week with no statement in a
+  month one does touch (a card cycle ending on the 10th): such a month is not
+  missing, but its total is not complete. Between two statements only a balance
+  that does not settle it counts (unknown, or zero on both sides).
   `failed_rows` names batches stored with rows that could not be read: such a
   batch can reconcile over the rows it kept, yet totals lack the failed ones:
-  `{ codes: ["no_coverage"|"unreconciled_batches"|"failed_rows"|"missing_months"|"balance_breaks"], message, batches: [...], failed_rows: [{ batch_id, account_id, rows_failed }], missing_months: [{ account_id, months }], balance_breaks: [...] }`.
+  `{ codes: ["no_coverage"|"unreconciled_batches"|"failed_rows"|"missing_months"|"partial_months"|"balance_breaks"], message, batches: [...], failed_rows: [{ batch_id, account_id, rows_failed }], missing_months: [{ account_id, months }], uncovered_days: [{ account_id, days: [{ from, to }] }], balance_breaks: [...] }`.
   Which data each tool checks: tools that sum transactions check their range
   (and account filter); `get_registered_room` and `get_resp_status` check every
   account, since a chequing row naming the plan counts as a contribution and a
@@ -323,7 +327,8 @@ after the current one has not happened, so it is never missing, here or in a
 `coverage_warning`; nor is one before the account's `opened_date` or after its
 `closed_date`, when those facts are on file.
 
-**Returns:** `gaps`, and `balance_breaks`: consecutive, non-overlapping batches
+**Returns:** `gaps` (each with `missing_months` and `uncovered_days`, the latter
+as in `coverage_warning`), and `balance_breaks`: consecutive, non-overlapping batches
 of one account where the later opening balance differs from the earlier
 closing balance. Both months can be "covered" while transactions between the
 files are missing; a batch whose first day lies inside another batch is not
@@ -455,9 +460,15 @@ the latest transaction on file, not today. Money-out rows only.
 `appears_active` is `false` when the expected next occurrence is more than
 1.5 cadences overdue, measured to the last date the account has data for
 (returned as `days_since_last_seen`); `annualized_cost_cents` is then `null`. Cadence ranges in days: weekly 6–8,
-biweekly 13–16, monthly 27–33, quarterly 85–95, annual 355–375; at least
-two thirds of intervals must fit (a single missed charge counts as fitting).
-Amounts within 3% are the same price. The detected set (default parameters)
+biweekly 13–16, monthly 27–33, bimonthly 57–65, quarterly 85–95, semi_annual
+175–190, annual 355–375; at least two thirds of intervals must fit (a single
+missed charge counts as fitting). `semi_monthly` (24 a year) is told from
+biweekly (26) by an average interval of 14.6 days or more. An interval with a
+missing statement inside it fits any cadence it is a whole multiple of, and
+never sets the cadence. `cadences_outside_window` lists the intervals the
+window is too short to show: by default `semi_annual` and `annual`.
+Amounts within 3% are the same price; different prices on the same day, at
+least `min_occurrences` times, are separate charges. The detected set (default parameters)
 is stored after every write and drives `is_recurring` on transactions.
 
 ### `find_anomalies`
@@ -561,8 +572,9 @@ Reads stored mortgage facts (entered via `upsert_account_facts`, not parsed).
 {
   "lender": "TD",
   "original_principal_cents": 62000000,
-  "current_balance_cents": 48213400,
+  "current_balance_cents": -48213400,
   "balance_as_of": "2026-11-30",
+  "scheduled_balance_today_cents": -48040100,
   "rate_percent": 4.89,
   "rate_type": "fixed",
   "compounding": "semi_annual",
@@ -574,6 +586,10 @@ Reads stored mortgage facts (entered via `upsert_account_facts`, not parsed).
   "prepayment_used_this_year_cents": 0
 }
 ```
+
+`scheduled_balance_today_cents` is the balance on file less the payments
+scheduled since, assuming each was made: arithmetic, not a lender's figure. A
+note says when the stored term has ended.
 
 ### `project_mortgage`
 Deterministic amortization math. No recommendation.

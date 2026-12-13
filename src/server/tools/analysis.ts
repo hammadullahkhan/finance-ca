@@ -3,8 +3,8 @@ import { inflowClassifier, REFUND_KINDS } from '../../analysis/inflow.js';
 import { findAnomalies } from '../../analysis/anomalies.js';
 import { movementsOffFile, type OffFileMovement } from '../../analysis/accounts-not-on-file.js';
 import { findBalanceBreaks } from '../../analysis/balance-breaks.js';
-import { findCoverageGaps, periodLabel } from '../../analysis/coverage.js';
-import { dataEndByAccount, detectRecurring, loadRecurringCandidates } from '../../analysis/recurring.js';
+import { findCoverageGaps, periodLabel, statementHoles } from '../../analysis/coverage.js';
+import { cadencesOutsideWindow, dataEndByAccount, detectRecurring, loadRecurringCandidates } from '../../analysis/recurring.js';
 import { addMonths, localDate } from '../../ingest/dates.js';
 import { roundRatio } from '../../money.js';
 import { getAccount } from '../../store/repositories/accounts.js';
@@ -20,10 +20,11 @@ export const getRecurringChargesTool = defineTool({
   name: 'get_recurring_charges',
   description:
     'Returns recurring charges (subscriptions, bills) detected from same-merchant, similar-amount, regular-interval ' +
-    'money-out transactions: cadence (weekly/biweekly/monthly/quarterly/annual), occurrences, typical amount (from the ' +
+    'money-out transactions: cadence (weekly/biweekly/semi_monthly/monthly/bimonthly/quarterly/semi_annual/annual), occurrences, typical amount (from the ' +
     'latest price), amount_changes over time, first/last seen, annualized cost (typical × occurrences per year; null once the charge appears to have ended), and ' +
     'appears_active — false when the next charge is more than 1.5 cadences overdue relative to the last date the ' +
-    'account has data for. The lookback window ends at the latest transaction on file, not today.',
+    'account has data for. The lookback window ends at the latest transaction on file, not today. cadences_outside_window ' +
+    'lists the intervals it is too short to show: a yearly charge needs lookback_months above 24, or above 12 with min_occurrences 2.',
   inputSchema: {
     lookback_months: z.number().int().min(1).max(120).default(12),
     min_occurrences: z.number().int().min(2).max(100).default(3),
@@ -33,12 +34,13 @@ export const getRecurringChargesTool = defineTool({
   handler: (ctx, a) => {
     const candidates = loadRecurringCandidates(ctx.db, { lookbackMonths: a.lookback_months, includeTransfers: a.include_transfers });
     const dataEnd = dataEndByAccount(ctx.db);
-    const series = detectRecurring(candidates, { minOccurrences: a.min_occurrences, dataEnd });
+    const series = detectRecurring(candidates, { minOccurrences: a.min_occurrences, dataEnd, holes: statementHoles(ctx.db) });
     const redact = redactor(ctx, a.include_sensitive_detail);
     const latest = [...dataEnd.values()].sort().pop() ?? null;
     const from = latest === null ? undefined : addMonths(latest, -a.lookback_months);
     return {
       window: { from: from ?? null, to: latest },
+      cadences_outside_window: cadencesOutsideWindow(a.lookback_months, a.min_occurrences),
       recurring: series.map((s) => {
         const r = redact(s.category);
         return {
@@ -142,7 +144,8 @@ const offFile = (ctx: AppContext, to: string | undefined): OffFileMovement[] => 
 export const getCoverageGapsTool = defineTool({
   name: 'get_coverage_gaps',
   description:
-    'Returns, per account, the months with no ingested statement. Without from/to, only gaps between an account’s ' +
+    'Returns, per account, the months with no ingested statement, and uncovered_days: stretches of more than a week with none, ' +
+    'in months a statement does touch (a card cycle that ends mid-month). Without from/to, only gaps between an account’s ' +
     'first and last statement count; with them, months in that range outside the ingested statements are reported too. ' +
     'A total over a range with missing months covers less than the range. balance_breaks lists consecutive statements ' +
     'of one account whose balances do not chain (the later opening balance differs from the earlier closing balance): ' +

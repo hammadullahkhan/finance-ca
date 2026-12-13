@@ -21,6 +21,7 @@ import { cleanDescription } from '../categorize/merchants.js';
 import { daysBetween } from '../ingest/dates.js';
 import { normalizeDescription } from '../ingest/natural-key.js';
 import type { DB } from '../store/db.js';
+import { statementHoles } from './coverage.js';
 import { AMOUNT_TOLERANCE, dataEndByAccount, detectRecurring, DEFAULT_MIN_OCCURRENCES, type RecurringTxn } from './recurring.js';
 
 export type Sensitivity = 'low' | 'medium' | 'high';
@@ -121,7 +122,7 @@ export function findAnomalies(db: DB, opts: { from: string; to: string; sensitiv
     return s === undefined ? null : -s.median;
   };
 
-  const series = detectRecurring(all, { minOccurrences: DEFAULT_MIN_OCCURRENCES, dataEnd: dataEndByAccount(db) });
+  const series = detectRecurring(all, { minOccurrences: DEFAULT_MIN_OCCURRENCES, dataEnd: dataEndByAccount(db), holes: statementHoles(db) });
   const recurringIds = new Set(series.flatMap((s) => s.member_ids));
   const medianCharge = median(all.map((t) => -t.amount_cents));
 

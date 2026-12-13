@@ -247,7 +247,9 @@ Implementation (`src/mortgage/engine.ts`): interest per payment is
 rounding residual is cleared by a small final payment. Whether a lender folds
 it into the last scheduled payment instead is settled by the lender-schedule
 test. At renewal both baseline and scenario re-amortize over the baseline's
-remaining amortization, so they stay comparable. `project_mortgage` returns a
+remaining amortization, so they stay comparable; the payment is spread over
+the payments left, also on an accelerated schedule, whose shorter payoff
+already reflects the larger payments. `project_mortgage` returns a
 yearly schedule by default (`schedule: full` for every payment).
 
 ### 5.2 `project_mortgage` outputs
