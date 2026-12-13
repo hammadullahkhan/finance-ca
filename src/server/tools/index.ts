@@ -11,6 +11,7 @@ import { estimateTaxTool, listPotentialDeductionsTool } from './tax.js';
 import { getRegisteredRoomTool, getRespStatusTool } from './registered.js';
 import { getIngestReportTool, ingestStatementTool, listPendingStatementsTool } from './ingestion.js';
 import { listCategoriesTool } from './list-categories.js';
+import { removeStoredDataTool } from './remove-stored-data.js';
 import { getSpendingSummaryTool, queryTransactionsTool } from './transactions.js';
 
 const tools = [
@@ -18,6 +19,7 @@ const tools = [
   listPendingStatementsTool,
   ingestStatementTool,
   getIngestReportTool,
+  removeStoredDataTool,
   // B. Accounts & balances
   listAccountsTool,
   getBalanceHistoryTool,

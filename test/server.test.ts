@@ -20,7 +20,7 @@ describe('MCP server', () => {
     expect(h.client.getServerVersion()).toMatchObject({ name: 'mcp-canadian-finance', version: pkg.version });
     const { tools } = await h.client.listTools();
     const writers = tools.filter((t) => t.annotations?.readOnlyHint === false).map((t) => t.name);
-    expect(writers.sort()).toEqual(['ingest_statement', 'recategorize', 'record_income_slip', 'remove_category_rule', 'remove_income_slip', 'set_category_rule', 'upsert_account_facts']);
+    expect(writers.sort()).toEqual(['ingest_statement', 'recategorize', 'record_income_slip', 'remove_category_rule', 'remove_income_slip', 'remove_stored_data', 'set_category_rule', 'upsert_account_facts']);
     for (const t of tools) expect(t.annotations).toMatchObject({ openWorldHint: false, ...(t.annotations?.readOnlyHint ? {} : { idempotentHint: true }) });
   });
 

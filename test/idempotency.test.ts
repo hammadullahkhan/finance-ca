@@ -28,6 +28,8 @@ const CALLS: [string, (h: Harness) => Record<string, unknown>][] = [
   ['set_category_rule', () => ({ match_type: 'merchant_contains', pattern: 'Fake Grocer', category: 'Groceries' })],
   ['set_category_rule', () => ({ match_type: 'merchant_exact', pattern: 'Sample Gym', category: 'Fitness Club', create_category: true, parent: 'Food' })],
   ['recategorize', () => ({ dry_run: false })],
+  ['upsert_account_facts', () => ({ account_id: 'car', create_account: { institution: 'TD', kind: 'loan', mask: '0004' }, facts: { balance_cents: -500000, opened_date: '2024-01-01' }, as_of_date: '2026-06-01' })],
+  ['upsert_account_facts', () => ({ account_id: 'td-chequing', facts: { balance_cents: null, closed_date: null } })],
   ['upsert_account_facts', () => ({ account_id: 'tfsa', create_account: { institution: 'TD', kind: 'tfsa', mask: '0002' }, facts: { cra_reported_room_cents: 700000 }, as_of_date: '2026-01-01' })],
   [
     'upsert_account_facts',
@@ -45,6 +47,15 @@ describe('write tools are idempotent (idempotentHint: true)', () => {
     const once = snapshot(h);
     const second = await h.client.callTool({ name, arguments: a });
     expect(second.isError, JSON.stringify(second.content)).not.toBe(true);
+    expect(snapshot(h)).toEqual(once);
+  });
+
+  it('remove_stored_data: a repeat says the target is gone and changes nothing', async () => {
+    const h = await createHarness();
+    const { batch_id } = (await h.call('ingest_statement', { path: h.putStatement('td.csv', typical), bank: 'TD', format: 'chequing_csv' })) as { batch_id: string };
+    await h.call('remove_stored_data', { batch_id, dry_run: false });
+    const once = snapshot(h);
+    expect(await h.callError('remove_stored_data', { batch_id, dry_run: false })).toMatch(/^no batch/);
     expect(snapshot(h)).toEqual(once);
   });
 });

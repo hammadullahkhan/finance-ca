@@ -11,12 +11,13 @@ import { refreshRecurring } from '../analysis/recurring.js';
 import { recategorizeAll } from '../categorize/recategorize.js';
 import { detectTransfers, type TransferReport } from '../categorize/transfers.js';
 import type { AppContext } from '../server/context.js';
-import { ensureAccount, getAccount, makeAccountId } from '../store/repositories/accounts.js';
-import { deleteBatch, findBatchBySha, findOverlappingBatches, getBatch, insertBatch, updateBatchCounts, type BatchRow } from '../store/repositories/batches.js';
+import { ensureAccount, getAccount, listAccounts, makeAccountId, type AccountRow } from '../store/repositories/accounts.js';
+import { DEDUPLICATED, deleteBatch, findBatchBySha, findOverlappingBatches, getBatch, insertBatch, rowsSharedWithLaterBatches, updateBatchCounts, type BatchRow } from '../store/repositories/batches.js';
 import { upsertStatementBalance } from '../store/repositories/balances.js';
 import { insertTransaction, naturalKeysInRange } from '../store/repositories/transactions.js';
 import { sumCents } from '../money.js';
-import type { DateRange, Institution, StatementFormat } from '../types.js';
+import type { DB } from '../store/db.js';
+import type { AccountKind, DateRange, Institution, StatementFormat } from '../types.js';
 import { continuesStoredBatches } from './continues.js';
 import { naturalKeys, sha256 } from './natural-key.js';
 import { boundParseResult, MAX_FAILED_ROWS_KEPT } from './bounds.js';
@@ -89,8 +90,45 @@ export type IngestResult =
       overlapping_batches: OverlapInfo[];
       message: string;
       comparison?: { overlap: DateRange; rows_only_in_file: number; rows_only_stored: number };
+      /** Accounts entered by hand, with no statement yet, that the file may be for instead. */
+      candidate_accounts?: CandidateAccount[];
     }
-  | ({ status: 'matches_other_account'; account_id: string; message: string } & AccountMatch);
+  | ({ status: 'matches_other_account'; account_id: string; message: string } & AccountMatch)
+  | {
+      status: 'account_unclear';
+      message: string;
+      /** Accounts entered by hand that this file may belong to. */
+      candidate_accounts: CandidateAccount[];
+      /** What a new account for this file would be called. */
+      new_account_id: string;
+    };
+
+interface CandidateAccount {
+  account_id: string;
+  kind: AccountKind;
+  nickname: string | null;
+  mask: string | null;
+}
+const toCandidate = (a: AccountRow): CandidateAccount => ({ account_id: a.account_id, kind: a.kind, nickname: a.nickname, mask: a.mask });
+
+/** A bank exports chequing and savings accounts in one layout, so the file cannot say which of the two it is. */
+const sameKind = (a: AccountKind, b: AccountKind): boolean => a === b || (DEPOSIT_KINDS.has(a) && DEPOSIT_KINDS.has(b));
+const DEPOSIT_KINDS: ReadonlySet<AccountKind> = new Set<AccountKind>(['chequing', 'savings']);
+
+/**
+ * Accounts entered by hand (upsert_account_facts), with no statement yet, that
+ * a file opening a new account may belong to. Stored apart, the same money
+ * would be in net worth twice: once as stated, once from the statement.
+ */
+function handEnteredMatches(db: DB, hint: ParseResult['accountHint']): AccountRow[] {
+  return listAccounts(db).filter(
+    (a) =>
+      a.institution === hint.institution &&
+      sameKind(a.kind, hint.kind) &&
+      (a.mask === null || hint.mask === undefined || a.mask === hint.mask) &&
+      !db.prepare(`SELECT 1 FROM ingest_batches WHERE account_id = ? LIMIT 1`).get(a.account_id),
+  );
+}
 
 /** Every bank and format a parser exists for, as "TD chequing_csv, TD credit_card_csv, ...". */
 function supportedList(): string {
@@ -239,9 +277,27 @@ export async function ingestStatement(
       }
 
       // 3. Account.
-      const accountId = req.accountId ?? makeAccountId(parsed.accountHint.institution, parsed.accountHint.kind, parsed.accountHint.mask);
-      const known = getAccount(ctx.db, accountId);
-      if (known && known.kind !== parsed.accountHint.kind) {
+      const fileMask = parsed.accountHint.mask;
+      let accountId = req.accountId ?? makeAccountId(parsed.accountHint.institution, parsed.accountHint.kind, fileMask);
+      let known = getAccount(ctx.db, accountId);
+      if (!known && req.accountId === undefined) {
+        const candidates = handEnteredMatches(ctx.db, parsed.accountHint);
+        const exact = fileMask === undefined ? [] : candidates.filter((c) => c.mask === fileMask);
+        if (exact.length === 1 && exact[0]) {
+          // Same bank, kind and last 4 digits: the account the user described.
+          known = exact[0];
+          accountId = known.account_id;
+        } else if (candidates.length > 0) {
+          return {
+            status: 'account_unclear',
+            message:
+              'This file would open a new account, but an account entered by hand at the same bank has no statement yet, and the file does not say whether it is that one. Nothing was written. Call again with account_id set to one of candidate_accounts, or to new_account_id if it is a different account; storing the same account twice would count its balance twice.',
+            candidate_accounts: candidates.map(toCandidate),
+            new_account_id: accountId,
+          };
+        }
+      }
+      if (known && !sameKind(known.kind, parsed.accountHint.kind)) {
         throw new IngestError(`account ${accountId} is a ${known.kind} account but this file is a ${parsed.accountHint.kind} statement`);
       }
 
@@ -267,6 +323,20 @@ export async function ingestStatement(
       let keys = naturalKeys(parsed.rows);
       let skipKeys = new Set<string>();
       const warnings: ParserWarning[] = [...parsed.warnings];
+      if (known && fileMask !== undefined && known.mask !== null && known.mask !== fileMask) {
+        // Not refused: a replaced card keeps its account and gets a new number.
+        warnings.push({
+          code: 'account_number_differs',
+          message: `this file is for an account ending ${fileMask}, and ${accountId} ends ${known.mask}: a replaced card, or another account's file.`,
+        });
+      }
+      const closed = known?.closed_date;
+      if (closed && parsed.rows.some((r) => r.txnDate > closed)) {
+        warnings.push({
+          code: 'rows_after_closed_date',
+          message: `this file holds transactions after ${closed}, the date on file for the closing of ${accountId}; net worth leaves the account out from that date. The date may be wrong, or the file another account's.`,
+        });
+      }
 
       if (parsed.period) {
         const overlapping = findOverlappingBatches(ctx.db, accountId, parsed.period.from, parsed.period.to).filter(
@@ -293,26 +363,46 @@ export async function ingestStatement(
           }));
           const inWindow = (d: string): boolean => windows.some((w) => d >= w.from && d <= w.to);
           const stored = new Set<string>();
-          for (const w of windows) for (const k of naturalKeysInRange(ctx.db, accountId, w.from, w.to)) stored.add(k);
+          // The batch being replaced goes, except the rows another file holds too: the rest must come from this file.
+          for (const w of windows) for (const k of naturalKeysInRange(ctx.db, accountId, w.from, w.to, req.replaceBatchId)) stored.add(k);
+          if (req.replaceBatchId !== undefined) for (const r of rowsSharedWithLaterBatches(ctx.db, req.replaceBatchId)) if (inWindow(r.txn_date)) stored.add(r.natural_key);
           const inFile = new Set(parsed.rows.flatMap((r, i) => (inWindow(r.txnDate) ? [keys[i] ?? ''] : [])));
           const overlap: DateRange = { from: minDate(...windows.map((w) => w.from)), to: maxDate(...windows.map((w) => w.to)) };
           const onlyInFile = [...inFile].filter((k) => !stored.has(k)).length;
           const onlyStored = [...stored].filter((k) => !inFile.has(k)).length;
-          if (onlyInFile === 0 && onlyStored === 0) {
+          const continues = continuesStoredBatches(ctx.db, parsed, overlapping);
+          const matches = onlyInFile === 0 && onlyStored === 0;
+          const carriesOnFrom = matches && !continues ? overlapping.filter((b) => continuesStoredBatches(ctx.db, parsed, [b])) : [];
+          if (carriesOnFrom.length > 0) {
+            // One stored file ends where this one starts (by balance), so a purchase that looks the same in both was
+            // made twice; another file shares rows with it. Skipping the look-alikes would lose one, so it is refused.
+            return {
+              status: 'period_overlap',
+              account_id: accountId,
+              period: parsed.period,
+              overlapping_batches: info,
+              message:
+                `By its balance this file carries on exactly from ${carriesOnFrom.map((b) => b.batch_id).join(', ')}, so a same-day purchase that looks identical in both was made twice, but it also overlaps ` +
+                `${overlapping.filter((b) => !carriesOnFrom.includes(b)).map((b) => b.batch_id).join(', ')}. Nothing was written. Replace the overlapped batch with this file (replace_batch_id) if this file covers all its dates.`,
+            };
+          }
+          if (matches && !continues) {
             skipKeys = inFile;
             warnings.push({
-              code: 'period_overlap_deduplicated',
+              code: DEDUPLICATED,
               message: `${inFile.size} rows from ${overlap.from} to ${overlap.to} were already stored and were skipped.`,
             });
-          } else if (continuesStoredBatches(ctx.db, parsed, overlapping)) {
+          } else if (continues) {
             keys = naturalKeys(parsed.rows, naturalKeysInRange(ctx.db, accountId, period.from, period.to, req.replaceBatchId));
             warnings.push({
               code: 'continues_stored_statement',
               message: `This file shares dates with a stored one (${overlap.from} to ${overlap.to}), but its balance carries on exactly from it, so these are different transactions (bought in one statement cycle, posted in the next). All were stored.`,
             });
           } else {
+            const candidates = req.accountId === undefined ? handEnteredMatches(ctx.db, parsed.accountHint) : [];
             return {
               status: 'period_overlap',
+              ...(candidates.length > 0 ? { candidate_accounts: candidates.map(toCandidate) } : {}),
               account_id: accountId,
               period: parsed.period,
               overlapping_batches: info,
@@ -368,6 +458,8 @@ export async function ingestStatement(
         if (req.replaceBatchId !== undefined) deleteBatch(ctx.db, req.replaceBatchId);
         const hint = parsed.accountHint;
         ensureAccount(ctx.db, ctx.clock, { accountId, institution: hint.institution, kind: hint.kind, mask: hint.mask ?? null });
+        // An account entered by hand without its last 4 digits gets them from its statement.
+        if (hint.mask !== undefined) ctx.db.prepare(`UPDATE accounts SET mask = ? WHERE account_id = ? AND mask IS NULL`).run(hint.mask, accountId);
 
         const batch: BatchRow = {
           batch_id: batchId,

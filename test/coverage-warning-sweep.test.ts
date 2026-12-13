@@ -47,6 +47,7 @@ const EXEMPT: Record<string, string> = {
   remove_category_rule: 'write tool; its preview is a list of matches, not a total',
   recategorize: 'write tool',
   upsert_account_facts: 'write tool',
+  remove_stored_data: 'write tool; returns what it removes, not a total',
   record_income_slip: 'write tool',
   remove_income_slip: 'write tool',
   get_mortgage_summary: 'from user-stated mortgage facts, not statements',

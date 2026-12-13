@@ -2,19 +2,20 @@ import { movementsOffFile } from '../../analysis/accounts-not-on-file.js';
 import { daysBetween, localDate } from '../../ingest/dates.js';
 import { latestBalance } from '../../store/repositories/balances.js';
 import { listAccounts } from '../../store/repositories/accounts.js';
+import { OWED_KINDS } from '../../types.js';
 import { defineTool, ToolError } from '../tool.js';
 import { balanceWarning, display, isoDateSchema, noCoverageWarning, redactor } from './shared.js';
 
 /** A balance older than this (about two statement cycles) is not "recent". A setting, not a money figure. */
 export const STALE_BALANCE_DAYS = 62;
-const LIABILITY_KINDS = new Set(['credit_card', 'line_of_credit', 'mortgage']);
+
 
 export const getNetWorthTool = defineTool({
   name: 'get_net_worth',
   description:
     'Returns assets and liabilities by account from the latest balance on or before as_of (statement closing ' +
     'balances and balances stated with upsert_account_facts), plus property values on file, and the total. ' +
-    'Accounts with no balance, or none within the last 62 days before as_of, are listed in excluded_accounts and left ' +
+    'Accounts closed by as_of, with no balance, or none within the last 62 days before as_of, are listed in excluded_accounts and left ' +
     'out of the total, so a missing account never silently lowers it. accounts_not_on_file lists loan, mortgage and card payments, ' +
     'transfers and investments of the last 12 months whose other side is not stored, so its balance is not in the total.',
   inputSchema: { as_of: isoDateSchema.optional().describe('Defaults to today.') },
@@ -31,16 +32,18 @@ export const getNetWorthTool = defineTool({
     let total = 0;
     const usedBatches: (string | null)[] = [];
     for (const acct of listAccounts(ctx.db)) {
-      if (acct.closed_date !== null && acct.closed_date <= asOf) continue;
-      const b = latestBalance(ctx.db, acct.account_id, asOf);
       const base = { account_id: acct.account_id, kind: acct.kind, nickname: acct.nickname };
-      if (!b) {
+      const b = latestBalance(ctx.db, acct.account_id, asOf);
+      if (acct.closed_date !== null && acct.closed_date <= asOf) {
+        // Only the balance goes: a paid-off mortgage leaves the home, whose value is a fact on the same account.
+        excluded.push({ ...base, reason: `closed on ${acct.closed_date}` });
+      } else if (!b) {
         excluded.push({ ...base, reason: 'no balance on or before as_of' });
       } else if (daysBetween(b.as_of_date, asOf) > STALE_BALANCE_DAYS) {
         excluded.push({ ...base, reason: 'latest balance is not recent', latest_balance_date: b.as_of_date, latest_balance_cents: b.balance_cents });
       } else {
         const row = { ...base, balance_cents: b.balance_cents, balance_display: display(b.balance_cents), as_of_date: b.as_of_date, source: b.source };
-        (LIABILITY_KINDS.has(acct.kind) || b.balance_cents < 0 ? liabilities : assets).push(row);
+        (OWED_KINDS.includes(acct.kind) || b.balance_cents < 0 ? liabilities : assets).push(row);
         total += b.balance_cents;
         usedBatches.push(b.batch_id);
       }

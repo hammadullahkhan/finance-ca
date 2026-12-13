@@ -312,4 +312,30 @@ CREATE TABLE income_slips (
 ) STRICT;
 `,
   },
+  {
+    version: 8,
+    description: "accounts.kind may be 'loan': a car, personal or student loan had to be stored as 'other', where an amount owed typed as a positive number counted as an asset",
+    rebuildsTables: true,
+    sql: `
+CREATE TABLE accounts_v8 (
+  account_id   TEXT PRIMARY KEY,
+  institution  TEXT NOT NULL,
+  kind         TEXT NOT NULL,
+  nickname     TEXT,
+  currency     TEXT NOT NULL DEFAULT 'CAD',
+  mask         TEXT,
+  opened_date  TEXT,
+  closed_date  TEXT,
+  created_at   TEXT NOT NULL,
+  CHECK (kind IN ('chequing','savings','credit_card','line_of_credit','mortgage','loan',
+                  'rrsp','tfsa','resp','fhsa','non_registered','other')),
+  CHECK (mask IS NULL OR mask GLOB '[0-9][0-9][0-9][0-9]'),
+  ${OPT_DATE('opened_date')},
+  ${OPT_DATE('closed_date')}
+) STRICT;
+INSERT INTO accounts_v8 SELECT account_id, institution, kind, nickname, currency, mask, opened_date, closed_date, created_at FROM accounts;
+DROP TABLE accounts;
+ALTER TABLE accounts_v8 RENAME TO accounts;
+`,
+  },
 ];

@@ -22,7 +22,8 @@ implementation detail.
 - **Outgoing money is negative, incoming is positive.** Always.
 - Every tool is **read-only except** `ingest_statement`, `set_category_rule`,
   `remove_category_rule`, `recategorize`, `upsert_account_facts`,
-  `record_income_slip`, and `remove_income_slip`. Those seven are the only writers.
+  `record_income_slip`, `remove_income_slip`, and `remove_stored_data`. Those
+  eight are the only writers.
 - Tool descriptions must state what the tool returns, **not** what the user
   should do with it.
 - **Transfers are excluded from spending by default.** Every aggregate tool
@@ -128,8 +129,9 @@ the same file is a no-op based on content hash.
 
 `status` ∈ `ok` | `already_ingested` (same content hash; nothing written) |
 `period_overlap` (nothing written; see below) | `matches_other_account`
-(nothing written; see below) | `needs_bank` (detection confidence < 0.6;
-nothing written, call again with `bank` and `format`).
+(nothing written; see below) | `account_unclear` (nothing written; see below) |
+`needs_bank` (detection confidence < 0.6; nothing written, call again with
+`bank` and `format`).
 
 **Period overlap.** The rules differ by whether the file states its own period:
 
@@ -146,13 +148,21 @@ nothing written, call again with `bank` and `format`).
   account whose export carries no account number (two TD chequing CSVs both
   become `td-chequing`): then call again with `account_id` set to a new id, not
   `replace_batch_id`, which would delete the other account's batch.
+  `candidate_accounts` names accounts entered by hand the file may be for.
 - **Back-to-back exports.** A card download is cut by posting date but lists
   the purchase date, so consecutive files share a few dates and no
   transactions. When the file's opening balance is exactly the stored batch's
   closing balance (or the reverse), both reconcile, and they share at most 10
   days, the file continues the batch: every row is stored, with a
   `continues_stored_statement` warning. At a zero balance, which proves less,
-  any same-day same-amount row in both keeps the refusal.
+  any same-day same-amount row in both keeps the refusal. The balance also
+  settles rows that look the same in both files: the same coffee bought twice
+  on the day the files were cut is two purchases when the later file opens on
+  the earlier one's closing balance, and one when it opens on the balance
+  before it. A file that carries on from one stored batch while overlapping
+  another is refused (`period_overlap`): skipping look-alikes would lose one.
+- **Replacing a batch another file overlaps.** Rows the later file skipped
+  because the replaced batch held them are kept, under the later file (doc 03).
 
 **No readable row.** A file where every row failed is refused with an error
 (the count and the first reasons, quoted field text withheld) and nothing is
@@ -176,6 +186,17 @@ rows and at least half match one account, the result is
 and `matching_rows`, and nothing is written. Transfers between the user's own
 accounts have opposite signs and never match. `allow_matching_account: true`
 stores the file anyway.
+
+**An account entered by hand.** When the file would open a new account and one
+created with `upsert_account_facts` at the same bank, of the same kind, has no
+statement yet, the two may be the same money, stated and then printed. If the
+last 4 digits agree the file goes to that account. If either has none, the
+result is `status: "account_unclear"` with `candidate_accounts` and
+`new_account_id`: call again with `account_id` set to one of them. Banks export
+chequing and savings in one layout, so either kind of account takes such a
+file. Two more warnings: `account_number_differs` (the file's last 4 digits are
+not the account's: a replaced card, or another account) and
+`rows_after_closed_date`.
 
 **Returns:**
 ```json
@@ -222,11 +243,34 @@ category has `raw: null, redacted: true` unless `include_sensitive_detail` is
 true, and with `redact_merchants` on every failed line's text is withheld.
 Line numbers and reasons are always shown.
 
+### `remove_stored_data`
+Undoes an ingest or an account entered by mistake: a file that is someone
+else's, or went into the wrong account.
+
+**Input:** exactly one of `batch_id` (one statement) and `account_id` (the
+account with everything stored for it); `dry_run` (default true: only returns
+what would go)
+
+**Returns:** `dry_run`, `removed`, `account_id`, `statements`,
+`transactions_removed`, `transactions_kept` (rows another stored statement of
+the account also holds, which stay under it), `stated_balances_removed`,
+`facts_removed`, `beneficiaries_removed`, `account_removed`.
+
+The database is left as if the file had never been ingested: transfer pairs,
+categories and recurring charges are worked out again
+(`test/remove-stored-data.test.ts`). Files on disk are never touched, so a
+removed statement is listed as pending again. An account that was closed or
+paid off is not a mistake: its `closed_date` fact keeps the history.
+
 ---
 
 ## B. Accounts & balances
 
 ### `list_accounts`
+**Input:** `include_statements?` (default false: adds each ingested statement
+of every account: `batch_id`, `source_path`, `period`, `transactions`,
+`rows_failed`, `balance_reconciles`)
+
 **Returns:**
 ```json
 {
@@ -239,13 +283,18 @@ Line numbers and reasons are always shown.
       "latest_balance_cents": 482310,
       "latest_balance_date": "2026-11-30",
       "statements_ingested": 14,
-      "coverage": { "from": "2025-10-01", "to": "2026-11-30" } }
+      "coverage": { "from": "2025-10-01", "to": "2026-11-30" },
+      "opened_date": null, "closed_date": null,
+      "facts": [ { "key": "rate_percent", "value": 4.9, "as_of_date": "2026-03-01", "staleness_days": 284 } ] }
   ]
 }
 ```
 
+`facts` are those stored with `upsert_account_facts` other than the balance and
+dates, which have their own fields.
+
 `kind` ∈ `chequing` | `savings` | `credit_card` | `line_of_credit` | `mortgage` |
-`rrsp` | `tfsa` | `resp` | `fhsa` | `non_registered` | `other`
+`loan` (car, personal, student) | `rrsp` | `tfsa` | `resp` | `fhsa` | `non_registered` | `other`
 
 ### `get_balance_history`
 **Input:** `account_id`, `from?`, `to?`
@@ -262,7 +311,8 @@ reporting a misleadingly low "annual total" when three months are missing.
 
 **Input:** `from`, `to`, `account_ids?` (omit for all accounts). A month
 after the current one has not happened, so it is never missing, here or in a
-`coverage_warning`.
+`coverage_warning`; nor is one before the account's `opened_date` or after its
+`closed_date`, when those facts are on file.
 
 **Returns:** `gaps`, and `balance_breaks`: consecutive, non-overlapping batches
 of one account where the later opening balance differs from the earlier
@@ -278,7 +328,10 @@ in another stored account, grouped by wording: `kind` (`card_payment` |
 `money_out_cents`, `money_in_cents`, `txn_count`, `first_date`, `last_date`.
 Purchases on a card that is not stored are in no spending total, and a loan
 that is not stored is in no net worth. E-transfers are left out (usually
-another person), as are transfers naming an account that is on file.
+another person), as are transfers naming an account that is on file. Loans and
+investments carry `possible_accounts`, the stored accounts of that kind: a
+payment line that names no account cannot say which one it went to. TD's
+`TFR-TO C/C` carries the stored TD cards with no statement for that day.
 ```json
 { "gaps": [ { "account_id": "td-visa-4417", "missing_months": ["2026-03","2026-04"] } ],
   "balance_breaks": [ { "account_id": "td-chequing", "earlier_batch_id": "b_…", "later_batch_id": "b_…",
@@ -698,6 +751,13 @@ repeating a call never duplicates. Every write tool is safe to retry
 (`test/idempotency.test.ts`).
 Fact keys are a closed registry (`src/facts/keys.ts`) with a type and the
 account kinds each applies to; an unknown key is rejected.
+
+`balance_cents` is the latest balance stated. Each stated date is kept for
+`get_balance_history`, so an older figure never replaces a newer one. `null`
+removes the stated balance for `as_of_date` (needed only when several were
+stated), from net worth too. `closed_date` (today or earlier, not before the
+last stored transaction) takes the account out of net worth from that day; the
+`property_assessed_value_cents` of a paid-off mortgage still counts.
 **Returns:** the stored record plus `fields_updated`.
 
 Stored with `source` and `as_of_date` so the model can tell the user when a
@@ -711,8 +771,8 @@ number is getting stale.
 **Input:** `as_of?` (today or earlier; a later date is refused, since
 balances are recorded figures and a later total would be a projection)
 **Returns:** assets and liabilities by account, total, and
-`excluded_accounts` — accounts with no balance within 62 days before `as_of`,
-listed explicitly so a missing account never silently deflates the total.
+`excluded_accounts` — accounts closed by `as_of`, or with no balance within 62
+days before it, each with its `reason`, listed explicitly so a missing account never silently deflates the total.
 Balances come from statements and from `balance_cents` stated with
 `upsert_account_facts`; `property_assessed_value_cents` counts as an asset.
 `accounts_not_on_file` (as in `get_coverage_gaps`, to `as_of`) names loans,
@@ -722,7 +782,7 @@ mortgages, cards and investments paid but not stored, so not in the total.
 
 ## Tool count discipline
 
-v1 has **28 tools** (sections A–H above). The ceiling is **30**: beyond
+v1 has **29 tools** (sections A–H above). The ceiling is **30**: beyond
 roughly that, tool selection accuracy degrades and descriptions start competing
 with each other. Prefer one tool with a good filter set over five narrow tools.
 Any new tool that would push the count past 30 must replace or merge an

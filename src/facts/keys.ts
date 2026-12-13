@@ -21,6 +21,8 @@ export interface FactSpec {
 }
 
 const REGISTERED: readonly AccountKind[] = ['rrsp', 'tfsa', 'fhsa'];
+const BORROWED: readonly AccountKind[] = ['mortgage', 'line_of_credit', 'loan'];
+const TERM_LOANS: readonly AccountKind[] = ['mortgage', 'loan'];
 
 export const FACT_KEYS: Readonly<Record<string, FactSpec>> = {
   cra_reported_room_cents: {
@@ -38,36 +40,43 @@ export const FACT_KEYS: Readonly<Record<string, FactSpec>> = {
     kinds: ['resp'],
     description: 'Adjusted family net income, used only to determine the additional CESG tier.',
   },
-  opened_date: { type: 'date', description: 'Date the account was opened.' },
+  opened_date: { type: 'date', description: 'Date the account was opened. Months before it are never reported as missing a statement.' },
+  closed_date: {
+    type: 'date',
+    description:
+      'Date the account was closed or paid off. From that date it is left out of net worth (listed as closed), and ' +
+      'months after it are never reported as missing a statement.',
+  },
   balance_cents: {
     type: 'int_cents',
     signed: true,
     description:
       'Account balance on as_of_date, for accounts with no ingested statements (RRSP, TFSA, RESP, mortgage…). Stored as a ' +
-      'user-stated balance. Amounts owed (mortgage, card, line of credit) are negative.',
+      'user-stated balance. Amounts owed (mortgage, loan, card, line of credit) are negative. null removes the balance ' +
+      'stated for as_of_date or, with no as_of_date, the latest one stated.',
   },
-  lender: { type: 'string', kinds: ['mortgage', 'line_of_credit'], description: 'Lender name.' },
-  rate_type: { type: 'enum', kinds: ['mortgage', 'line_of_credit'], values: ['fixed', 'variable'], description: 'Fixed or variable rate.' },
+  lender: { type: 'string', kinds: BORROWED, description: 'Lender name.' },
+  rate_type: { type: 'enum', kinds: BORROWED, values: ['fixed', 'variable'], description: 'Fixed or variable rate.' },
   prepayment_privilege_percent: {
     type: 'percent',
     kinds: ['mortgage'],
     description: 'Annual lump-sum prepayment allowed without penalty, as a percentage of the original principal.',
   },
-  // Mortgage terms (doc 05 §5).
-  original_principal_cents: { type: 'int_cents', kinds: ['mortgage'], description: 'Principal at the start of the current term.' },
-  rate_percent: { type: 'percent', kinds: ['mortgage', 'line_of_credit'], description: 'Nominal annual interest rate.' },
+  // Mortgage terms (doc 05 §5), several of which a loan has too.
+  original_principal_cents: { type: 'int_cents', kinds: TERM_LOANS, description: 'Principal at the start of the current term; for a loan, the amount first borrowed.' },
+  rate_percent: { type: 'percent', kinds: BORROWED, description: 'Nominal annual interest rate.' },
   compounding: { type: 'enum', kinds: ['mortgage'], values: ['semi_annual', 'monthly'], description: 'Fixed-rate Canadian mortgages compound semi-annually by law.' },
-  payment_cents: { type: 'int_cents', kinds: ['mortgage'], description: 'Regular payment (principal + interest, excluding property tax).' },
+  payment_cents: { type: 'int_cents', kinds: TERM_LOANS, description: 'Regular payment (principal + interest, excluding property tax).' },
   payment_frequency: {
     type: 'enum',
-    kinds: ['mortgage'],
+    kinds: TERM_LOANS,
     values: ['monthly', 'semi_monthly', 'biweekly', 'accelerated_biweekly', 'weekly', 'accelerated_weekly'],
     description: 'Payment schedule.',
   },
   amortization_months: { type: 'int', kinds: ['mortgage'], description: 'Remaining amortization at the start of the term, in months.' },
-  term_start_date: { type: 'date', kinds: ['mortgage'], description: 'Start of the current term.' },
-  term_end_date: { type: 'date', kinds: ['mortgage'], description: 'Maturity (renewal) date of the current term.' },
-  property_assessed_value_cents: { type: 'int_cents', kinds: ['mortgage', 'other'], description: 'Assessed or estimated property value.' },
+  term_start_date: { type: 'date', kinds: TERM_LOANS, description: 'Start of the current term.' },
+  term_end_date: { type: 'date', kinds: TERM_LOANS, description: 'Maturity (renewal) date of the current term; for a loan, the date of its last payment.' },
+  property_assessed_value_cents: { type: 'int_cents', kinds: ['mortgage', 'other'], description: 'Assessed or estimated property value. Counts in net worth even after the mortgage is closed; null once the property is sold.' },
 };
 
 export class FactError extends Error {

@@ -74,7 +74,7 @@ describe('upsert_account_facts', () => {
     account(h, 'tfsa1', 'tfsa');
     expect(await h.callError('upsert_account_facts', { account_id: 'nope', facts: {} })).toMatch(/create_account/);
     expect(await h.callError('upsert_account_facts', { account_id: 'tfsa1', facts: { room: 1 } })).toMatch(/unknown fact room/);
-    expect(await h.callError('upsert_account_facts', { account_id: 'tfsa1', facts: { rate_percent: 5 } })).toMatch(/mortgage\/line_of_credit accounts/);
+    expect(await h.callError('upsert_account_facts', { account_id: 'tfsa1', facts: { rate_percent: 5 } })).toMatch(/mortgage\/line_of_credit\/loan accounts/);
     expect(await h.callError('upsert_account_facts', { account_id: 'tfsa1', facts: { cra_reported_room_cents: 12.5 } })).toMatch(/integer number of cents/);
     expect(
       await h.callError('upsert_account_facts', { account_id: 'new1', create_account: { institution: 'TD', kind: 'rrsp', mask: '12345678' } }),

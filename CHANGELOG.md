@@ -8,8 +8,8 @@ contract a major. Parser output changes also bump that parser's `version`.
 
 First public version. Local only: no network access at runtime.
 
-### Tools (28)
-- Ingestion: `list_pending_statements`, `ingest_statement`, `get_ingest_report`
+### Tools (29)
+- Ingestion: `list_pending_statements`, `ingest_statement`, `get_ingest_report`, `remove_stored_data`
 - Accounts: `list_accounts`, `get_balance_history`, `get_coverage_gaps`
 - Spending: `query_transactions`, `get_spending_summary`, `get_recurring_charges`, `find_anomalies`, `get_cash_flow`
 - Categories: `list_categories`, `get_uncategorized`, `set_category_rule`, `remove_category_rule`, `recategorize`
@@ -38,6 +38,13 @@ First public version. Local only: no network access at runtime.
 - find_anomalies no longer flags everyday small purchases, two branches of a chain, or a recurring charge at its usual price
 - annualized_cost_cents is null for a recurring charge that has ended
 - get_net_worth and get_coverage_gaps list accounts_not_on_file: loans, mortgages, cards and investments paid but not stored
+- Replacing a statement no longer loses the transactions a later overlapping file had skipped as already stored, nor
+  those only the replaced file held
+- The same purchase made twice on the day two back-to-back files were cut is no longer counted once: the balances decide
+- `loan` account kind (schema version 8) for car, personal and student loans; balances owed must be negative
+- `closed_date` fact; removing a stated balance removes it from net worth too; an older stated balance no longer
+  replaces the current one; list_accounts returns the stored facts and, on request, every statement
+- A statement for an account already entered by hand goes to that account, or asks, instead of opening a second one
 - About 90 more Canadian chains recognized; rules written against their old names keep working
 - Months that have not happened are no longer reported as missing; get_net_worth refuses a future as_of
 - A replacement statement whose dates do not overlap the batch it replaces is refused

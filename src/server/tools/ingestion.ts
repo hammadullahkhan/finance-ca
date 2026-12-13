@@ -25,7 +25,9 @@ export const ingestStatementTool = defineTool({
     'was written: `replace_batch_id` replaces that batch if the file is the same account; if it is a different account ' +
     '(its export carries no account number), a new `account_id` stores it separately. status "matches_other_account" ' +
     'means most rows are already stored in another account (the same account in another format) and nothing was ' +
-    'written; `allow_matching_account` stores it only if the user confirms it is a different account. Warnings include ' +
+    'written; `allow_matching_account` stores it only if the user confirms it is a different account. status ' +
+    '"account_unclear" means an account entered by hand may be the one this file belongs to and nothing was written: ' +
+    'call again with `account_id`. Warnings include ' +
     '`balance_break` (balances do not continue from a neighbouring statement: rows missing between them) and ' +
     '`day_first_dates` / `date_order_assumed` (how slash dates were read).',
   inputSchema: {

@@ -30,7 +30,7 @@ CREATE TABLE accounts (
   opened_date       TEXT,
   closed_date       TEXT,
   created_at        TEXT NOT NULL,
-  CHECK (kind IN ('chequing','savings','credit_card','line_of_credit','mortgage',
+  CHECK (kind IN ('chequing','savings','credit_card','line_of_credit','mortgage','loan',  -- 'loan': migration 8
                   'rrsp','tfsa','resp','fhsa','non_registered','other'))
 );
 
@@ -194,6 +194,16 @@ stored before rule 8 covered typed text (account nicknames, string facts,
 beneficiary labels, user rule patterns, statement paths). Its `.pre-v5.bak`
 backup still holds the unmasked text; delete it once the upgrade is checked.
 `test/e2e/concurrent.test.ts` runs real processes against one file.
+
+## Rows two files share
+
+A transaction is stored once, under the first file that held it; a later
+date-range export that overlaps skips it. The first file therefore holds that
+row for both. When it is replaced or removed (`replace_batch_id`,
+`remove_stored_data`), shared rows and balances pass to the later file instead
+of going with it (`deleteBatch`, `src/store/repositories/batches.ts`). The
+stateful fuzz test checks after every step that the stored rows are exactly
+those of the files still stored.
 
 ## The natural key
 

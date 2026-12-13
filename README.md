@@ -130,7 +130,7 @@ Restart Claude Desktop, put a statement in `statements/inbox/`, and ask:
 
 | Area | Tools |
 |---|---|
-| Ingestion | `list_pending_statements`, `ingest_statement`, `get_ingest_report` |
+| Ingestion | `list_pending_statements`, `ingest_statement`, `get_ingest_report`, `remove_stored_data` |
 | Accounts | `list_accounts`, `get_balance_history`, `get_coverage_gaps` |
 | Spending | `query_transactions`, `get_spending_summary`, `get_recurring_charges`, `find_anomalies`, `get_cash_flow` |
 | Categories | `list_categories`, `get_uncategorized`, `set_category_rule`, `remove_category_rule`, `recategorize` |

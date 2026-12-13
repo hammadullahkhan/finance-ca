@@ -63,6 +63,8 @@ async function sweep(h: H, secret: RegExp): Promise<string[]> {
       get_spending_summary: { ...range, group_by: 'merchant' },
       query_transactions: { ...range, limit: 1000 },
       get_coverage_gaps: range,
+      list_accounts: { include_statements: true },
+      remove_stored_data: { batch_id: r.batch_id, dry_run: true },
       set_category_rule: { match_type: 'description_regex', pattern: '.', category: 'Pharmacy', apply_to_existing: false },
       recategorize: { dry_run: true },
       remove_category_rule: { rule_id: removable.rule_id, apply_to_existing: false },

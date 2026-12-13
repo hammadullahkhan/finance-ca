@@ -1,12 +1,14 @@
 /**
  * Stateful fuzz: seeded random sequences of tool calls — ingests (fixtures,
- * malformed files, overlapping slices, replacements), category rules
+ * malformed files, overlapping slices, replacements, removals), category rules
  * (including a sensitive category and a pathological pattern),
  * recategorize, facts — with invariants checked after every step:
  *   1. nothing is logged to stderr (no internal error);
  *   2. spending, cash flow and the individual rows agree;
  *   3. no health merchant appears in any read tool's default output;
- *   4. no transaction is stored twice (natural key per account).
+ *   4. no transaction is stored twice (natural key per account);
+ *   5. the TD chequing rows are exactly those of the files still stored: none
+ *      lost with a replaced or removed file that shared them, none left over.
  * A failure names the seed and step, so it can be replayed. FUZZ_LOG=<file>
  * appends each seed's steps, to see what a run exercised.
  */
@@ -28,6 +30,9 @@ function rng(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** Which lines of the TD history each file written so far holds, by its stored path. */
+const slices = new Map<string, [number, number]>();
 
 /** TD chequing history with a monthly pharmacy charge; sliced to make overlapping exports. */
 function tdLines(): string[] {
@@ -86,6 +91,7 @@ const steps: Step[] = [
     const a = Math.floor(r() * (lines.length - 6));
     const b = a + 6 + Math.floor(r() * (lines.length - a - 6));
     const name = `td-${a}-${b}.csv`;
+    slices.set(`statements/${name}`, [a, b]);
     const res = (await h.call('ingest_statement', { path: h.putStatement(name, lines.slice(a, b).join('\n') + '\n'), bank: 'TD', format: 'chequing_csv' })) as { status: string };
     return `ingest ${name}: ${res.status}`;
   },
@@ -96,8 +102,16 @@ const steps: Step[] = [
     const lines = tdLines();
     const name = `td-replacement-${Math.floor(r() * 1e6)}.csv`;
     const end = 6 + Math.floor(r() * (lines.length - 6)); // a different download each time, so not already_ingested
+    slices.set(`statements/${name}`, [0, end]);
     const res = (await h.call('ingest_statement', { path: h.putStatement(name, lines.slice(0, end).join('\n') + '\n'), bank: 'TD', format: 'chequing_csv', replace_batch_id: victim.batch_id }).catch((e: unknown) => ({ status: `refused (${String(e).slice(0, 60)})` }))) as { status: string };
     return `replace ${victim.batch_id}: ${res.status}`;
+  },
+  async (h, r) => {
+    const batches = h.ctx.db.prepare(`SELECT batch_id FROM ingest_batches ORDER BY batch_id`).pluck().all() as string[];
+    if (batches.length === 0) return 'remove: nothing to remove';
+    const victim = pick(r, batches);
+    await h.call('remove_stored_data', { batch_id: victim, dry_run: r() < 0.2 });
+    return `remove ${victim}`;
   },
   async (h, r) => {
     const [match_type, pattern, category] = pick(r, RULES);
@@ -143,13 +157,28 @@ async function checkInvariants(h: Harness): Promise<string[]> {
   }
   const dup = h.ctx.db.prepare('SELECT COUNT(*) AS n FROM (SELECT account_id, natural_key FROM transactions GROUP BY 1, 2 HAVING COUNT(*) > 1)').get() as { n: number };
   if (dup.n > 0) problems.push(`${dup.n} natural keys stored twice`);
+
+  const held = new Set<number>();
+  for (const path of h.ctx.db.prepare(`SELECT source_path FROM ingest_batches WHERE account_id = 'td-chequing'`).pluck().all() as string[]) {
+    const [a, b] = slices.get(path) ?? [0, 0];
+    for (let i = a; i < b; i++) held.add(i);
+  }
+  const want = [...held].sort((x, y) => x - y).map((i) => {
+    const [d = '', desc = '', out = '', into = ''] = (tdLines()[i] ?? '').split(',');
+    return `2026-${d.slice(0, 2)}-${d.slice(3, 5)}|${desc}|${out ? -Math.round(Number(out) * 100) : Math.round(Number(into) * 100)}`;
+  });
+  const got = h.ctx.db.prepare(`SELECT txn_date || '|' || raw_description || '|' || amount_cents FROM transactions WHERE account_id = 'td-chequing'`).pluck().all() as string[];
+  if (JSON.stringify(got.sort()) !== JSON.stringify(want.sort())) problems.push(`stored TD rows differ from the stored files' rows: ${got.length} stored, ${want.length} in the files`);
+  const miscounted = h.ctx.db.prepare(`SELECT COUNT(*) FROM ingest_batches b WHERE rows_inserted != (SELECT COUNT(*) FROM transactions t WHERE t.batch_id = b.batch_id)`).pluck().get() as number;
+  if (miscounted > 0) problems.push(`${miscounted} batches count rows they do not hold`);
   return problems;
 }
 
 describe('stateful fuzz', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+  // 115, 337 and 429 each once lost one of two identical same-day purchases (doc 02 "Back-to-back exports").
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 115, 337, 429]) {
     it(`seed ${seed}: 40 random steps keep every invariant`, { timeout: 60_000 }, async () => {
       const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       const h = await createHarness();

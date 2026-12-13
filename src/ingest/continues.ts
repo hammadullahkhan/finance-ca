@@ -55,6 +55,11 @@ export function continuesStoredBatches(db: DB, parsed: ParseResult, batches: rea
       ),
     );
     const shared = inFile.filter((k) => inBatch.has(k)).length;
-    return (after ? file.opening : file.closing) === 0 ? shared === 0 : shared < inFile.length;
+    if ((after ? file.opening : file.closing) === 0) return shared === 0;
+    if (shared < inFile.length) return true;
+    // Every row on the shared days looks like a stored one: the same coffee bought twice on the day the files were
+    // cut, or rows both files hold. Were they in both, the later file would open with the balance before them, not the
+    // earlier one's closing balance, unless they add up to nothing (then nothing is proved and they count as shared).
+    return inFile.length > 0 && sumCents(parsed.rows.filter((r) => r.txnDate >= from && r.txnDate <= to).map((r) => r.amountCents)) !== 0;
   });
 }

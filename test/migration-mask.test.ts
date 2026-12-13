@@ -19,7 +19,7 @@ describe('migration 6', () => {
     await h.call('upsert_account_facts', { account_id: 'home', create_account: { institution: 'TD', kind: 'mortgage' }, facts: { lender: 'x' } });
     await h.call('upsert_account_facts', { account_id: 'resp', create_account: { institution: 'Other', kind: 'resp' }, beneficiaries: [{ label: 'x', birth_year: 2018 }] });
     await h.call('set_category_rule', { match_type: 'merchant_contains', pattern: 'x', category: 'Transfers' });
-    await h.call('ingest_statement', { path: h.putStatement('a.csv', '11/03/2026,COFFEE,4.50,,995.50\n'), bank: 'TD', format: 'chequing_csv' });
+    await h.call('ingest_statement', { path: h.putStatement('a.csv', '11/03/2026,COFFEE,4.50,,995.50\n'), bank: 'TD', format: 'chequing_csv', account_id: 'chq' });
     // As an older version stored them.
     const db = h.ctx.db;
     db.prepare(`UPDATE accounts SET nickname = 'Main 1234567890123' WHERE account_id = 'chq'`).run();

@@ -103,6 +103,28 @@ describe('schema', () => {
     expect(existsSync(`${file}.pre-v${LATEST_SCHEMA_VERSION}.bak`)).toBe(false);
   });
 
+  it('migration 8 rebuilds accounts without losing a row that refers to one', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'mcf-db-')), 'finance.db');
+    const raw = new Database(file);
+    raw.pragma('foreign_keys = ON');
+    raw.exec(`CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT`);
+    for (const m of MIGRATIONS) if (m.version <= 7) raw.exec(m.sql);
+    raw.prepare(`INSERT INTO schema_meta (key, value) VALUES ('schema_version', '7')`).run();
+    raw.exec(`INSERT INTO accounts VALUES ('a1', 'TD', 'chequing', 'Main', 'CAD', '0001', '2020-01-01', NULL, 'x');
+      INSERT INTO balances VALUES ('a1', '2026-11-30', 100, 'user_stated', NULL);
+      INSERT INTO account_facts VALUES ('a1', 'balance_cents', '100', 'int_cents', 'user_stated', '2026-11-30', 'x');`);
+    raw.close();
+    const now = openDatabase(file);
+    expect(now.prepare(`SELECT * FROM accounts`).all()).toEqual([
+      { account_id: 'a1', institution: 'TD', kind: 'chequing', nickname: 'Main', currency: 'CAD', mask: '0001', opened_date: '2020-01-01', closed_date: null, created_at: 'x' },
+    ]);
+    now.prepare(`INSERT INTO accounts (account_id, institution, kind, created_at) VALUES ('car', 'TD', 'loan', 'x')`).run();
+    expect(() => now.prepare(`INSERT INTO accounts (account_id, institution, kind, created_at) VALUES ('z', 'TD', 'yacht', 'x')`).run()).toThrow(/CHECK/);
+    // Rows that name an account still must, under the rebuilt table.
+    expect(() => now.prepare(`DELETE FROM accounts WHERE account_id = 'a1'`).run()).toThrow(/FOREIGN KEY/);
+    now.close();
+  });
+
   it('a new database gets no backup', () => {
     const file = join(mkdtempSync(join(tmpdir(), 'mcf-db-')), 'finance.db');
     openDatabase(file).close();

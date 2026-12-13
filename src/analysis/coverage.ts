@@ -23,7 +23,8 @@ interface Period {
  * Missing months per account. With no range, only gaps between an account's
  * first and last covered month count; a given `from`/`to` extends the window,
  * so months before the first statement are reported too. A month after
- * `today`'s has not happened, so it is never missing.
+ * `today`'s has not happened, so it is never missing; nor is one before the
+ * account opened or after it closed, when those dates are on file.
  */
 export function findCoverageGaps(db: DB, opts: { today: string; from?: string | undefined; to?: string | undefined; accountIds?: readonly string[] | undefined }): AccountGap[] {
   const periods = db
@@ -38,6 +39,10 @@ export function findCoverageGaps(db: DB, opts: { today: string; from?: string | 
     byAccount.set(p.account_id, [...(byAccount.get(p.account_id) ?? []), p]);
   }
 
+  const life = new Map(
+    (db.prepare(`SELECT account_id, opened_date, closed_date FROM accounts`).all() as { account_id: string; opened_date: string | null; closed_date: string | null }[]).map((a) => [a.account_id, a]),
+  );
+
   const out: AccountGap[] = [];
   for (const [account_id, ps] of byAccount) {
     const covered = new Set<string>();
@@ -48,7 +53,9 @@ export function findCoverageGaps(db: DB, opts: { today: string; from?: string | 
     const asked = opts.to ?? last;
     const to = asked > opts.today ? opts.today : asked;
     if (from > to) continue;
-    const missing = monthsBetween(from, to).filter((m) => !covered.has(m));
+    const opened = life.get(account_id)?.opened_date;
+    const closed = life.get(account_id)?.closed_date;
+    const missing = monthsBetween(from, to).filter((m) => !covered.has(m) && (!opened || m >= monthOf(opened)) && (!closed || m <= monthOf(closed)));
     if (missing.length > 0) out.push({ account_id, coverage: { from: first, to: last }, missing_months: missing });
   }
   return out;
