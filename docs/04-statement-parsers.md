@@ -174,15 +174,17 @@ TD's chequing CSV export is headerless with separate debit and credit columns:
 
 - Column order: `date, description, debit, credit, running_balance`
 - **No header row** — format must be inferred from shape
-- Date format `MM/DD/YYYY`
+- Date format `MM/DD/YYYY` (card) or `YYYY-MM-DD` with every field quoted
+  (chequing); both are read from either
 - Debit and credit in separate columns, both positive; exactly one populated
 - Running balance in the final column — *free reconciliation on every row*, a
   significant advantage worth exploiting in this parser's tests
 
 **Period and balances.** A CSV export is a date range the user picked, not a
 statement, so it has no printed period and no opening/closing balance. The
-parser derives them from the rows, after putting them in date order (real TD
-files are newest-first; the parser accepts either):
+parser derives them from the rows, after putting them in date order (real
+chequing files are oldest-first and card files newest-first; the parser accepts
+either):
 
 - `period` = `{ from: first row's date, to: last row's date }`,
   `periodSource: 'derived_from_rows'`

@@ -1,6 +1,6 @@
 /**
  * Shared parser for headerless CSV exports shaped
- *   date(MM/DD/YYYY), description, debit, credit, running_balance
+ *   date(MM/DD/YYYY or YYYY-MM-DD), description, debit, credit, running_balance
  * (TD chequing and TD card — doc 04 §3.1).
  *
  * Exactly one of debit/credit is populated, both written as positive numbers.

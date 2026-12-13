@@ -14,6 +14,27 @@ function reconciles(r: ParseResult): boolean {
   return r.openingBalanceCents + sumCents(r.rows.map((x) => x.amountCents)) === r.closingBalanceCents;
 }
 
+// The shape real TD chequing downloads had on 2026-12-13: every field quoted, YYYY-MM-DD, oldest first, no trailing zeros.
+describe('td-chequing-csv: quoted fields and ISO dates', () => {
+  const r = tdChequingCsv.parse(load('quoted-iso-dates.csv'));
+
+  it('parses every row and reconciles', () => {
+    expect(r.failedRows).toEqual([]);
+    expect(r.warnings).toEqual([]);
+    expect(r.rows.map((x) => [x.txnDate, x.amountCents])).toEqual([['2026-11-02', -8540], ['2026-11-03', -11460], ['2026-11-13', 215000], ['2026-11-13', -5000], ['2026-11-30', -1695]]);
+    expect([r.openingBalanceCents, r.closingBalanceCents]).toEqual([100000, 288305]);
+    expect(reconciles(r)).toBe(true);
+  });
+
+  it('is detected as chequing from the balance alone', () => {
+    expect(tdChequingCsv.detect(load('quoted-iso-dates.csv', 'export.csv')).confidence).toBe(0.95);
+  });
+
+  it('matches the golden file', async () => {
+    await expect(JSON.stringify(r, null, 2) + '\n').toMatchFileSnapshot('../golden/td-chequing-csv/quoted-iso-dates.json');
+  });
+});
+
 describe('td-chequing-csv: typical', () => {
   const r = tdChequingCsv.parse(load('typical.csv'));
 
