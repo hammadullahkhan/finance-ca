@@ -22,7 +22,7 @@ const CASES: [string, string, string | null][] = [
   ['SUPER C #123 LAVAL QC', 'Super C', 'Groceries'],
   ['THE BEER STORE #4021', 'The Beer Store', 'Shopping'],
   ['COUCHE-TARD #1234 MONTREAL QC', 'Couche-Tard', null],
-  ['INTACT INSURANCE', 'Intact Insurance', null],
+  ['INTACT INSURANCE', 'Intact Insurance', 'Insurance'],
   ['GOVERNMENT OF CANADA', 'Government Of Canada', null],
 ];
 

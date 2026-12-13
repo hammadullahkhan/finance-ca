@@ -57,6 +57,8 @@ const GROUPS: readonly Group[] = [
       'Interest',
       'Bank Fees',
       'Income Tax',
+      'Insurance', // life, travel, or a policy whose line does not say home or auto
+      'Loan Payment', // car, personal, student; a mortgage is Mortgage/Rent
       { name: 'Transfers', transfer: true },
       { name: 'Credit Card Payment', transfer: true },
       { name: 'Investments', transfer: true },

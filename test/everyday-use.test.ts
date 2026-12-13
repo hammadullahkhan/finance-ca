@@ -165,7 +165,8 @@ describe('shops whose name says what they sell', () => {
 
   it("knows TD's own wording for pay, fund purchases and fees", async () => {
     const cat = await category();
-    expect(['SAMPLE EMPLOYER  PAY', 'SAMPLE MUTUAL FUNDS', 'O.D.P. FEE', 'OTHER BANK FEES', 'ATM WITHDRAWAL FEE'].map(cat)).toEqual(['Payroll', 'Investments', 'Bank Fees', 'Bank Fees', 'Bank Fees']);
+    expect(['SAMPLE EMPLOYER  PAY', 'SAMPLE MUTUAL FUNDS', 'O.D.P. FEE', 'OTHER BANK FEES', 'ATM WITHDRAWAL FEE', 'FX ATM W/D FEE'].map(cat)).toEqual(['Payroll', 'Investments', 'Bank Fees', 'Bank Fees', 'Bank Fees', 'Bank Fees']);
+    expect(cat('ATM W/D 1234')).toBe('Cash Withdrawal');
     expect(cat('FAKE MARLOW APPLE PAY')).toBeNull();
   });
 

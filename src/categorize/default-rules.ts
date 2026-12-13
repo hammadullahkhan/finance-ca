@@ -1,8 +1,8 @@
 /**
  * Default categorization rules shipped with the server (is_user_defined = 0).
  * User rules (priority 100) always win over keyword defaults (200), which win
- * over merchant-alias defaults (300), which win over plain words in a shop's
- * name (400).
+ * over merchant-alias defaults (300), which win over wide keywords (350) and
+ * plain words in a shop's name (400).
  *
  * Rule ids are stable so a later version can update or retire a default
  * without touching user rules.
@@ -20,15 +20,16 @@ export interface DefaultRule {
 export const USER_RULE_PRIORITY = 100;
 const KEYWORD_PRIORITY = 200;
 const ALIAS_PRIORITY = 300;
+const WIDE_KEYWORD_PRIORITY = 350;
 const PLAIN_WORD_PRIORITY = 400;
 
 const KEYWORDS: readonly [string, string, string][] = [
   // English, then French (Quebec exports). Accented letters appear as [EÉ] etc., and a pattern never
   // puts \b right after an accented letter (\b is ASCII-only); descriptions are matched case-insensitively.
   ['kw_payroll', '\\bPAYROLL\\b|\\bPAY DEPOSIT\\b|\\bDIRECT DEP|\\bPAIE\\b|\\bD[EÉ]P[OÔ]T DIRECT\\b|\\bSALAIRE\\b|\\S {2,}PAY$', 'Payroll'], // TD prints pay as the employer, padded with spaces, then PAY: "SAMPLE EMPLOYER  PAY" ("APPLE PAY" has one space)
-  ['kw_benefits', '\\bCHILD BENEFIT\\b|\\bCCB\\b|\\bGST ?CREDIT\\b|\\bCANADA CARBON\\b|\\bEI BENEFIT\\b|\\bALLOCATION CANADIENNE POUR ENFANTS\\b|\\bCR[EÉ]DIT (POUR (LA )?)?(TPS|TVH)\\b|\\bASSURANCE[- ]EMPLOI\\b|\\bREMISE CANADIENNE SUR LE CARBONE\\b|\\bALLOCATION FAMILLE\\b', 'Benefits'],
+  ['kw_benefits', '\\bCHILD BENEFIT\\b|\\bCCB\\b|\\bGST ?CREDIT\\b|\\bCANADA CARBON\\b|\\bEI BENEFIT\\b|\\bEMPLOYMENT INSURANCE\\b|\\bALLOCATION CANADIENNE POUR ENFANTS\\b|\\bCR[EÉ]DIT (POUR (LA )?)?(TPS|TVH)\\b|\\bASSURANCE[- ]EMPLOI\\b|\\bREMISE CANADIENNE SUR LE CARBONE\\b|\\bALLOCATION FAMILLE\\b', 'Benefits'],
   ['kw_interest', '^INTEREST\\b|\\bINTEREST (PAID|CREDIT|CHARGE)|^INT[EÉ]R[EÊ]TS?\\b|\\bINT[EÉ]R[EÊ]TS? (CR[EÉ]DITEURS?|D[EÉ]BITEURS?|PAY[EÉ]S|GAGN[EÉ]S|SUR)', 'Interest'],
-  ['kw_fees', '\\bMONTHLY (ACCOUNT |PLAN )?FEE\\b|\\bSERVICE CHARGE\\b|\\bNSF\\b|\\bOVERDRAFT\\b|\\bANNUAL FEE\\b|\\bO\\.D\\.P\\. FEE\\b|\\bOTHER BANK FEES?\\b|\\bWITHDRAWAL FEES?\\b|\\bFRAIS (MENSUELS|ANNUELS|DE SERVICE|BANCAIRES|DE TENUE DE COMPTE|DE TRANSACTION|DU PLAN|DE D[EÉ]COUVERT)|\\bPROVISION INSUFFISANTE\\b', 'Bank Fees'],
+  ['kw_fees', '\\bMONTHLY (ACCOUNT |PLAN )?FEE\\b|\\bSERVICE CHARGE\\b|\\bNSF\\b|\\bOVERDRAFT\\b|\\bANNUAL FEE\\b|\\bO\\.D\\.P\\. FEE\\b|\\bOTHER BANK FEES?\\b|\\bWITHDRAWAL FEES?\\b|\\b(ATM|ABM|E-?TFR|E-?TRANSFER)\\b.*\\bFEES?\\b|\\bFRAIS (MENSUELS|ANNUELS|DE SERVICE|BANCAIRES|DE TENUE DE COMPTE|DE TRANSACTION|DU PLAN|DE D[EÉ]COUVERT)|\\bPROVISION INSUFFISANTE\\b', 'Bank Fees'],
   ['kw_cash', '^(?!.*\\b(FEES?|FRAIS)\\b).*(\\bATM\\b|\\bABM\\b|\\bCASH WITHDRAWAL\\b|\\bGAB\\b|\\bGUICHET AUTOMATIQUE\\b|\\bRETRAIT (AU GUICHET|D.ARGENT|EN ESP[EÈ]CES))', 'Cash Withdrawal'],
   ['kw_card_payment', '\\b(VISA|MASTERCARD|MC|AMEX) PAYMENT\\b|\\bPAYMENT - THANK YOU\\b|\\bPAYMENT THANK YOU\\b|\\bPAYMENT RECEIVED\\b|\\bTFR-TO C/C\\b|\\bAMEX BILL PYMT\\b|\\bCIBC CPD\\b|\\bPAIEMENT (VISA|MASTERCARD|MC|AMEX|CARTE DE CR[EÉ]DIT)\\b|\\bPAIEMENT -? ?MERCI\\b|\\bPAIEMENT RE[CÇ]U\\b', 'Credit Card Payment'],
   ['kw_transfer', '\\bTFR-(TO|FR)\\b|(^|[^-\\w])TRANSFER (TO|FROM)\\b|\\bONLINE TRANSFER\\b|\\bVIREMENT (ENTRE COMPTES|EN LIGNE|[AÀ] |DE |DU |AU |VERS )|\\bTRANSFERT (ENTRE COMPTES|[AÀ] |DE |DU |AU )', 'Transfers'],
@@ -49,6 +50,19 @@ const KEYWORDS: readonly [string, string, string][] = [
   ['kw_dental', '\\bDENT(AL|IST|ISTS|ISTRY|ISTE|ISTES|AIRE|ISTERIE|URES?)\\b|\\bORTHODONT|\\bPERIODONT|\\bENDODONT|\\bDENTUROLOG', 'Dental'],
   ['kw_vision', '\\bOPTOM[EÉ]TR|\\bOPTICIAN|\\bOPTICAL\\b|\\bOPTIQUE\\b|\\bOPHT?HALM|\\bEYE ?(CARE|WEAR|DOCTORS?|CLINIC|EXAM)\\b|\\bLUNETTERIE|\\bCONTACT LENS', 'Vision'],
   ['kw_practitioners', '\\bPHYSIO|\\bCHIROPRA|\\bMASSAGE THERAP|\\bRMT\\b|\\bMASSOTH[EÉ]RAP|\\bPSYCHOLOG|\\bPSYCHOTH[EÉ]RAP|\\bPSYCHIATR|\\bCOUNSELL?ING\\b|\\bNATUROPATH|\\bOSTEOPATH|\\bACUPUNCT|\\bPODIATR|\\bCHIROPOD|\\bAUDIOLOG|\\bKIN[EÉ]SIOLOG|\\bERGOTH[EÉ]RAP|\\b(SPEECH|OCCUPATIONAL) THERAP|\\bMEDICAL (CLINIC|CENT(RE|ER)|LAB)|\\bWALK-?IN CLINIC\\b|\\bCLINIQUE M[EÉ]DICALE\\b|\\bH[OÔ]PITAL\\b|\\bHOSPITAL\\b|\\bLIFELABS\\b|\\bDYNACARE\\b', 'Practitioners'],
+];
+
+const INSURANCE = '(\\bINSURANCE\\b|\\bINS\\b(?! MARKET)|\\bASSURANCES?\\b)'; // INS MARKET is a convenience store chain
+/**
+ * Words that also occur in lines the rules above know better ("MORTGAGE LOAN", "DENTAL INSURANCE"),
+ * so they are tried after them. Among these the order is by rule id: home and auto before general insurance.
+ */
+const WIDE_KEYWORDS: readonly [string, string, string][] = [
+  ['wide_insurance_auto', `^(?!.*\\b(HOME|HABITATION)\\b).*(\\b(AUTO|CAR|VEHICLE|MOTOR)\\b.*${INSURANCE}|${INSURANCE}.*\\bAUTO(MOBILE)?\\b)`, 'Auto Insurance'],
+  ['wide_insurance_home', `^(?!.*\\b(AUTO|AUTOMOBILE|CAR)\\b).*(\\b(HOME|HOUSE|PROPERTY|TENANTS?|CONDO)\\b.*${INSURANCE}|${INSURANCE}.*\\b(HABITATION|LOCATAIRES?)\\b)`, 'Home Insurance'],
+  ['wide_insurance_other', `${INSURANCE}|\\bBELAIR ?DIRECT\\b|\\bWAWANESA\\b|\\bALLSTATE\\b`, 'Insurance'],
+  // Money lent to the user is not a payment, nor is a lender's other business.
+  ['wide_loan', '^(?!.*\\b(ADVANCE|PROCEEDS|DEPOSIT|D[EÉ]P[OÔ]T|AVANCE)\\b).*(\\bLN PYMT\\b|\\bLOAN (PAYMENT|PYMT|PMT|PAY)\\b|\\b(CAR|AUTO|PERSONAL|STUDENT|VEHICLE|SPL) +LOAN\\b|\\bNSLSC\\b|\\b(PAIEMENT|REMB\\w*)( DE| DU)? PR[EÊ]T\\b|\\bPR[EÊ]T (AUTO|PERSONNEL|[EÉ]TUDIANT)\\b)', 'Loan Payment'],
 ];
 
 /**
@@ -75,6 +89,13 @@ export const DEFAULT_RULES: readonly DefaultRule[] = [
     pattern,
     category,
     priority: KEYWORD_PRIORITY,
+  })),
+  ...WIDE_KEYWORDS.map(([id, pattern, category]) => ({
+    rule_id: `d_${id}`,
+    match_type: 'description_regex' as const,
+    pattern,
+    category,
+    priority: WIDE_KEYWORD_PRIORITY,
   })),
   ...PLAIN_WORDS.map(([id, words, category]) => ({
     rule_id: `d_${id}`,

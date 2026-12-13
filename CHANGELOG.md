@@ -38,6 +38,10 @@ First public version. Local only: no network access at runtime.
   payment is found as recurring and as one bill
 - find_anomalies no longer flags everyday small purchases, two branches of a chain, or a recurring charge at its usual price
 - annualized_cost_cents is null for a recurring charge that has ended
+- Shop names of purchases filed under Health itself, or under a sub-category added to it, are hidden like those of its
+  four built-in sub-categories (they were shown)
+- Built-in Insurance and Loan Payment categories (under Financial, counted in get_bills) with rules for common wording; a
+  category of the same name you had made keeps its transactions and rules and becomes the built-in one
 - Car and personal loans in get_mortgage_summary and project_mortgage (account_id names the loan), with today's balance
   worked out from the payment, rate, length and start date when nothing else is known
 - A server still running the version from before an update says so beside every answer (server_notice)

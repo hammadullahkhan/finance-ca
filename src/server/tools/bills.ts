@@ -7,7 +7,7 @@ import { defineTool, ToolError } from '../tool.js';
 import { addRange, coverageWarning, idInput, display, rangeInput, Where } from './shared.js';
 
 /** Categories that hold obligations rather than discretionary spending (doc 02 `get_bills`). */
-export const BILL_CATEGORIES = ['Mortgage/Rent', 'Property Tax', 'Utilities', 'Home Insurance', 'Auto Insurance', 'Childcare'] as const;
+export const BILL_CATEGORIES = ['Mortgage/Rent', 'Property Tax', 'Utilities', 'Home Insurance', 'Auto Insurance', 'Insurance', 'Loan Payment', 'Childcare'] as const;
 
 /** The categories above, and the ones the user added under Housing (condo fees, internet): the shipped ones are sorted already. */
 function billCategories(ctx: AppContext): string[] {
@@ -30,7 +30,7 @@ export const getBillsTool = defineTool({
   name: 'get_bills',
   description:
     'Returns recurring obligations seen in transactions — utilities, phone and internet, property tax, insurance, ' +
-    'rent or mortgage payments, childcare — grouped by payee. Without bill_id: every bill with its latest amount and ' +
+    'rent or mortgage payments, loan payments, childcare — grouped by payee. Without bill_id: every bill with its latest amount and ' +
     'date, the previous amount, payment count and average. With bill_id: that bill’s full amount history. Transfers ' +
     'are excluded. Bills are found by category (categories_counted, which includes any you add under Housing), so an ' +
     'uncategorized bill appears once it is categorized, and one filed elsewhere is not here: get_recurring_charges finds it.',

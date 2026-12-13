@@ -104,7 +104,7 @@ file and restart to begin a new database, then ingest your statements again.
 | `statements_dir` | `./statements` | Where statements may be read from |
 | `inbox_dir` | `./statements/inbox` | Where `list_pending_statements` looks |
 | `province` | `ON` | Province for tax figures |
-| `sensitive_categories` | Pharmacy, Dental, Vision, Practitioners | Merchant names hidden in output unless asked for |
+| `sensitive_categories` | Pharmacy, Dental, Vision, Practitioners | Merchant names hidden in output unless asked for. All four together cover everything under Health, your own sub-categories included |
 | `redact_merchants` | `false` | Hide every merchant name in output |
 
 ## Connect it to Claude Desktop

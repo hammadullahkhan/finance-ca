@@ -653,7 +653,7 @@ manually: utilities, property tax, insurance, phone.
 with its latest amount; with it, the full amount history so the model can spot
 increases. (One tool with a filter rather than a list/history pair; see "Tool
 count discipline".) Bills are money-out rows in Mortgage/Rent, Property Tax,
-Utilities, Home Insurance, Auto Insurance and Childcare, and in any
+Utilities, Home Insurance, Auto Insurance, Insurance, Loan Payment and Childcare, and in any
 sub-category the user added under Housing, grouped by payee;
 `categories_counted` lists them.
 Manual bill entry is not in v1.

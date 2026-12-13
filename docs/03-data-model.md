@@ -304,7 +304,7 @@ Two levels. Parent categories in bold.
 **Children** — Childcare, Activities, Tuition, Clothing (kids)
 **Health** — Pharmacy, Dental, Vision, Practitioners *(`is_sensitive`; see doc 06 §3.1)*
 **Work** — Union Dues, Home Office
-**Financial** — Interest, Bank Fees, Income Tax, Transfers†, Credit Card Payment†, Investments†
+**Financial** — Interest, Bank Fees, Income Tax, Insurance, Loan Payment, Transfers†, Credit Card Payment†, Investments†
 **Discretionary** — Shopping, Subscriptions, Entertainment, Travel, Gifts
 **Giving** — Donations
 **Income** — Payroll, Benefits, Refunds, Other Income
@@ -312,6 +312,12 @@ Two levels. Parent categories in bold.
 
 † `is_transfer = 1`: rows in these categories are internal moves and are
 excluded from spending (see "Transfers" above).
+
+Insurance holds life and travel policies and any whose line does not say home
+or auto; Loan Payment holds car, personal and student loans (a mortgage is
+Mortgage/Rent). When a version ships a category the user had already made at
+the top level, theirs becomes the shipped one and moves under its parent,
+unless it has sub-categories; rows and rules are tied to the name and stay.
 
 Every category that `list_potential_deductions` maps to a CRA line (doc 05 §4)
 exists in this set. The line numbers themselves live in the year's rules data

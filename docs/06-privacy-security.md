@@ -88,7 +88,9 @@ none.
 
 On startup, `sensitive_categories` is written to the `categories.is_sensitive`
 flag. The list can only name existing categories; an unknown name is a startup
-error, not something silently ignored. The redaction behaviour these settings
+error, not something silently ignored. Naming all four Health sub-categories
+(the default) covers the whole group: purchases filed under Health itself and
+under any sub-category the user adds to it. The redaction behaviour these settings
 drive is defined once, in doc 02 "Conventions".
 
 ## 3. Data handled with extra care
