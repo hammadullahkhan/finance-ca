@@ -140,8 +140,9 @@ contribution. "—" means not planned.
 Status (2026-12-10): all of the above through 4.5 are implemented, and Tangerine
 chequing CSV (`Transaction date,Transaction,Name,Memo,Amount`, signed amounts).
 Its file names no account and no account type, so every Tangerine file is read
-as chequing. Every bank
-layout except OFX is **PROVISIONAL** (from memory): RBC/Scotiabank/BMO/CIBC
+as chequing. The TD
+chequing and card CSVs were checked against real downloads on 2026-12-13 (see
+§3.1). Every other bank layout except OFX is **PROVISIONAL** (from memory): RBC/Scotiabank/BMO/CIBC
 layouts live in `src/ingest/parsers/banks.ts` on a shared column-mapped reader
 (`shared/mapped-csv.ts`), so correcting one after seeing a real export is a
 layout edit plus a version bump. Those CSVs and OFX carry no opening balance:
@@ -180,8 +181,8 @@ TD's chequing CSV export is headerless with separate debit and credit columns:
 
 **Period and balances.** A CSV export is a date range the user picked, not a
 statement, so it has no printed period and no opening/closing balance. The
-parser derives them from the rows, after putting them in date order (verify
-whether TD exports oldest-first or newest-first):
+parser derives them from the rows, after putting them in date order (real TD
+files are newest-first; the parser accepts either):
 
 - `period` = `{ from: first row's date, to: last row's date }`,
   `periodSource: 'derived_from_rows'`
@@ -195,9 +196,11 @@ Deriving the opening balance from the first row means the whole-file
 reconciliation can pass even if the first row's amount was misread. The
 per-row check is what catches that case, so it is required, not optional.
 
-> ⚠️ **Verify against a real export before coding.** Bank formats change without
-> notice and the above is from memory, not a spec sheet. First development task
-> is to export one real statement and write the fixture from it.
+> **Checked 2026-12-13** against eight real downloads (two chequing, six card):
+> no failed row, no break in the running balance, and every file reconciles. The
+> card CSV has the same columns; its balance is the amount owing, and its files
+> are cut by posting date while the rows show the purchase date. Bank formats
+> change without notice, so a future misread may mean TD changed the layout.
 
 ### 3.2 PDF strategy
 

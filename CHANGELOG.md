@@ -72,8 +72,8 @@ First public version. Local only: no network access at runtime.
   merchant printed with and without them groups as one
 - Utilities in every province, income-tax payments to CRA and Revenu Québec (an Income Tax
   category under Financial), and more Quebec chains are recognised
-- Every bank layout except OFX is **provisional**: written without a real export to check
-  against. Corrections via the "Statement format" issue form.
+- TD's chequing and card CSV layouts are checked against real downloads. Every other bank
+  layout except OFX is **provisional**: written without a real file to check against. Corrections via the "Statement format" issue form.
 
 ### Rules data
 - Tax years 2026 and 2027 (`src/rules/data/`), fetched from canada.ca with the URL and
@@ -123,7 +123,7 @@ First public version. Local only: no network access at runtime.
 - Compact JSON results; write tools are marked idempotent and are.
 
 ### Known gaps
-- Parsers are provisional until checked against real (altered) export lines.
+- Parsers other than TD CSV and OFX are provisional until checked against real (altered) export lines.
 - No OCR: scanned PDFs without a text layer are refused.
 - Canadian-dollar accounts only: a US-dollar account is refused with the reason rather than
   summed into CAD totals.

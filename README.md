@@ -29,7 +29,7 @@ Personal-finance tooling is mostly built for the US. Canadians get weak support 
 
 | Institution | Chequing CSV | Card CSV | Card PDF |
 |---|---|---|---|
-| TD | yes, being checked | yes, being checked | yes, being checked |
+| TD | yes, checked on real files | yes, checked on real files | being checked |
 | RBC | unverified | unverified | — |
 | Scotiabank | unverified | unverified | — |
 | BMO | unverified | unverified | — |
@@ -37,9 +37,9 @@ Personal-finance tooling is mostly built for the US. Canadians get weak support 
 | Tangerine | unverified (also read for savings exports, as chequing) | — | — |
 | Any bank | OFX / QFX download (chequing, savings, card, line of credit) | | |
 
-> **Provisional layouts.** Every bank layout except OFX was written without a
-> real export to check against. TD's are being checked against real exports.
-> The others are **unverified**: no real file has been available, so expect
+> **Provisional layouts.** TD's two CSV layouts were checked against real
+> downloads (December 2026): every row was read and every balance added up.
+> TD's card PDF has not been tried on a real statement yet. The other banks are **unverified**: no real file has been available, so expect
 > small misreads (column order, date format, signs). If a file of yours is
 > misread, open a [statement format issue](../../issues/new/choose) with a few
 > **altered** lines, or download OFX/QFX from your bank, which is a published
@@ -207,7 +207,7 @@ are code-complete. Before 1.0:
 
 - The rules data for 2026 and 2027 was fetched from canada.ca, with the URL and
   retrieval date of every figure, and awaits an owner's spot-check.
-- The bank layouts need confirming against real exports.
+- TD's card PDF and the other banks' layouts need confirming against real files.
 
 Changes are listed in [CHANGELOG.md](./CHANGELOG.md).
 

@@ -30,13 +30,13 @@ Run `npm run check` first after any break: it must be green.
 - [x] 1.2 `src/money.ts` — parse/format/round/applyRate/sum; rejects double signs
 - [x] 1.3 Schema (`src/store/migrations.ts`, STRICT tables + CHECKs), migration runner, repositories, default categories
 - [x] 1.4 MCP server over stdio (`src/index.ts`, `src/server/register.ts`); smoke-tested over real stdio
-- [x] 1.5 TD chequing CSV parser + 3 synthetic fixtures + golden files — **PROVISIONAL** until checked against real export lines
+- [x] 1.5 TD chequing CSV parser + 3 synthetic fixtures + golden files — checked on real downloads 2026-12-13
 - [x] 1.6 `ingest_statement`: hash idempotency, both overlap rules, `replace_batch_id`, path safety; plus `get_ingest_report`, `list_pending_statements`
 - [x] 1.7 `query_transactions`, `get_spending_summary`, `list_accounts` with transfer exclusion, sensitive redaction, coverage_warning
 - [ ] Exit check with a real statement in Claude Desktop — **user**
 
 ### Phase 2 — Useful weekly ✅ (code complete 2026-12-10; 209 tests)
-- [x] 2.1 TD credit card CSV parser + 3 fixtures + goldens — **PROVISIONAL** like 1.5
+- [x] 2.1 TD credit card CSV parser + 3 fixtures + goldens — checked on real downloads 2026-12-13
 - [x] 2.2 Merchant normalization (`src/categorize/merchants.ts`) + alias table (`src/categorize/merchant-aliases.json`)
 - [x] 2.3 Rule engine, default rules, `set_category_rule`, `recategorize`, `get_uncategorized`; categorizes on ingest
 - [x] 2.4 Transfer pairing (`src/categorize/transfers.ts`); card payment not double-counted (tested)
@@ -166,15 +166,14 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.99 `docs/index.html`: end-user product page (what goes in, sample answers, privacy, setup, limits). Every figure is real tool output on a synthetic household (Sep–Nov 2026). Says pre-release: the repo is private and the package is not on npm; update the hero line, the setup intro and the bank table at release. README: the second Windows location of claude_desktop_config.json
 - [x] 5.100 Found on the user's first real TD import: back-to-back card files that share dates (cut by posting date, listed by purchase date) are stored in full when the balance carries on exactly (`src/ingest/continues.ts`), instead of refused; TD card and chequing CSVs are told apart by which way the balance moves, not the filename; a categorized purchase or a card purchase is never paired as a transfer; `E-TRANSFER TO/FROM` a person is not an own-account transfer.
 - [x] 5.101 Yearly income and tax: `record_income_slip` / `remove_income_slip` store T4 or pay stub figures (migration 7, `income_slips`); `get_income_and_tax_summary` gives gross and deposited pay, benefits, refunds apart from income, and tax deducted, paid and refunded. `get_cash_flow` reports `refunds_cents` apart from inflow. Default rules: `TAX REFUND` and `PAY TO: CRA` → Income Tax, card rewards → Refunds. 28 tools of the 30 ceiling. Not covered: Quebec RL-1 tax, sales tax
+- [x] 5.102 TD chequing and card CSV no longer PROVISIONAL: eight real downloads read with no failed row, no balance break, all reconciling. TD card PDF still unchecked; other banks stay "unverified"
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user
 
 | Needed for | What |
 |---|---|
-| 1.5 | 2–3 lines of a TD chequing CSV export, amounts and merchant names changed |
 | 1 exit | Connect the server to Claude Desktop and ask "what did I spend in November?" |
-| 2.1 | Same as 1.5 for a TD Visa CSV export |
 | 3.2 | Spot-check `src/rules/data/2026.json` and `2027.json` against their sources (both done by fetch, 2026-12-10). Recheck 2027's Additional CESG bands when ESDC publishes its 2027 table |
 | 3.6 | A page of your lender's amortization schedule (balance, rate, payment) |
 | 4.2–4.5 | 2–3 altered lines of each bank export you use (RBC/Scotia/BMO/CIBC/Tangerine CSV, a TD Visa PDF page's transaction lines) |

@@ -1,8 +1,7 @@
 /**
  * Shared parser for headerless CSV exports shaped
  *   date(MM/DD/YYYY), description, debit, credit, running_balance
- * (TD chequing; TD card very likely the same — doc 04 §3.1, verify against a
- * real export).
+ * (TD chequing and TD card — doc 04 §3.1).
  *
  * Exactly one of debit/credit is populated, both written as positive numbers.
  * Debit = money out → negative. The running balance gives a per-row check.

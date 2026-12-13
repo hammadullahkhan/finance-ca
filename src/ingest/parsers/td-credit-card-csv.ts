@@ -6,7 +6,8 @@
  * refund (positive). The balance column is the amount OWING, so it is negated:
  * a card balance is a liability and liabilities are negative (doc 04 §2).
  *
- * Format status: PROVISIONAL — confirm against a real export.
+ * Format status: checked 2026-12-13 against real TD card downloads: every row
+ * read, running balance unbroken.
  */
 import type { StatementParser } from '../types.js';
 import { detectShape, parseDebitCreditBalanceCsv } from './shared/debit-credit-balance-csv.js';

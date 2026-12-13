@@ -1,8 +1,8 @@
 /**
  * TD chequing CSV export (doc 04 §3.1).
  *
- * Format status: PROVISIONAL — written to the format documented from memory.
- * Confirm against a real export, then remove this note.
+ * Format status: checked 2026-12-13 against real TD chequing downloads: every
+ * row read, running balance unbroken.
  */
 import type { StatementParser } from '../types.js';
 import { detectShape, parseDebitCreditBalanceCsv } from './shared/debit-credit-balance-csv.js';
