@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { defineTool, ToolError } from '../tool.js';
 import { addCategories, addRange, categoryListInput, centsInput, idListInput, textInput, coverageWarning, display, excludedTransfers, rangeInput, sensitiveInput, SENSITIVE_SQL, TXN_FROM, Where } from './shared.js';
-import { foldText } from '../../categorize/merchants.js';
+import { foldText, squashText } from '../../categorize/merchants.js';
 import { inflowClassifier, REFUND_KINDS } from '../../analysis/inflow.js';
 import type { AppContext } from '../context.js';
 
@@ -28,6 +28,9 @@ interface Cursor {
   id: string;
   abs?: number;
 }
+
+/** Letters and digits a search needs before it is also tried without punctuation and spaces. */
+const MIN_SQUASHED = 6;
 
 function encodeCursor(order: 'date' | 'amount', r: { txn_date: string; id: string; amount_cents: number }): string {
   const c: Cursor = { o: order, date: r.txn_date, id: r.id, ...(order === 'amount' ? { abs: Math.abs(r.amount_cents) } : {}) };
@@ -66,7 +69,7 @@ export const queryTransactionsTool = defineTool({
     ...rangeInput,
     account_ids: idListInput.optional().describe('Omit for all accounts.'),
     categories: categoryListInput.optional().describe('Category or parent-category names. Omit for all.'),
-    merchant_contains: textInput.optional().describe('Case-insensitive substring of the merchant or of the bank description (a store number, a city).'),
+    merchant_contains: textInput.optional().describe('Case-insensitive substring of the merchant or of the bank description (a store number, a city). Punctuation and spaces may differ: "mcdonalds" finds McDonald\'s.'),
     min_amount_cents: centsInput.optional().describe('On the absolute amount.'),
     max_amount_cents: centsInput.optional().describe('On the absolute amount.'),
     direction: z.enum(['in', 'out', 'both']).default('both'),
@@ -103,7 +106,11 @@ export const queryTransactionsTool = defineTool({
       if (redactAll) w.add('0 = 1');
       else {
         // Both sides folded (case, accents). The two texts are joined by a line break, so no match spans them.
-        w.add(`INSTR(fold(COALESCE(t.merchant, '') || char(10) || t.raw_description), ?) > 0`, foldText(a.merchant_contains)); // not-a-figure: a line break
+        const literal = `INSTR(fold(COALESCE(t.merchant, '') || char(10) || t.raw_description), ?) > 0`; // not-a-figure: a line break
+        const squashed = squashText(a.merchant_contains);
+        // Then without punctuation and spaces, which people leave out and banks drop. Not for a short text: "esso" is inside "PRINCESS OAKDALE".
+        if (squashed.length < MIN_SQUASHED) w.add(literal, foldText(a.merchant_contains));
+        else w.add(`(${literal} OR INSTR(squash(t.merchant), ?) > 0 OR INSTR(squash(t.raw_description), ?) > 0)`, foldText(a.merchant_contains), squashed, squashed);
         if (!a.include_sensitive_detail) w.add(`${SENSITIVE_SQL} = 0`);
       }
     }

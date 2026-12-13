@@ -37,6 +37,8 @@ describe('normalizeMerchant (doc 04 §5)', () => {
     ['NETFLIX.COM 866-579-7172 ON', 'Netflix'],
     ['UBER* EATS', 'Uber Eats'],
     ['UBER *TRIP', 'Uber'],
+    ['UBER CANADA/UBEREATS', 'Uber Eats'],
+    ['UBER CANADA/UBERTRIP', 'Uber'],
     ['SAMPLE BOOKSTORE TORONTO ON', 'Sample Bookstore'],
     ['SAMPLE BOOKSTORE RICHMOND HILL ON', 'Sample Bookstore'],
     ['FAKE GAS STATION #45 MARKHAM ON', 'Fake Gas Station'],

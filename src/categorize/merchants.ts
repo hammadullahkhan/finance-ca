@@ -34,6 +34,11 @@ export function foldText(s: string): string {
   return s.toUpperCase().normalize('NFD').replace(/\p{M}/gu, '');
 }
 
+/** foldText with only letters and digits kept, so "mcdonalds" finds "McDonald's" and "home depot" finds "HOMEDEPOT". */
+export function squashText(s: string): string {
+  return foldText(s).replace(/[^\p{L}\p{N}]/gu, '');
+}
+
 /** Upper-cased description with processor prefixes, store numbers, location and reference noise removed. */
 export function cleanDescription(raw: string): string {
   // Accents folded (CAFÉ → CAFE): banks and card networks print the same merchant both ways, and one

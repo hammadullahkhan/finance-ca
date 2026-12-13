@@ -19,11 +19,11 @@ const includeTransfersInput = {
 export const getRecurringChargesTool = defineTool({
   name: 'get_recurring_charges',
   description:
-    'Returns recurring charges (subscriptions, bills) detected from same-merchant, similar-amount, regular-interval ' +
-    'money-out transactions: cadence (weekly/biweekly/semi_monthly/monthly/bimonthly/quarterly/semi_annual/annual), occurrences, typical amount (from the ' +
-    'latest price), amount_changes over time, first/last seen, annualized cost (typical × occurrences per year; null once the charge appears to have ended), and ' +
+    'Returns recurring charges (subscriptions, bills) detected from same-merchant, regular-interval money-out ' +
+    'transactions of similar amounts, or of varying amounts when the dates alone are regular (amount_varies, as for electricity): cadence (weekly/biweekly/semi_monthly/monthly/bimonthly/quarterly/semi_annual/annual), occurrences, typical amount (from the ' +
+    'latest price; the median when it varies), amount_changes over time, first/last seen, annualized cost (typical, or the average when it varies, × occurrences per year; null once the charge appears to have ended), and ' +
     'appears_active — false when the next charge is more than 1.5 cadences overdue relative to the last date the ' +
-    'account has data for. The lookback window ends at the latest transaction on file, not today. cadences_outside_window ' +
+    'account has data for; later_charges then counts charges the same merchant made since, outside the pattern (an instalment bill at a new price), so it has not stopped charging. The lookback window ends at the latest transaction on file, not today. cadences_outside_window ' +
     'lists the intervals it is too short to show: a yearly charge needs lookback_months above 24, or above 12 with min_occurrences 2.',
   inputSchema: {
     lookback_months: z.number().int().min(1).max(120).default(12),
@@ -51,11 +51,13 @@ export const getRecurringChargesTool = defineTool({
           occurrences: s.occurrences,
           typical_amount_cents: s.typical_amount_cents,
           typical_amount_display: display(s.typical_amount_cents),
+          amount_varies: s.amount_varies,
           first_seen: s.first_seen,
           last_seen: s.last_seen,
           amount_changes: s.amount_changes,
           appears_active: s.appears_active,
           days_since_last_seen: s.days_since_last_seen,
+          later_charges: s.later_charges,
           annualized_cost_cents: s.appears_active ? s.annualized_cost_cents : null,
           annualized_cost_display: s.appears_active ? display(s.annualized_cost_cents) : null,
           redacted: r.redacted,

@@ -182,6 +182,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.115 First-setup review (`test/first-setup.test.ts`): `~` made a stray folder, settings.json saved by PowerShell was refused, a missing inbox looked like "nothing pending", one locked file failed the list, an error named a variable that does not exist
 - [x] 5.116 Everyday-use gaps, from a full session with real data (`test/everyday-use.test.ts`): loans in the mortgage tools, `server_notice` when an old build is still running, `other_files`, better `possible_accounts`, plain shop words and TD pay/fund/fee wording as default rules
 - [x] 5.117 Built-in Insurance and Loan Payment categories (`test/loan-insurance-health.test.ts`); privacy fix found on the way: merchants filed under Health itself or a sub-category added to it were not redacted
+- [x] 5.118 Everyday questions asked on real data (`test/regular-bills.test.ts`): recurring bills with changing amounts, chance look-alikes, restarted instalments, search without punctuation, pay filed under Income itself
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user

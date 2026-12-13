@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { inflowClassifier, wordedAs, type InflowKind } from '../../analysis/inflow.js';
+import { inflowClassifier, unsplitIncomeKind, wordedAs, type InflowKind } from '../../analysis/inflow.js';
 import { deleteSlip, getSlip, listSlips, putSlip, slipId, type IncomeSlip } from '../../facts/income-slips.js';
 import { localDate } from '../../ingest/dates.js';
 import { maskLongNumbers } from '../../ingest/mask.js';
@@ -118,7 +118,7 @@ export const getIncomeAndTaxSummaryTool = defineTool({
   description:
     'Returns one calendar year of income and tax. `slips`: gross pay and the tax, CPP and EI deducted, from recorded T4s and ' +
     'pay stubs. `received`: money deposited, by kind and payer: pay (after deductions), benefits, other income, interest, ' +
-    'and income of no stated type; `received_total_cents` is their sum. `not_income`: money in left out of that sum ' +
+    'and income of no stated type (filed under Income itself, with bank wording that does not say pay or benefits); `received_total_cents` is their sum. `not_income`: money in left out of that sum ' +
     '(refunds, rewards, transfers, deposits with no category). `taxes`: deducted from pay, paid to and refunded by CRA ' +
     'through the bank, and property tax, all as positive amounts. Gross pay and deposited pay are the same money: never add ' +
     'them. `worded_as_another_category` lists rows whose bank wording says tax or rewards but which are filed elsewhere, so ' +
@@ -142,7 +142,11 @@ export const getIncomeAndTaxSummaryTool = defineTool({
          FROM transactions WHERE txn_date BETWEEN ? AND ? ORDER BY txn_date, id`,
       )
       .all(from, yearEnd) as Row[];
-    const kindOf = inflowClassifier(ctx.db);
+    const byCategory = inflowClassifier(ctx.db);
+    const kindOfRow = (r: Row): InflowKind => {
+      const kind = byCategory(r.category);
+      return kind === 'income_unsplit' ? unsplitIncomeKind(r.raw_description) : kind;
+    };
     const redact = redactor(ctx, a.include_sensitive_detail);
 
     const byPayer = (list: readonly Row[]): { total_cents: number; txn_count: number; payers: PayerTotal[]; payers_not_listed: number } => {
@@ -163,7 +167,7 @@ export const getIncomeAndTaxSummaryTool = defineTool({
     const total = (list: readonly Row[]): number => sumCents(list.map((r) => r.amount_cents));
 
     const own = rows.filter((r) => r.is_transfer === 0);
-    const of = (kind: InflowKind): Row[] => own.filter((r) => kindOf(r.category) === kind);
+    const of = (kind: InflowKind): Row[] => own.filter((r) => kindOfRow(r) === kind);
     const moneyIn = (list: readonly Row[]): Row[] => list.filter((r) => r.amount_cents > 0);
 
     // A negative row in an income category reverses a deposit, so those net. Interest paid is a cost, not negative income.
@@ -192,7 +196,7 @@ export const getIncomeAndTaxSummaryTool = defineTool({
       if (as === null || r.category === as) return false;
       const shown = redact(r.category);
       if (shown.redacted && !redact.redactAll) return false; // a health row: its wording is withheld
-      const kind = kindOf(r.category);
+      const kind = kindOfRow(r);
       return as === 'Income Tax' ? !isPropertyTax(r) : ['pay', 'benefits', 'other_income', 'income_unsplit'].includes(kind);
     });
 

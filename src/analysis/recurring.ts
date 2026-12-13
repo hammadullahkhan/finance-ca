@@ -4,7 +4,9 @@
  * Groups money-out rows by merchant, then looks for a regular interval:
  *   1. the whole merchant group as one series, allowing price changes
  *      ("runs" of similar amounts, each run but the last at least two long);
- *   2. otherwise, each cluster of similar amounts on its own (Amazon Prime
+ *   2. otherwise, as one series whose amount varies (electricity), when its
+ *      dates alone are regular enough to say so;
+ *   3. otherwise, each cluster of similar amounts on its own (Amazon Prime
  *      inside a stream of irregular Amazon purchases).
  *
  * "Active" is judged against the last date the account has data for, never
@@ -12,6 +14,7 @@
  */
 import { cleanDescription } from '../categorize/merchants.js';
 import { addMonths, daysBetween } from '../ingest/dates.js';
+import { prorate, sumCents } from '../money.js';
 import type { DB } from '../store/db.js';
 import type { Clock } from '../store/db.js';
 import { sha256 } from '../ingest/natural-key.js';
@@ -48,6 +51,16 @@ export const CADENCES: readonly CadenceRange[] = [
 export const AMOUNT_TOLERANCE = 0.03;
 /** Share of intervals that must fit the cadence (one missed or late charge is tolerated). */
 const REGULAR_SHARE = 2 / 3;
+/**
+ * Amounts that vary say nothing, so the dates must say it all: at least this many charges, monthly or rarer, and every
+ * interval fitting. The range is this many days wider each way: a bill is due so long after a meter reading, not on a date.
+ */
+const VARYING_MIN_CHARGES = 4;
+const VARYING_SLACK_DAYS = 3;
+/** A charge "on the same day of the month" may move this far around weekends and holidays. */
+const SAME_DAY_SLACK = 3;
+/** Cents by which one price can differ between bills: a yearly amount split in twelve, tax rounding. */
+const PRICE_ROUNDING = 2;
 /** Overdue by more than this many cadences ⇒ appears_active = false. */
 const OVERDUE_CADENCES = 1.5;
 
@@ -76,6 +89,10 @@ export interface RecurringSeries {
   /** Days from last_seen to the last date the account has data for. */
   days_since_last_seen: number;
   annualized_cost_cents: number;
+  /** A regular bill with a different amount each time: the typical amount is the median, the yearly cost the average. */
+  amount_varies: boolean;
+  /** Ended as a series, yet the same merchant charged again afterwards, at another price or interval. */
+  later_charges: { txn_count: number; last_date: string; last_amount_cents: number } | null;
   member_ids: string[];
 }
 
@@ -87,7 +104,7 @@ const median = (xs: readonly number[]): number => {
 
 const similar = (a: number, b: number): boolean => Math.abs(a - b) <= AMOUNT_TOLERANCE * Math.max(Math.abs(a), Math.abs(b));
 
-function cadenceOf(txns: readonly RecurringTxn[], holes: ReadonlyMap<string, readonly Days[]>): CadenceRange | undefined {
+function cadenceOf(txns: readonly RecurringTxn[], holes: ReadonlyMap<string, readonly Days[]>, varying = false): CadenceRange | undefined {
   const gaps: number[] = [];
   /** Gaps with a missing statement inside: charges made there are not seen, so their length is not the interval. */
   const unsure: number[] = [];
@@ -98,7 +115,7 @@ function cadenceOf(txns: readonly RecurringTxn[], holes: ReadonlyMap<string, rea
     const hidden = [a.account_id, b.account_id].some((id) => holes.get(id)?.some((h) => h.from > a.txn_date && h.to < b.txn_date));
     (hidden ? unsure : gaps).push(daysBetween(a.txn_date, b.txn_date));
   }
-  if (gaps.length === 0) return undefined;
+  if (gaps.length < (varying ? VARYING_MIN_CHARGES - 1 : 1)) return undefined;
   const m = median(gaps);
   let c = CADENCES.find((k) => m >= k.min && m <= k.max);
   if (!c) return undefined;
@@ -108,12 +125,31 @@ function cadenceOf(txns: readonly RecurringTxn[], holes: ReadonlyMap<string, rea
   }
   // One short gap beside missing statements is two visits, not a habit: a weekly charge would show more of them.
   if (unsure.length > 0 && gaps.length < 2 && c.nominal <= SEMI_MONTHLY.nominal) return undefined;
-  const { min, max } = c;
+  if (varying && c.nominal < SEMI_MONTHLY.nominal * 2) return undefined;
+  const slack = varying ? VARYING_SLACK_DAYS : 0;
+  const min = c.min - slack;
+  const max = c.max + slack;
   // A missed charge doubles one gap; tolerate it, but not irregular spending.
   const fitting = gaps.filter((g) => (g >= min && g <= max) || (g >= 2 * min && g <= 2 * max)).length;
   // Across a missing statement, any whole number of intervals fits.
   const whole = unsure.filter((g) => Math.ceil(g / max) <= Math.floor(g / min)).length;
-  return (fitting + whole) / (gaps.length + unsure.length) >= REGULAR_SHARE ? c : undefined;
+  return (fitting + whole) / (gaps.length + unsure.length) >= (varying ? 1 : REGULAR_SHARE) ? c : undefined;
+}
+
+/**
+ * A few similar amounts among many other purchases at one shop can fall a month apart by chance (a tank of gas, a
+ * coffee order), and the more visits, the likelier. A subscription there also has one exact price, or one day of the month.
+ */
+function standsOut(cluster: readonly RecurringTxn[], chargeDays: number, c: CadenceRange): boolean {
+  if (cluster.length * 2 >= chargeDays) return true;
+  const typical = median(cluster.map((t) => t.amount_cents));
+  if (cluster.filter((t) => Math.abs(t.amount_cents - typical) <= PRICE_ROUNDING).length / cluster.length >= REGULAR_SHARE) return true;
+  const first = cluster[0];
+  if (!first || cluster.length < VARYING_MIN_CHARGES || c.nominal < SEMI_MONTHLY.nominal * 2) return false;
+  return cluster.every((t) => {
+    const months = Math.round(daysBetween(first.txn_date, t.txn_date) / (365 / 12));
+    return Math.abs(daysBetween(addMonths(first.txn_date, months), t.txn_date)) <= SAME_DAY_SLACK;
+  });
 }
 
 /** Consecutive runs of similar amounts. */
@@ -198,20 +234,23 @@ export function detectRecurring(txns: readonly RecurringTxn[], opts: DetectOptio
     const runs = runsOf(sorted);
     const wholeIsSeries = runs.every((r, i) => i === runs.length - 1 || r.length >= 2);
     const wholeCadence = wholeIsSeries ? cadenceOf(sorted, holes) : undefined;
-    const candidates: { members: RecurringTxn[]; runs: RecurringTxn[][]; c: CadenceRange }[] = [];
+    const candidates: { members: RecurringTxn[]; runs: RecurringTxn[][]; c: CadenceRange; varies?: boolean }[] = [];
     // Different prices on the same day, time after time, are separate charges (two policies, two phone lines).
     const several = days.filter((d) => d.some((t) => !similar(t.amount_cents, d[0]?.amount_cents ?? 0))).length >= opts.minOccurrences;
-    if (!wholeCadence || several) {
+    const varyingCadence = wholeCadence || several ? undefined : cadenceOf(sorted, holes, true);
+    if (varyingCadence) candidates.push({ members: sorted, runs: [sorted], c: varyingCadence, varies: true });
+    else if (!wholeCadence || several) {
       for (const group of clustersOf(days.flat())) {
         const cluster = onePerDay(byDay(group));
         if (cluster.length < opts.minOccurrences) continue;
         const c = cadenceOf(cluster, holes);
-        if (c) candidates.push({ members: cluster, runs: [cluster], c });
+        if (c && standsOut(cluster, days.length, c)) candidates.push({ members: cluster, runs: [cluster], c });
       }
     }
     if (wholeCadence && candidates.length === 0) candidates.push({ members: sorted, runs, c: wholeCadence });
 
-    for (const { members, runs: rs, c } of candidates) {
+    const inSeries = new Set(candidates.flatMap((k) => k.members.map((t) => t.id)));
+    for (const { members, runs: rs, c, varies = false } of candidates) {
       const first = members[0];
       const last = members[members.length - 1];
       const lastRun = rs[rs.length - 1];
@@ -224,6 +263,9 @@ export function detectRecurring(txns: readonly RecurringTxn[], opts: DetectOptio
       }));
       const end = opts.dataEnd.get(last.account_id) ?? last.txn_date;
       const since = daysBetween(last.txn_date, end);
+      const active = since <= OVERDUE_CADENCES * c.nominal;
+      const later = active ? [] : days.flat().filter((t) => t.txn_date > last.txn_date && !inSeries.has(t.id));
+      const latest = later[later.length - 1];
       // The most common category among members (user may have recategorized some).
       const cats = new Map<string, number>();
       for (const m of members) if (m.category) cats.set(m.category, (cats.get(m.category) ?? 0) + 1);
@@ -239,9 +281,11 @@ export function detectRecurring(txns: readonly RecurringTxn[], opts: DetectOptio
         first_seen: first.txn_date,
         last_seen: last.txn_date,
         amount_changes: changes,
-        appears_active: since <= OVERDUE_CADENCES * c.nominal,
+        appears_active: active,
         days_since_last_seen: since,
-        annualized_cost_cents: typical * c.perYear,
+        annualized_cost_cents: varies ? prorate(sumCents(members.map((t) => t.amount_cents)), c.perYear, members.length) : typical * c.perYear,
+        amount_varies: varies,
+        later_charges: latest ? { txn_count: later.length, last_date: latest.txn_date, last_amount_cents: latest.amount_cents } : null,
         member_ids: members.map((m) => m.id),
       });
     }

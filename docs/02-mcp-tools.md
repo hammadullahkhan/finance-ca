@@ -383,7 +383,7 @@ The general-purpose retrieval tool.
 | `from`, `to` | date | inclusive |
 | `account_ids` | string[] | omit for all |
 | `categories` | string[] | omit for all |
-| `merchant_contains` | string | substring of the normalized merchant or of the bank description, ignoring case and accents |
+| `merchant_contains` | string | substring of the normalized merchant or of the bank description, ignoring case and accents; with 6 or more letters and digits, punctuation and spaces too ("mcdonalds" finds McDonald's, "home depot" finds HOMEDEPOT). Rules (`set_category_rule`) do not ignore those |
 | `min_amount_cents`, `max_amount_cents` | int | on absolute value |
 | `direction` | `in`\|`out`\|`both` | default `both` |
 | `include_transfers` | bool | default `true` here (rows carry `is_transfer`); `false` in aggregates |
@@ -474,7 +474,8 @@ the latest transaction on file, not today. Money-out rows only.
       "typical_amount_cents": -2099,
       "first_seen": "2025-12-03", "last_seen": "2026-11-03",
       "amount_changes": [ { "date": "2026-06-03", "from_cents": -1899, "to_cents": -2099 } ],
-      "appears_active": true,
+      "amount_varies": false, "appears_active": true,
+      "days_since_last_seen": 12, "later_charges": null,
       "annualized_cost_cents": -25188 }
   ]
 }
@@ -491,7 +492,20 @@ missing statement inside it fits any cadence it is a whole multiple of, and
 never sets the cadence. `cadences_outside_window` lists the intervals the
 window is too short to show: by default `semi_annual` and `annual`.
 Amounts within 3% are the same price; different prices on the same day, at
-least `min_occurrences` times, are separate charges. The detected set (default parameters)
+least `min_occurrences` times, are separate charges.
+
+`amount_varies` marks a bill with a different amount each time (electricity),
+found by its dates alone: four or more charges, monthly or rarer, every interval
+fitting its range widened by 3 days each way. The typical amount is then the
+median, the yearly cost the average; `find_anomalies` still compares such a bill
+with its category. Similar amounts that make up less than half of a merchant's
+charge days can line up by chance (a tank of gas), so they count only at one
+exact price (2 cents either way, in two thirds of them) or, from four charges
+on, on one day of the month. `later_charges` (`txn_count`, `last_date`,
+`last_amount_cents`) is set when a series has ended yet its merchant charged
+again outside it, as instalments do when they restart at a new price.
+
+The detected set (default parameters)
 is stored after every write and drives `is_recurring` on transactions.
 
 ### `find_anomalies`
@@ -784,7 +798,8 @@ refused), `include_sensitive_detail?`
   income, income tax, CPP (both parts), EI and PPIP deducted, and what is left.
 - `received`: deposits by kind — `pay` (after deductions), `benefits`,
   `other_income`, `interest`, `income_of_no_stated_type` (filed under the parent
-  Income) — each with its total and payers (at most 25; `payers_not_listed`
+  Income, with bank wording that does not say pay or benefits; when it does, the
+  row counts there) — each with its total and payers (at most 25; `payers_not_listed`
   counts the rest). `received_total_cents` is their sum. Deposited pay and gross
   pay are the same money and are never added.
 - `not_income`: `refunds_and_rewards`, `purchase_refunds_cents`,

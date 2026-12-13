@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3';
 import { existsSync, mkdirSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
-import { foldText } from '../categorize/merchants.js';
+import { foldText, squashText } from '../categorize/merchants.js';
 import { MIGRATIONS } from './migrations.js';
 
 export type DB = Database.Database;
@@ -92,6 +92,7 @@ function openOrCreate(path: string): DB {
   db.pragma('foreign_keys = ON');
   // SQLite's own UPPER() knows only A to Z, so "Vidéotron" would never match a search for it.
   db.function('fold', { deterministic: true }, (s: unknown) => (typeof s === 'string' ? foldText(s) : null));
+  db.function('squash', { deterministic: true }, (s: unknown) => (typeof s === 'string' ? squashText(s) : null));
   if (path !== ':memory:') {
     try {
       enableWal(db);

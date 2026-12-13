@@ -1,6 +1,6 @@
 {
   "_about": "Canadian merchant alias table (doc 04 §5). Plain JSON so contributors can add merchants without touching code. `match` is compared against the cleaned, upper-cased bank description with startsWith; the longest match wins. `category` (optional) becomes a default categorization rule; user rules always win. `since` is the table version that added an entry (absent = 1): a user rule written against the name shown before then keeps matching.",
-  "version": 2,
+  "version": 3,
   "processor_prefixes": [
     "DEBIT CARD PURCHASE ",
     "POINT OF SALE PURCHASE ",
@@ -269,6 +269,12 @@
       "match": "UBEREATS",
       "merchant": "Uber Eats",
       "category": "Delivery"
+    },
+    {
+      "match": "UBER CANADA/UBEREATS",
+      "merchant": "Uber Eats",
+      "category": "Delivery",
+      "since": 3
     },
     {
       "match": "SKIPTHEDISHES",

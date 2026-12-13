@@ -60,8 +60,16 @@ const shipped = (id: string): RegExp => {
   if (!rule) throw new Error(`default rule ${id} is missing`);
   return new RegExp(rule.pattern, 'i');
 };
+const PAY_WORDING = shipped('d_kw_payroll');
+const BENEFIT_WORDING = shipped('d_kw_benefits');
 const TAX_WORDING = shipped('d_kw_income_tax');
 const REWARD_WORDING = shipped('d_kw_rewards');
+
+/** Income filed under "Income" itself has no stated type; when the bank's wording says pay or benefits, that is its type. */
+export function unsplitIncomeKind(description: string): InflowKind {
+  if (wordedAs(description) !== null) return 'income_unsplit';
+  return BENEFIT_WORDING.test(description) ? 'benefits' : PAY_WORDING.test(description) ? 'pay' : 'income_unsplit';
+}
 
 /** The category the shipped rules give this wording, for the two kinds often filed under Income by mistake. */
 export function wordedAs(description: string): 'Income Tax' | 'Refunds' | null {

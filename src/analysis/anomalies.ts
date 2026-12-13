@@ -124,11 +124,13 @@ export function findAnomalies(db: DB, opts: { from: string; to: string; sensitiv
 
   const series = detectRecurring(all, { minOccurrences: DEFAULT_MIN_OCCURRENCES, dataEnd: dataEndByAccount(db), holes: statementHoles(db) });
   const recurringIds = new Set(series.flatMap((s) => s.member_ids));
+  // A bill that varies has no usual price of its own to be judged by, so a high one is still compared with its category.
+  const pricedIds = new Set(series.flatMap((s) => (s.amount_varies ? [] : s.member_ids)));
   const medianCharge = median(all.map((t) => -t.amount_cents));
 
   for (const t of inRange) {
     const s = t.category === null ? undefined : catStats.get(t.category);
-    if (!s || s.logMad === 0 || -t.amount_cents < medianCharge || recurringIds.has(t.id)) continue;
+    if (!s || s.logMad === 0 || -t.amount_cents < medianCharge || pricedIds.has(t.id)) continue;
     const z = (MAD_SCALE * (Math.log(-t.amount_cents) - s.logMedian)) / s.logMad;
     if (z >= th.z) out.push({ txn: t, reason: 'amount_outlier_for_category', z_score: round2(z), category_median_cents: -s.median, detail: {} });
   }

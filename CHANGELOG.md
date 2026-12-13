@@ -38,6 +38,11 @@ First public version. Local only: no network access at runtime.
   payment is found as recurring and as one bill
 - find_anomalies no longer flags everyday small purchases, two branches of a chain, or a recurring charge at its usual price
 - annualized_cost_cents is null for a recurring charge that has ended
+- get_recurring_charges finds regular bills whose amount changes (electricity, gas: amount_varies), no longer reports
+  chance look-alikes at shops visited often, and says when a merchant kept charging after a series ended (later_charges)
+- query_transactions: merchant_contains ignores punctuation and spaces ("mcdonalds" found nothing before)
+- get_income_and_tax_summary counts pay and benefits filed under Income itself as pay and benefits
+- "UBER CANADA/UBEREATS" is Uber Eats (Delivery), not a ride
 - Shop names of purchases filed under Health itself, or under a sub-category added to it, are hidden like those of its
   four built-in sub-categories (they were shown)
 - Built-in Insurance and Loan Payment categories (under Financial, counted in get_bills) with rules for common wording; a
