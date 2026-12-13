@@ -254,6 +254,9 @@ Pipeline:
 2. Strip trailing store numbers — `#\d+`
 3. Strip trailing `CITY PROV` where PROV is a Canadian province code
 4. Strip transaction reference noise — trailing alphanumeric blobs
+   Codes a bank changes on every payment are dropped too: a masked reference
+   glued to the front (`…0412RBC PYT MTG`), a transfer code (`AB123 TFR-TO C/C`),
+   an e-transfer code (`E-TFR ***aB1`). Otherwise each payment is a new payee.
 5. Look up a curated **Canadian merchant alias table** (ships with the repo —
    this is a genuinely valuable community asset)
 6. Title-case the remainder
@@ -273,6 +276,10 @@ payment to someone else and is deliberately not a transfer. Cleaning folds
 accents (CAFÉ → CAFE), so a merchant printed both ways is one merchant; an
 alias can give the accented display name. Merchant rules and the merchant
 filter fold their text the same way, so "Café" finds "Cafe Depot".
+
+Stored names are re-derived at the next start whenever the table or the
+normalizer changes. An entry added later carries `since` (the table version), and
+a user rule written against the name shown before it still matches.
 
 The health keywords (pharmacy, dental, vision, practitioners; English and
 Quebec French) lean wide on purpose: a health charge they miss is shown with

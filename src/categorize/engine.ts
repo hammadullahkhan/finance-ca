@@ -5,7 +5,7 @@
  */
 import type { Clock, DB } from '../store/db.js';
 import { DEFAULT_RULES, USER_RULE_PRIORITY } from './default-rules.js';
-import { foldText, normalizeMerchant } from './merchants.js';
+import { formerName, foldText, normalizeMerchant } from './merchants.js';
 import { linearMatcher } from './safe-regex.js';
 import { logError } from '../log.js';
 import { sha256 } from '../ingest/natural-key.js';
@@ -38,8 +38,12 @@ interface RuleRow {
 }
 
 interface CompiledRule extends RuleRow {
-  /** `folded`: foldText(merchant ?? raw), computed once per description rather than once per rule. */
-  test: (merchant: string | null, raw: string, folded: string) => boolean;
+  /**
+   * `folded`: foldText(merchant ?? raw). `former`: the name before a later alias table renamed the merchant, if it
+   * did. A user's merchant rule matches either, so it keeps working when a new version learns a better name.
+   * Both are computed once per description rather than once per rule.
+   */
+  test: (merchant: string | null, raw: string, folded: string, former: string | null) => boolean;
 }
 
 export class RuleError extends Error {
@@ -48,11 +52,12 @@ export class RuleError extends Error {
 
 export function compileRule(r: RuleRow): CompiledRule {
   const p = foldText(r.pattern);
+  const user = r.is_user_defined !== 0;
   switch (r.match_type) {
     case 'merchant_exact':
-      return { ...r, test: (m, _raw, folded) => m !== null && folded === p };
+      return { ...r, test: (m, _raw, folded, former) => m !== null && (folded === p || (user && former === p)) };
     case 'merchant_contains':
-      return { ...r, test: (_m, _raw, folded) => folded.includes(p) };
+      return { ...r, test: (_m, _raw, folded, former) => folded.includes(p) || (user && former !== null && former.includes(p)) };
     case 'description_regex': {
       // The shipped defaults are our own fixed patterns (literal alternations, no nested
       // quantifiers), so they use the faster backtracking engine; only patterns from
@@ -99,7 +104,8 @@ export class Categorizer {
   categorize(raw: string): Enrichment {
     const merchant = normalizeMerchant(raw);
     const folded = foldText(merchant ?? raw);
-    const rule = this.rules.find((r) => r.test(merchant, raw, folded));
+    const former = formerName(raw);
+    const rule = this.rules.find((r) => r.test(merchant, raw, folded, former));
     if (!rule) return { ...NO_ENRICHMENT, merchant };
     const transfer = this.transferCategories.has(rule.category);
     return {

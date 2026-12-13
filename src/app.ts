@@ -1,5 +1,6 @@
 import { refreshRecurring } from './analysis/recurring.js';
 import { seedDefaultRules } from './categorize/engine.js';
+import { MERCHANT_FINGERPRINT } from './categorize/merchants.js';
 import { recategorizeAll } from './categorize/recategorize.js';
 import { detectTransfers } from './categorize/transfers.js';
 import { loadConfig } from './config.js';
@@ -18,10 +19,13 @@ export function createApp(home: string, opts: { clock?: Clock; dbPath?: string; 
   // does: categories, transfer pairs (which need a transfer category) and recurring charges (which
   // store their rows' category). So a health charge stored before its rule existed is redacted
   // everywhere without the user running recategorize.
-  if (seedDefaultRules(db, clock)) {
+  // The same goes for merchant names when the alias table or the normalizer changes.
+  const merchantsChanged = db.prepare(`SELECT value FROM schema_meta WHERE key = 'merchant_fingerprint'`).pluck().get() !== MERCHANT_FINGERPRINT;
+  if (seedDefaultRules(db, clock) || merchantsChanged) {
     recategorizeAll(db, { dryRun: false });
     detectTransfers(db);
     refreshRecurring(db, clock);
+    db.prepare(`INSERT INTO schema_meta (key, value) VALUES ('merchant_fingerprint', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(MERCHANT_FINGERPRINT);
   }
   applySensitiveCategories(db, config.settings.sensitive_categories);
   const rules = loadRules(opts.rulesDir);

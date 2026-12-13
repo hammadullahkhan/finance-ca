@@ -31,6 +31,14 @@ First public version. Local only: no network access at runtime.
 - Blank rows no longer stop a file being recognized; a TD card export with ISO dates is no longer
   mistaken for a CIBC card export
 - A category filter naming a sensitive sub-category needs include_sensitive_detail
+- Health spending is one row in get_spending_summary, not one unexplained "Health" row per hidden sub-category;
+  list_potential_deductions counts all of Health as medical
+- Reference codes that change on every payment are no longer part of the payee, so a monthly mortgage
+  payment is found as recurring and as one bill
+- find_anomalies no longer flags everyday small purchases, two branches of a chain, or a recurring charge at its usual price
+- annualized_cost_cents is null for a recurring charge that has ended
+- get_net_worth and get_coverage_gaps list accounts_not_on_file: loans, mortgages, cards and investments paid but not stored
+- About 90 more Canadian chains recognized; rules written against their old names keep working
 - Months that have not happened are no longer reported as missing; get_net_worth refuses a future as_of
 - A replacement statement whose dates do not overlap the batch it replaces is refused
 - A new category name holding an account number is refused

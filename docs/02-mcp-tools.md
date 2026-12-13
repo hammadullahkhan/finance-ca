@@ -270,6 +270,15 @@ closing balance. Both months can be "covered" while transactions between the
 files are missing; a batch whose first day lies inside another batch is not
 compared (it was deduplicated against it). `ingest_statement` adds a
 `balance_break` warning when the new file breaks with a neighbour.
+
+`accounts_not_on_file`: card payments, transfers, investments, loan and
+mortgage payments of the 12 months to `to` (default today) with no matching row
+in another stored account, grouped by wording: `kind` (`card_payment` |
+`transfer` | `investment` | `loan` | `mortgage`), `description`,
+`money_out_cents`, `money_in_cents`, `txn_count`, `first_date`, `last_date`.
+Purchases on a card that is not stored are in no spending total, and a loan
+that is not stored is in no net worth. E-transfers are left out (usually
+another person), as are transfers naming an account that is on file.
 ```json
 { "gaps": [ { "account_id": "td-visa-4417", "missing_months": ["2026-03","2026-04"] } ],
   "balance_breaks": [ { "account_id": "td-chequing", "earlier_batch_id": "b_…", "later_batch_id": "b_…",
@@ -372,7 +381,7 @@ the latest transaction on file, not today. Money-out rows only.
 
 `appears_active` is `false` when the expected next occurrence is more than
 1.5 cadences overdue, measured to the last date the account has data for
-(returned as `days_since_last_seen`). Cadence ranges in days: weekly 6–8,
+(returned as `days_since_last_seen`); `annualized_cost_cents` is then `null`. Cadence ranges in days: weekly 6–8,
 biweekly 13–16, monthly 27–33, quarterly 85–95, annual 355–375; at least
 two thirds of intervals must fit (a single missed charge counts as fitting).
 Amounts within 3% are the same price. The detected set (default parameters)
@@ -388,10 +397,13 @@ the user's own history.
 where `reason` ∈ `amount_outlier_for_category` | `new_merchant_large_amount` |
 `possible_duplicate_charge` | `recurring_amount_jump`, plus a `detail` object
 (percentile and cutoff, duplicate-of id, or the price change). Thresholds by
-`sensitivity` (low / medium / high): robust z ≥ 5 / 3.5 / 2.5, and a new
+`sensitivity` (low / medium / high): robust z (on the logarithm of the amount,
+since spending is skewed) ≥ 5 / 3.5 / 2.5, and a new
 merchant above the 99th / 95th / 90th percentile of earlier charges. A
-statistic needs at least 5 past rows. Duplicates: same account, merchant and
-amount within one day.
+statistic needs at least 5 past rows. A charge below the user's median charge,
+or one in a recurring series, is never a category outlier. Duplicates: same
+account, bank text and amount within one day, unless that charge is a habit
+(seen on 5 or more days and not a recurring bill).
 
 ### `get_cash_flow`
 **Input:** `from`, `to`, `granularity` ∈ `month`|`quarter`|`year`, `account_ids?` (omit for all accounts), `include_transfers` (default `false`)
@@ -611,6 +623,9 @@ to the relevant CRA line number.
 It returns *data and line numbers*, not "you should claim this." Eligibility
 is a question for the model and ultimately for an accountant.
 
+Medical covers the whole Health group, including rows filed under Health itself
+or a sub-category the user added (counted, but its name is not listed).
+
 **Input:** `tax_year?` (defaults to the previous calendar year). Transfers are
 always excluded.
 
@@ -700,6 +715,8 @@ balances are recorded figures and a later total would be a projection)
 listed explicitly so a missing account never silently deflates the total.
 Balances come from statements and from `balance_cents` stated with
 `upsert_account_facts`; `property_assessed_value_cents` counts as an asset.
+`accounts_not_on_file` (as in `get_coverage_gaps`, to `as_of`) names loans,
+mortgages, cards and investments paid but not stored, so not in the total.
 
 ---
 

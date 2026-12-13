@@ -5,13 +5,14 @@ import { createHarness } from './helpers/harness.js';
 describe('find_anomalies limit', () => {
   it('cuts to the newest flags and reports the total', async () => {
     const h = await createHarness();
-    // Six possible duplicate charges: same merchant and amount on the same day, on six days.
+    // Six possible duplicate charges: same merchant and amount on the same day, on six days (a different amount each
+    // day: the same amount on that many days would be a habit).
     const lines: string[] = [];
     let bal = 10000;
     for (let d = 1; d <= 6; d++) {
       for (let k = 0; k < 2; k++) {
-        bal -= 12.34;
-        lines.push(`11/${String(d).padStart(2, '0')}/2026,SAMPLE STORE,12.34,,${bal.toFixed(2)}`);
+        bal -= 12 + d;
+        lines.push(`11/${String(d).padStart(2, '0')}/2026,SAMPLE STORE,${(12 + d).toFixed(2)},,${bal.toFixed(2)}`);
       }
     }
     await h.call('ingest_statement', { path: h.putStatement('td.csv', lines.join('\n') + '\n'), bank: 'TD', format: 'chequing_csv' });

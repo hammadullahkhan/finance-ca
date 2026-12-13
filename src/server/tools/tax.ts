@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DEFAULT_CATEGORIES } from '../../categorize/default-categories.js';
 import { PROVINCES } from '../../config.js';
 import { roundRatio } from '../../money.js';
 import { rulesMeta } from '../../rules/loader.js';
@@ -74,6 +75,22 @@ export const estimateTaxTool = defineTool({
   },
 });
 
+/**
+ * A deduction that names every default sub-category of a group (medical: all of Health) covers the group, so rows filed
+ * under the parent itself, or under a sub-category the user added, count too.
+ */
+function withWholeGroups(categories: readonly string[], stored: readonly { name: string; parent: string | null }[]): string[] {
+  const out = new Set(categories);
+  for (const parent of new Set(DEFAULT_CATEGORIES.map((c) => c.parent))) {
+    if (parent === null) continue;
+    const leaves = DEFAULT_CATEGORIES.filter((c) => c.parent === parent);
+    if (leaves.length < 2 || !leaves.every((c) => categories.includes(c.name))) continue;
+    out.add(parent);
+    for (const c of stored) if (c.parent === parent) out.add(c.name);
+  }
+  return [...out];
+}
+
 export const listPotentialDeductionsTool = defineTool({
   name: 'list_potential_deductions',
   description:
@@ -91,13 +108,16 @@ export const listPotentialDeductionsTool = defineTool({
       `SELECT COALESCE(SUM(amount_cents), 0) AS total, COUNT(*) AS n FROM transactions
        WHERE txn_date BETWEEN ? AND ? AND is_transfer = 0 AND category IN (SELECT value FROM json_each(?))`,
     );
+    const stored = ctx.db.prepare(`SELECT name, parent FROM categories`).all() as { name: string; parent: string | null }[];
     const items = (data?.deductions ?? [])
       .map((d) => {
-        const r = sum.get(from, to, JSON.stringify(d.categories)) as { total: number; n: number };
+        const counted = withWholeGroups(d.categories, stored);
+        const r = sum.get(from, to, JSON.stringify(counted)) as { total: number; n: number };
         return {
           key: d.key,
           description: d.description,
-          categories: d.categories,
+          // The group is named; a health sub-category the user added is counted but not named (it can say what for).
+          categories: counted.filter((c) => d.categories.includes(c) || stored.some((s) => s.name === c && s.parent === null)),
           total_cents: -r.total,
           total_display: display(-r.total),
           txn_count: r.n,

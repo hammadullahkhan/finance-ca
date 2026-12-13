@@ -36,6 +36,9 @@ const KEYWORDS: readonly [string, string, string][] = [
   // Payments to (and refunds from) CRA and Revenu Québec: instalments, balances owing. Not "GOVERNMENT OF
   // CANADA", which also pays benefits.
   ['kw_income_tax', '\\bCRA (TAX|PAYMENT|INSTAL)|\\bPAY TO:? CRA\\b|(^|\\b(CANADA|CRA|INCOME) )TAX REFUND\\b|\\bREMBOURSEMENT D.IMP[OÔ]TS?\\b|\\bCANADA REVENUE AGENCY\\b|\\bRECEIVER GENERAL\\b|\\bREVENU QU[EÉ]BEC\\b|\\bTAX INSTAL?LMENT|\\bACOMPTES? PROVISIONNELS?\\b', 'Income Tax'],
+  // Stations and franchises print the owner or street first ("MAIN ST ESSO", "SAM'S NO FRILLS"), which the alias table, matching from the start, misses.
+  ['kw_fuel', '\\bESSO\\b|\\bPETRO[- ]?CANADA\\b|\\bULTRAMAR\\b', 'Fuel'],
+  ['kw_groceries', '\\bNO ?FRILLS\\b|\\bYOUR INDEPENDENT GROCER\\b|\\bVALU-?MART\\b', 'Groceries'],
   // Card rewards paid as a credit: a rebate, not income (and not a refund of one purchase).
   ['kw_rewards', '\\bREWARDS? REDEMPTION\\b|\\bCASH ?BACK (REWARDS?|CREDIT|REDEMPTION)\\b', 'Refunds'],
   // Health (sensitive: the merchant is withheld). A miss shows the merchant, so these lean wide;

@@ -1,6 +1,6 @@
 {
-  "_about": "Canadian merchant alias table (doc 04 §5). Plain JSON so contributors can add merchants without touching code. `match` is compared against the cleaned, upper-cased bank description with startsWith; the longest match wins. `category` (optional) becomes a default categorization rule; user rules always win.",
-  "version": 1,
+  "_about": "Canadian merchant alias table (doc 04 §5). Plain JSON so contributors can add merchants without touching code. `match` is compared against the cleaned, upper-cased bank description with startsWith; the longest match wins. `category` (optional) becomes a default categorization rule; user rules always win. `since` is the table version that added an entry (absent = 1): a user rule written against the name shown before then keeps matching.",
+  "version": 2,
   "processor_prefixes": [
     "DEBIT CARD PURCHASE ",
     "POINT OF SALE PURCHASE ",
@@ -22,7 +22,8 @@
     "INTERAC PURCHASE ",
     "VISA DEBIT PURCHASE ",
     "VISA DEBIT ",
-    "PURCHASE "
+    "PURCHASE ",
+    "TST-"
   ],
   "cities": [
     "TORONTO",
@@ -871,6 +872,576 @@
     {
       "match": "CIRCLE K",
       "merchant": "Circle K"
+    },
+    {
+      "match": "SUBWAY",
+      "merchant": "Subway",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "POPEYES",
+      "merchant": "Popeyes",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "KFC",
+      "merchant": "KFC",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "CHIPOTLE",
+      "merchant": "Chipotle",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "WENDY'S",
+      "merchant": "Wendy's",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "WENDYS",
+      "merchant": "Wendy's",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "MCDONALD",
+      "merchant": "McDonald's",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "DOMINO'S",
+      "merchant": "Domino's",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "DOMINOS",
+      "merchant": "Domino's",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "PIZZA PIZZA",
+      "merchant": "Pizza Pizza",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "PIZZA HUT",
+      "merchant": "Pizza Hut",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "BURGER KING",
+      "merchant": "Burger King",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "TACO BELL",
+      "merchant": "Taco Bell",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "NANDO'S",
+      "merchant": "Nando's",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "NANDOS",
+      "merchant": "Nando's",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "MARY BROWN'S",
+      "merchant": "Mary Brown's",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "MARY BROWNS",
+      "merchant": "Mary Brown's",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "OSMOW'S",
+      "merchant": "Osmow's",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "OSMOWS",
+      "merchant": "Osmow's",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "DAIRY QUEEN",
+      "merchant": "Dairy Queen",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "BASKIN ROBBINS",
+      "merchant": "Baskin Robbins",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "FIVE GUYS",
+      "merchant": "Five Guys",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "BOSTON PIZZA",
+      "merchant": "Boston Pizza",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "JACK ASTOR'S",
+      "merchant": "Jack Astor's",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "MUCHO BURRITO",
+      "merchant": "Mucho Burrito",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "FRESHII",
+      "merchant": "Freshii",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "ST-HUBERT",
+      "merchant": "St-Hubert",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "DENNY'S",
+      "merchant": "Denny's",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "PANERA BREAD",
+      "merchant": "Panera Bread",
+      "category": "Dining",
+      "since": 2
+    },
+    {
+      "match": "SUNOCO",
+      "merchant": "Sunoco",
+      "category": "Fuel",
+      "since": 2
+    },
+    {
+      "match": "MOBIL",
+      "merchant": "Mobil",
+      "category": "Fuel",
+      "since": 2
+    },
+    {
+      "match": "SHEIN",
+      "merchant": "Shein",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "TEMU",
+      "merchant": "Temu",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "ALIEXPRESS",
+      "merchant": "AliExpress",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "ETSY",
+      "merchant": "Etsy",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "EBAY",
+      "merchant": "eBay",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "MARK'S",
+      "merchant": "Mark's",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "SHOE COMPANY",
+      "merchant": "The Shoe Company",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "THE SHOE COMPANY",
+      "merchant": "The Shoe Company",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "DESIGNER BRAND SHOES",
+      "merchant": "DSW",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "DSW",
+      "merchant": "DSW",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "H&M",
+      "merchant": "H&M",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "ZARA",
+      "merchant": "Zara",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "UNIQLO",
+      "merchant": "Uniqlo",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "OLD NAVY",
+      "merchant": "Old Navy",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "GIANT TIGER",
+      "merchant": "Giant Tiger",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "DOLLAR TREE",
+      "merchant": "Dollar Tree",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "MICHAELS",
+      "merchant": "Michaels",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "VALUE VILLAGE",
+      "merchant": "Value Village",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "LOVISA",
+      "merchant": "Lovisa",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "THE BRICK",
+      "merchant": "The Brick",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "LEON'S",
+      "merchant": "Leon's",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "STRUCTUBE",
+      "merchant": "Structube",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "WAYFAIR",
+      "merchant": "Wayfair",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "PRINCESS AUTO",
+      "merchant": "Princess Auto",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "BASS PRO",
+      "merchant": "Bass Pro Shops",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "CABELA'S",
+      "merchant": "Cabela's",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "DECATHLON",
+      "merchant": "Decathlon",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "LULULEMON",
+      "merchant": "Lululemon",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "KITCHEN STUFF PLUS",
+      "merchant": "Kitchen Stuff Plus",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "TOMMY HILFIGER",
+      "merchant": "Tommy Hilfiger",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "HOLLISTER",
+      "merchant": "Hollister",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "WM SUPERCENTER",
+      "merchant": "Walmart",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "WWW.CANADIANTIRE.CA",
+      "merchant": "Canadian Tire",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "APPLE.COM/CA",
+      "merchant": "Apple Store",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "SEPHORA",
+      "merchant": "Sephora",
+      "category": "Shopping",
+      "since": 2
+    },
+    {
+      "match": "BULK BARN",
+      "merchant": "Bulk Barn",
+      "category": "Groceries",
+      "since": 2
+    },
+    {
+      "match": "WHOLE FOODS",
+      "merchant": "Whole Foods",
+      "category": "Groceries",
+      "since": 2
+    },
+    {
+      "match": "VALU-MART",
+      "merchant": "Valu-mart",
+      "category": "Groceries",
+      "since": 2
+    },
+    {
+      "match": "YOUR INDEPENDENT GROCER",
+      "merchant": "Your Independent Grocer",
+      "category": "Groceries",
+      "since": 2
+    },
+    {
+      "match": "M&M FOOD MARKET",
+      "merchant": "M&M Food Market",
+      "category": "Groceries",
+      "since": 2
+    },
+    {
+      "match": "CRUNCHYROLL",
+      "merchant": "Crunchyroll",
+      "category": "Subscriptions",
+      "since": 2
+    },
+    {
+      "match": "ANTHROPIC",
+      "merchant": "Anthropic",
+      "category": "Subscriptions",
+      "since": 2
+    },
+    {
+      "match": "OPENAI",
+      "merchant": "OpenAI",
+      "category": "Subscriptions",
+      "since": 2
+    },
+    {
+      "match": "GODADDY",
+      "merchant": "GoDaddy",
+      "category": "Subscriptions",
+      "since": 2
+    },
+    {
+      "match": "ADOBE",
+      "merchant": "Adobe",
+      "category": "Subscriptions",
+      "since": 2
+    },
+    {
+      "match": "DROPBOX",
+      "merchant": "Dropbox",
+      "category": "Subscriptions",
+      "since": 2
+    },
+    {
+      "match": "AUDIBLE",
+      "merchant": "Audible",
+      "category": "Subscriptions",
+      "since": 2
+    },
+    {
+      "match": "PATREON",
+      "merchant": "Patreon",
+      "category": "Subscriptions",
+      "since": 2
+    },
+    {
+      "match": "CANADA'S WONDERLAND",
+      "merchant": "Canada's Wonderland",
+      "category": "Entertainment",
+      "since": 2
+    },
+    {
+      "match": "CA WONDERLAND",
+      "merchant": "Canada's Wonderland",
+      "category": "Entertainment",
+      "since": 2
+    },
+    {
+      "match": "PLAYDIUM",
+      "merchant": "Playdium",
+      "category": "Entertainment",
+      "since": 2
+    },
+    {
+      "match": "LANDMARK CINEMAS",
+      "merchant": "Landmark Cinemas",
+      "category": "Entertainment",
+      "since": 2
+    },
+    {
+      "match": "PLAYSTATION",
+      "merchant": "PlayStation",
+      "category": "Entertainment",
+      "since": 2
+    },
+    {
+      "match": "NINTENDO",
+      "merchant": "Nintendo",
+      "category": "Entertainment",
+      "since": 2
+    },
+    {
+      "match": "XBOX",
+      "merchant": "Xbox",
+      "category": "Entertainment",
+      "since": 2
+    },
+    {
+      "match": "HERTZ",
+      "merchant": "Hertz",
+      "category": "Travel",
+      "since": 2
+    },
+    {
+      "match": "AVIS",
+      "merchant": "Avis",
+      "category": "Travel",
+      "since": 2
+    },
+    {
+      "match": "BOOKING.COM",
+      "merchant": "Booking.com",
+      "category": "Travel",
+      "since": 2
+    },
+    {
+      "match": "HOTELS.COM",
+      "merchant": "Hotels.com",
+      "category": "Travel",
+      "since": 2
+    },
+    {
+      "match": "FLAIR AIR",
+      "merchant": "Flair Airlines",
+      "category": "Travel",
+      "since": 2
+    },
+    {
+      "match": "MARRIOTT",
+      "merchant": "Marriott",
+      "category": "Travel",
+      "since": 2
+    },
+    {
+      "match": "HILTON",
+      "merchant": "Hilton",
+      "category": "Travel",
+      "since": 2
+    },
+    {
+      "match": "TARGETPARK",
+      "merchant": "TargetPark",
+      "category": "Parking",
+      "since": 2
+    },
+    {
+      "match": "PRECISE PARKLINK",
+      "merchant": "Precise ParkLink",
+      "category": "Parking",
+      "since": 2
     }
   ]
 }

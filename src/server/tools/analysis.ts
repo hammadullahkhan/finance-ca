@@ -1,12 +1,14 @@
 import { z } from 'zod';
 import { inflowClassifier, REFUND_KINDS } from '../../analysis/inflow.js';
 import { findAnomalies } from '../../analysis/anomalies.js';
+import { movementsOffFile, type OffFileMovement } from '../../analysis/accounts-not-on-file.js';
 import { findBalanceBreaks } from '../../analysis/balance-breaks.js';
 import { findCoverageGaps, periodLabel } from '../../analysis/coverage.js';
 import { dataEndByAccount, detectRecurring, loadRecurringCandidates } from '../../analysis/recurring.js';
 import { addMonths, localDate } from '../../ingest/dates.js';
 import { roundRatio } from '../../money.js';
 import { getAccount } from '../../store/repositories/accounts.js';
+import type { AppContext } from '../context.js';
 import { defineTool, ToolError } from '../tool.js';
 import { addRange, balanceWarning, idInput, idListInput, coverageWarning, display, rangeInput, redactor, sensitiveInput, Where, noCoverageWarning } from './shared.js';
 
@@ -19,7 +21,7 @@ export const getRecurringChargesTool = defineTool({
   description:
     'Returns recurring charges (subscriptions, bills) detected from same-merchant, similar-amount, regular-interval ' +
     'money-out transactions: cadence (weekly/biweekly/monthly/quarterly/annual), occurrences, typical amount (from the ' +
-    'latest price), amount_changes over time, first/last seen, annualized cost (typical × occurrences per year), and ' +
+    'latest price), amount_changes over time, first/last seen, annualized cost (typical × occurrences per year; null once the charge appears to have ended), and ' +
     'appears_active — false when the next charge is more than 1.5 cadences overdue relative to the last date the ' +
     'account has data for. The lookback window ends at the latest transaction on file, not today.',
   inputSchema: {
@@ -52,8 +54,8 @@ export const getRecurringChargesTool = defineTool({
           amount_changes: s.amount_changes,
           appears_active: s.appears_active,
           days_since_last_seen: s.days_since_last_seen,
-          annualized_cost_cents: s.annualized_cost_cents,
-          annualized_cost_display: display(s.annualized_cost_cents),
+          annualized_cost_cents: s.appears_active ? s.annualized_cost_cents : null,
+          annualized_cost_display: s.appears_active ? display(s.annualized_cost_cents) : null,
           redacted: r.redacted,
         };
       }),
@@ -129,6 +131,11 @@ export const getCashFlowTool = defineTool({
   },
 });
 
+const offFile = (ctx: AppContext, to: string | undefined): OffFileMovement[] => {
+  const redact = redactor(ctx, false);
+  return movementsOffFile(ctx.db, to ?? localDate(ctx.clock()), (c) => redact(c).hideText);
+};
+
 export const getCoverageGapsTool = defineTool({
   name: 'get_coverage_gaps',
   description:
@@ -136,12 +143,15 @@ export const getCoverageGapsTool = defineTool({
     'first and last statement count; with them, months in that range outside the ingested statements are reported too. ' +
     'A total over a range with missing months covers less than the range. balance_breaks lists consecutive statements ' +
     'of one account whose balances do not chain (the later opening balance differs from the earlier closing balance): ' +
-    'transactions between them are missing, or one file is another account.',
+    'transactions between them are missing, or one file is another account. accounts_not_on_file lists card payments, ' +
+    'transfers, investments, loan and mortgage payments of the last 12 months whose other side is not stored: that ' +
+    'account’s purchases and balance are in no total.',
   inputSchema: {
     ...rangeInput,
     account_ids: idListInput.optional(),
   },
   handler: (ctx, a) => ({
+    accounts_not_on_file: offFile(ctx, a.to),
     gaps: findCoverageGaps(ctx.db, { today: localDate(ctx.clock()), from: a.from, to: a.to, accountIds: a.account_ids }),
     balance_breaks: findBalanceBreaks(ctx.db, { from: a.from, to: a.to, accountIds: a.account_ids }),
   }),

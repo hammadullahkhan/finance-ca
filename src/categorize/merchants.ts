@@ -8,12 +8,20 @@
  *   "TIM HORTONS #4821 BRAMPTON ON" → "Tim Hortons"
  *   "PAYPAL *NETFLIX"               → "Netflix"
  */
+import { sha256 } from '../ingest/natural-key.js';
 import aliasData from './merchant-aliases.json' with { type: 'json' };
+
+/** Raise when cleanDescription changes what it returns. */
+const NORMALIZER_VERSION = 2;
+/** Changes whenever stored merchants may be out of date: createApp then re-derives them. */
+export const MERCHANT_FINGERPRINT = sha256(`${String(NORMALIZER_VERSION)}|${JSON.stringify(aliasData)}`).slice(0, 16);
 
 export interface MerchantAlias {
   match: string;
   merchant: string;
   category?: string;
+  /** Table version that added the entry; absent for the first. */
+  since?: number;
 }
 
 const PROVINCES = ['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT'];
@@ -42,6 +50,12 @@ export function cleanDescription(raw: string): string {
       }
     }
   }
+  // 1b. Codes a bank changes on every payment, which would make each one a new payee: a reference glued to the front
+  // ("…0412RBC PYT MTG", masked), a transfer's code ("AB123 TFR-TO C/C") and an e-transfer's ("E-TFR ***aB1").
+  s = s
+    .replace(/^…\d{4}\s*(?=[A-Z])/, '')
+    .replace(/^[A-Z]{2}\d{3} (?=TFR-(?:TO|FR)\b)/, '')
+    .replace(/\b(E-?TFR|E-?TRANSFER) \*{3}[A-Z0-9]{3}\b/, (_m, kind: string) => kind);
   s = s.replace(/\*/g, ' ').replace(/\s+/g, ' ').trim();
 
   // 2. Store number: everything from "#123" on is location detail.
@@ -87,4 +101,13 @@ export function normalizeMerchant(raw: string): string | null {
   const cleaned = cleanDescription(raw);
   if (cleaned === '') return null;
   return findAlias(cleaned)?.merchant ?? titleCase(cleaned);
+}
+
+/**
+ * The name a merchant had before a later alias table renamed it, folded; null when it was never renamed.
+ * Only for later entries: "APPLE.COM/BILL" has always been "Apple", so a rule for "apple.com" must not start to match it.
+ */
+export function formerName(raw: string): string | null {
+  const cleaned = cleanDescription(raw);
+  return findAlias(cleaned)?.since === undefined ? null : cleaned;
 }

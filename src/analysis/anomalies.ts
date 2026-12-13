@@ -3,14 +3,23 @@
  * says which statistic tripped and by how much, against the user's own history.
  *
  *   amount_outlier_for_category — robust z-score (median / MAD) of the amount
- *                                  within its category
+ *                                  within its category, on a log scale: what
+ *                                  people spend is skewed, and on the plain
+ *                                  scale every larger restaurant bill trips it.
+ *                                  Never a charge below the user's median
+ *                                  charge, nor one in a recurring series (its
+ *                                  own price is usual; a rise is reported as
+ *                                  recurring_amount_jump)
  *   new_merchant_large_amount   — first-ever charge at a merchant, larger than
  *                                  a high percentile of all past charges
- *   possible_duplicate_charge   — same account, merchant and amount within a day
+ *   possible_duplicate_charge   — same account, bank text and amount within a day,
+ *                                  unless that exact charge is a habit (a daily
+ *                                  coffee): HABIT_DAYS days or more, not a bill
  *   recurring_amount_jump       — a recurring charge whose price went up
  */
 import { cleanDescription } from '../categorize/merchants.js';
 import { daysBetween } from '../ingest/dates.js';
+import { normalizeDescription } from '../ingest/natural-key.js';
 import type { DB } from '../store/db.js';
 import { AMOUNT_TOLERANCE, dataEndByAccount, detectRecurring, DEFAULT_MIN_OCCURRENCES, type RecurringTxn } from './recurring.js';
 
@@ -28,6 +37,11 @@ export const MIN_HISTORY = 5;
 /** Scales MAD to a standard deviation for normal data (Iglewicz & Hoaglin). */
 const MAD_SCALE = 0.6745;
 const DUPLICATE_WINDOW_DAYS = 1;
+/**
+ * The same charge on this many different days is a habit, so two in a row say nothing. Not when it is a recurring
+ * charge: a monthly bill also repeats, and charged twice is exactly what to flag.
+ */
+export const HABIT_DAYS = 5;
 
 export interface AnomalyTxn extends RecurringTxn {
   is_transfer: number;
@@ -40,6 +54,12 @@ export interface Anomaly {
   category_median_cents: number | null;
   detail: Record<string, unknown>;
 }
+
+const medianOf = (xs: readonly number[]): number => {
+  const s = [...xs].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 === 1 ? (s[mid] ?? 0) : ((s[mid - 1] ?? 0) + (s[mid] ?? 0)) / 2;
+};
 
 const median = (xs: readonly number[]): number => {
   const s = [...xs].sort((a, b) => a - b);
@@ -88,21 +108,27 @@ export function findAnomalies(db: DB, opts: { from: string; to: string; sensitiv
     if (xs) xs.push(-t.amount_cents);
     else byCategory.set(t.category, [-t.amount_cents]);
   }
-  const catStats = new Map<string, { median: number; mad: number }>();
+  const catStats = new Map<string, { median: number; logMedian: number; logMad: number }>();
   for (const [c, xs] of byCategory) {
     if (xs.length < MIN_HISTORY) continue;
     const m = median(xs);
-    catStats.set(c, { median: m, mad: median(xs.map((x) => Math.abs(x - m))) });
+    const logs = xs.map((x) => Math.log(x));
+    const logMedian = medianOf(logs);
+    catStats.set(c, { median: m, logMedian, logMad: medianOf(logs.map((x) => Math.abs(x - logMedian))) });
   }
   const categoryMedian = (c: string | null): number | null => {
     const s = c === null ? undefined : catStats.get(c);
     return s === undefined ? null : -s.median;
   };
 
+  const series = detectRecurring(all, { minOccurrences: DEFAULT_MIN_OCCURRENCES, dataEnd: dataEndByAccount(db) });
+  const recurringIds = new Set(series.flatMap((s) => s.member_ids));
+  const medianCharge = median(all.map((t) => -t.amount_cents));
+
   for (const t of inRange) {
     const s = t.category === null ? undefined : catStats.get(t.category);
-    if (!s || s.mad === 0) continue;
-    const z = (MAD_SCALE * (-t.amount_cents - s.median)) / s.mad;
+    if (!s || s.logMad === 0 || -t.amount_cents < medianCharge || recurringIds.has(t.id)) continue;
+    const z = (MAD_SCALE * (Math.log(-t.amount_cents) - s.logMedian)) / s.logMad;
     if (z >= th.z) out.push({ txn: t, reason: 'amount_outlier_for_category', z_score: round2(z), category_median_cents: -s.median, detail: {} });
   }
 
@@ -128,17 +154,21 @@ export function findAnomalies(db: DB, opts: { from: string; to: string; sensitiv
     }
   }
 
-  // Same account, merchant and amount within a day of an earlier charge. Grouped first, so each charge is
-  // compared only with charges that share its account, amount and merchant (groups keep `all` order).
+  // Same account, bank text and amount within a day of an earlier charge. Grouped first, so each charge is compared
+  // only with charges that share all three (groups keep `all` order). The text, not the merchant: two branches of a
+  // chain, or two orders with their own numbers, are two purchases.
+  const dupKey = (t: AnomalyTxn): string => JSON.stringify([t.account_id, t.amount_cents, normalizeDescription(t.raw_description)]);
   const groups = new Map<string, AnomalyTxn[]>();
   for (const t of all) {
-    const g = JSON.stringify([t.account_id, t.amount_cents, k(t)]);
+    const g = dupKey(t);
     const list = groups.get(g);
     if (list) list.push(t);
     else groups.set(g, [t]);
   }
   for (const t of inRange) {
-    const dup = (groups.get(JSON.stringify([t.account_id, t.amount_cents, k(t)])) ?? []).find(
+    const same = groups.get(dupKey(t)) ?? [];
+    if (new Set(same.map((x) => x.txn_date)).size >= HABIT_DAYS && !same.some((x) => recurringIds.has(x.id))) continue;
+    const dup = same.find(
       (x) =>
         x.id !== t.id &&
         (x.txn_date < t.txn_date || (x.txn_date === t.txn_date && x.id < t.id)) &&
@@ -156,7 +186,6 @@ export function findAnomalies(db: DB, opts: { from: string; to: string; sensitiv
   }
 
   // A recurring series whose price rose (beyond rounding noise) inside the range.
-  const series = detectRecurring(all, { minOccurrences: DEFAULT_MIN_OCCURRENCES, dataEnd: dataEndByAccount(db) });
   const byId = new Map(all.map((t) => [t.id, t]));
   for (const s of series) {
     for (const ch of s.amount_changes) {

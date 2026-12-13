@@ -228,7 +228,9 @@ export const getSpendingSummaryTool = defineTool({
     };
     const cols = keys[a.group_by];
     const select = cols.map(([name, expr]) => `${expr} AS ${name}`).join(', ');
-    const groupBy = cols.map(([name]) => name).join(', ');
+    // By position: a name such as `category` would mean the column t.category, not the shown (redacted) category, so
+    // each hidden health sub-category would come back as its own "Health" row.
+    const groupBy = cols.map((_c, i) => String(i + 1)).join(', ');
 
     const spendWhere = new Where();
     spendWhere.clauses.push(...w.clauses);
@@ -240,7 +242,7 @@ export const getSpendingSummaryTool = defineTool({
         `SELECT ${select}, SUM(t.amount_cents) AS total_cents, COUNT(*) AS txn_count
          ${TXN_FROM} ${spendWhere.toSql()}
          GROUP BY ${groupBy}
-         ORDER BY ${a.group_by.startsWith('month') ? 'month, ' : ''}ABS(SUM(t.amount_cents)) DESC, ${groupBy}`,
+         ORDER BY ${a.group_by.startsWith('month') ? '1, ' : ''}ABS(SUM(t.amount_cents)) DESC, ${groupBy}`,
       )
       .all(...spendWhere.params) as (Record<string, string> & { total_cents: number; txn_count: number })[];
 
