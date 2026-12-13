@@ -15,7 +15,7 @@ const isInside = (rel: string): boolean => rel !== '' && rel !== '..' && !rel.st
 
 export function resolveStatementPath(input: string, home: string, statementsDir: string): { abs: string; display: string } {
   const candidate = isAbsolute(input) ? input : resolve(home, input);
-  if (!existsSync(statementsDir)) throw new PathError(`statements directory does not exist: ${statementsDir}`);
+  if (!existsSync(statementsDir)) throw new PathError(`the statements folder (${relative(home, statementsDir).split(sep).join('/')}) does not exist in the data folder; the server log line "ready" shows which folder that is`);
   // A missing file outside the directory gets the same answer as an existing one,
   // so the error cannot be used to learn whether some other file exists.
   const outside = new PathError(`path is outside the statements directory: ${input}`);

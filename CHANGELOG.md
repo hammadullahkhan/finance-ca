@@ -39,6 +39,11 @@ First public version. Local only: no network access at runtime.
 - find_anomalies no longer flags everyday small purchases, two branches of a chain, or a recurring charge at its usual price
 - annualized_cost_cents is null for a recurring charge that has ended
 - set_category_rule can file a single transaction (match_type transaction_id): one e-transfer as rent, one gift at a grocer
+- Setup: a leading ~ in --home, CANADIAN_FINANCE_HOME and the settings paths means the home folder, and an unexpanded
+  %VARIABLE% is refused (both created a stray folder); settings.json may be saved with a byte order mark or as UTF-16;
+  an unknown sensitive_categories name lists the valid ones; the data-folder error names the right variable
+- list_pending_statements says when the inbox does not exist or is outside statements_dir (inbox_problem), and one locked
+  file no longer fails the whole list
 - The category filter "Uncategorized" matches uncategorized transactions (it returned nothing); merchant_contains ignores
   accents (Vidéotron) and also searches the bank description
 - get_spending_summary reports refunds_not_counted beside a money-out total; get_bills includes sub-categories added

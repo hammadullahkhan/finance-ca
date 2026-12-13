@@ -83,8 +83,10 @@ finance/
 ```
 
 The folder is chosen with `--home <dir>`, or the `CANADIAN_FINANCE_HOME`
-environment variable, or else the current directory. An unknown or misspelt
-option stops the server rather than falling back to the current directory.
+environment variable, or else the current directory. A leading `~` means your
+home folder; variables such as `%USERPROFILE%` are not expanded, so write the
+full path instead. An unknown or misspelt option stops the server rather than
+falling back to the current directory.
 `--help` and `--version` print and exit.
 
 When an upgrade changes the database layout, the server first copies the old

@@ -1,4 +1,5 @@
 import type { Clock, DB } from '../db.js';
+import { ConfigError } from '../../config.js';
 import { DEFAULT_CATEGORIES } from '../../categorize/default-categories.js';
 
 export interface CategoryRow {
@@ -29,18 +30,21 @@ export function seedDefaultCategories(db: DB, clock: Clock): void {
 
 /**
  * Applies the user's `sensitive_categories` setting (doc 06 §2.1). Every name
- * must be an existing category; unknown names throw rather than being ignored.
+ * must be an existing category, upper or lower case; unknown names throw rather
+ * than being ignored, since the merchants they were meant to hide would show.
  */
 export function applySensitiveCategories(db: DB, names: readonly string[]): void {
-  const known = new Set(listCategories(db).map((c) => c.name));
-  const unknown = names.filter((n) => !known.has(n));
+  const stored = listCategories(db).map((c) => c.name);
+  const known = new Map([...stored.map((n): [string, string] => [n.toLowerCase(), n]), ...stored.map((n): [string, string] => [n, n])]);
+  const unknown = names.filter((n) => !known.has(n) && !known.has(n.toLowerCase()));
   if (unknown.length > 0) {
-    throw new Error(`sensitive_categories names unknown categories: ${unknown.join(', ')}`);
+    throw new ConfigError(`config/settings.json: sensitive_categories names unknown categories: ${unknown.join(', ')}. The names are: ${stored.join(', ')}`);
   }
+  const exact = names.map((n) => known.get(n) ?? known.get(n.toLowerCase()) ?? n);
   db.transaction(() => {
     db.prepare(`UPDATE categories SET is_sensitive = 0`).run();
     const mark = db.prepare(`UPDATE categories SET is_sensitive = 1 WHERE name = ? OR parent = ?`);
-    for (const n of names) mark.run(n, n);
+    for (const n of exact) mark.run(n, n);
   }).immediate();
 }
 

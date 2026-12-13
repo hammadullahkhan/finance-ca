@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { isAbsolute, join, relative, sep } from 'node:path';
 import { z } from 'zod';
 import { IngestError, ingestStatement } from '../../ingest/pipeline.js';
 import { sha256 } from '../../ingest/natural-key.js';
@@ -105,6 +105,17 @@ export const getIngestReportTool = defineTool({
   },
 });
 
+/** Why the inbox may look empty, or hold files ingest_statement refuses: null when the folder is fine. */
+function inboxProblem(home: string, inbox: string, statementsDir: string): string | null {
+  // Relative to the data folder: the full path usually holds the user's name. The server's log has it.
+  const shown = relative(home, inbox).split(sep).join('/') || '.';
+  if (!existsSync(inbox)) return `the inbox folder ${shown} does not exist in the data folder, so an empty list means unknown, not up to date. The folder is missing, or --home names another data folder (the server's log line "ready" shows which)`;
+  if (!statSync(inbox).isDirectory()) return `the inbox ${shown} is not a folder`;
+  const rel = relative(statementsDir, inbox);
+  if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return 'inbox_dir is outside statements_dir in config/settings.json, so ingest_statement refuses its files';
+  return null;
+}
+
 /** File types a statement comes as. Others in the inbox (photos, documents) are counted, never read. */
 const STATEMENT_FILE = /\.(csv|ofx|qfx|qbo|pdf|txt)$/i;
 const MAX_DEPTH = 5; // not-a-figure: inbox folder nesting walked
@@ -128,21 +139,35 @@ export const listPendingStatementsTool = defineTool({
     'Lists files in the inbox directory that have not been ingested yet (compared by content hash, not name), with ' +
     'the bank and format detection thinks each one is and how confident it is. A file too large to be a statement is ' +
     'listed with too_large: true and not read. Only statement file types (csv, ofx, qfx, qbo, pdf, txt) are read; other ' +
-    'files are counted in other_files_count. At most `limit` are listed; truncated: true means pending_total is larger.',
+    'files are counted in other_files_count. inbox_problem, when not null, says why the folder cannot be relied on (it does ' +
+    'not exist, for one). A file that could not be opened is listed with unreadable: true. At most `limit` are listed; truncated: true means pending_total is larger.',
   inputSchema: {
     limit: z.number().int().min(1).max(1000).default(100), // not-a-figure: files listed per call
   },
   handler: (ctx, a) => {
-    const walked = walk(ctx.config.inboxDir);
+    const problem = inboxProblem(ctx.config.home, ctx.config.inboxDir, ctx.config.statementsDir);
+    const walked = existsSync(ctx.config.inboxDir) && statSync(ctx.config.inboxDir).isDirectory() ? walk(ctx.config.inboxDir) : [];
     const files = walked.filter((f) => STATEMENT_FILE.test(f));
     let already = 0;
-    const pending = files.flatMap((full) => {
-      const size = statSync(full).size;
+    const pending = files.flatMap((full): Record<string, unknown>[] => {
       const path = relative(ctx.config.home, full).split(sep).join('/');
+      // One file locked by another program, or removed meanwhile, must not hide the others.
+      const unreadable = [{ path, detected_bank: null, detected_type: null, detection_confidence: 0, size_bytes: null, too_large: false, unreadable: true }];
+      let size: number;
+      try {
+        size = statSync(full).size;
+      } catch {
+        return unreadable;
+      }
       if (size > MAX_STATEMENT_BYTES) {
         return [{ path, detected_bank: null, detected_type: null, detection_confidence: 0, size_bytes: size, too_large: true }];
       }
-      const bytes = readFileSync(full);
+      let bytes: Buffer;
+      try {
+        bytes = readFileSync(full);
+      } catch {
+        return unreadable;
+      }
       if (findBatchBySha(ctx.db, sha256(bytes))) {
         already++;
         return [];
@@ -160,6 +185,7 @@ export const listPendingStatementsTool = defineTool({
       ];
     });
     return {
+      inbox_problem: problem,
       pending: pending.slice(0, a.limit),
       pending_total: pending.length,
       truncated: pending.length > a.limit,

@@ -147,7 +147,15 @@ export async function ingestStatement(
   if (size > MAX_STATEMENT_BYTES) {
     throw new IngestError(`${basename(abs)} is ${size} bytes; files over ${MAX_STATEMENT_BYTES} bytes are not read (a statement export is far smaller)`);
   }
-  const bytes = readFileSync(abs);
+  let bytes: Buffer;
+  try {
+    bytes = readFileSync(abs);
+  } catch (err) {
+    const code = (err as { code?: unknown }).code;
+    throw new IngestError(
+      `${basename(abs)} could not be opened (${typeof code === 'string' ? code : 'read error'}): another program has it open, it is not downloaded yet (a cloud folder), or this user may not read it. Nothing was stored.`,
+    );
+  }
   const hash = sha256(bytes);
 
   // 1. Idempotency: the same bytes were ingested before.

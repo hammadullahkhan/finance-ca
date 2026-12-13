@@ -103,6 +103,7 @@ Lists files in the configured inbox directory that have not yet been ingested.
       "size_bytes": 184203,
       "too_large": false }
   ],
+  "inbox_problem": null,
   "pending_total": 1, "truncated": false,
   "already_ingested_count": 37,
   "other_files_count": 2, "walk_stopped_early": false
@@ -113,6 +114,11 @@ Only statement file types (`.csv .ofx .qfx .qbo .pdf .txt`) are read; other
 files are counted in `other_files_count`. Links are not followed, folders more
 than 5 levels deep are not walked, and the walk stops after 10,000 files
 (`walk_stopped_early`).
+
+`inbox_problem` says why an empty list may not mean "nothing new": the folder
+does not exist (a mistyped `--home`), or `inbox_dir` is outside
+`statements_dir`, where `ingest_statement` refuses files. A file that could not
+be opened (locked by another program) is listed with `unreadable: true`.
 
 A file over 50 MiB is listed with `too_large: true` and not read (nor hashed);
 `ingest_statement` refuses it. Real statement exports are kilobytes.

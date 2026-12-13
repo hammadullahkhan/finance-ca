@@ -60,7 +60,7 @@ describe('other storage failures', () => {
   ])('%s: a plain StorageError naming --home', (_label, make) => {
     const p = make(mkdtempSync(join(tmpdir(), 'mcf-open-')));
     expect(() => openDatabase(p)).toThrow(StorageError);
-    expect(() => openDatabase(p)).toThrow(/^cannot open the database at .* check --home \(or MCF_HOME\) and its permissions\.$/);
+    expect(() => openDatabase(p)).toThrow(/^cannot open the database at .* check --home \(or CANADIAN_FINANCE_HOME\) and its permissions\.$/);
   });
 
   it.each([

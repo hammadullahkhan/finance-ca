@@ -47,7 +47,7 @@ export function openDatabase(path: string): DB {
     if (typeof code === 'string' && (code.startsWith('SQLITE_CANTOPEN') || ['ENOTDIR', 'EACCES', 'EPERM', 'EROFS', 'EISDIR'].includes(code))) {
       throw new StorageError(
         `cannot open the database at ${path} (${err instanceof Error ? err.message : code}). The data folder must be a folder this ` +
-          'user can create and write files in: check --home (or MCF_HOME) and its permissions.',
+          'user can create and write files in: check --home (or CANADIAN_FINANCE_HOME) and its permissions.',
       );
     }
     throw err;

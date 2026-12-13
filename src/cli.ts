@@ -5,6 +5,7 @@
  */
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { expandHome } from './config.js';
 
 export const USAGE = `Usage: mcp-canadian-finance [--home <dir>]
 
@@ -35,5 +36,10 @@ export function parseCli(args: readonly string[], env: NodeJS.ProcessEnv, cwd: s
   if (values.help) return { kind: 'help' };
   if (values.version) return { kind: 'version' };
   if (values.home === '') return { kind: 'error', message: '--home needs a directory' };
-  return { kind: 'run', home: resolve(cwd, values.home ?? env['CANADIAN_FINANCE_HOME'] ?? cwd) };
+  const home = values.home ?? env['CANADIAN_FINANCE_HOME'] ?? cwd;
+  // "%USERPROFILE%\finance" or "$HOME/finance" in a client's config file reaches here as written: no shell expanded it.
+  if (/^(%\w+%|\$\w+|\$\{\w+\})/.test(home)) {
+    return { kind: 'error', message: `the data folder ${home} starts with a variable that was not expanded; write the full path (or start it with ~ for your home folder)` };
+  }
+  return { kind: 'run', home: resolve(cwd, expandHome(home)) };
 }
