@@ -4,6 +4,7 @@ import { findAnomaliesTool, getBalanceHistoryTool, getCashFlowTool, getCoverageG
 import { getUncategorizedTool, recategorizeTool, removeCategoryRuleTool, setCategoryRuleTool } from './categorization.js';
 import { getBillsTool } from './bills.js';
 import { upsertAccountFactsTool } from './facts.js';
+import { getIncomeAndTaxSummaryTool, recordIncomeSlipTool, removeIncomeSlipTool } from './income.js';
 import { getMortgageSummaryTool, projectMortgageTool } from './mortgage.js';
 import { getNetWorthTool } from './networth.js';
 import { estimateTaxTool, listPotentialDeductionsTool } from './tax.js';
@@ -42,8 +43,11 @@ const tools = [
   getRespStatusTool,
   estimateTaxTool,
   listPotentialDeductionsTool,
+  getIncomeAndTaxSummaryTool,
   // G. Facts the server cannot parse
   upsertAccountFactsTool,
+  recordIncomeSlipTool,
+  removeIncomeSlipTool,
   // H. Net worth
   getNetWorthTool,
 ];

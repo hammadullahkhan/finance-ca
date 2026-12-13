@@ -8,14 +8,14 @@ contract a major. Parser output changes also bump that parser's `version`.
 
 First public version. Local only: no network access at runtime.
 
-### Tools (24)
+### Tools (28)
 - Ingestion: `list_pending_statements`, `ingest_statement`, `get_ingest_report`
 - Accounts: `list_accounts`, `get_balance_history`, `get_coverage_gaps`
 - Spending: `query_transactions`, `get_spending_summary`, `get_recurring_charges`, `find_anomalies`, `get_cash_flow`
-- Categories: `list_categories`, `get_uncategorized`, `set_category_rule`, `recategorize`
+- Categories: `list_categories`, `get_uncategorized`, `set_category_rule`, `remove_category_rule`, `recategorize`
 - Home: `get_mortgage_summary`, `project_mortgage`, `get_bills`
-- Registered accounts and tax: `get_registered_room`, `get_resp_status`, `estimate_tax`, `list_potential_deductions`
-- Facts: `upsert_account_facts`
+- Registered accounts and tax: `get_registered_room`, `get_resp_status`, `estimate_tax`, `list_potential_deductions`, `get_income_and_tax_summary`
+- Facts: `upsert_account_facts`, `record_income_slip`, `remove_income_slip`
 - Overview: `get_net_worth`
 
 ### Statement formats

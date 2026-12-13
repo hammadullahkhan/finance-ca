@@ -21,7 +21,8 @@ implementation detail.
   both inclusive, both optional (open-ended if omitted).
 - **Outgoing money is negative, incoming is positive.** Always.
 - Every tool is **read-only except** `ingest_statement`, `set_category_rule`,
-  `recategorize`, and `upsert_account_facts`. Those four are the only writers.
+  `remove_category_rule`, `recategorize`, `upsert_account_facts`,
+  `record_income_slip`, and `remove_income_slip`. Those seven are the only writers.
 - Tool descriptions must state what the tool returns, **not** what the user
   should do with it.
 - **Transfers are excluded from spending by default.** Every aggregate tool
@@ -394,8 +395,13 @@ amount within one day.
 
 ### `get_cash_flow`
 **Input:** `from`, `to`, `granularity` ∈ `month`|`quarter`|`year`, `account_ids?` (omit for all accounts), `include_transfers` (default `false`)
-**Returns:** per period `{ inflow_cents, outflow_cents, net_cents, savings_rate }`
+**Returns:** per period `{ inflow_cents, refunds_cents, outflow_cents, net_cents, savings_rate }`
 where `savings_rate` is `net / inflow` — a computed ratio, not an opinion.
+Money in that gives back money spent is `refunds_cents`, not inflow: deposits in
+a spending category (a store return), in Income Tax, and in Refunds (card
+rewards). `net = inflow + refunds + outflow`. A category the user made outside
+Income counts as spending once any money has gone out under it; one that only
+ever received money is income. Uncategorized deposits stay in inflow.
 
 ---
 
@@ -610,7 +616,56 @@ always excluded.
 
 ---
 
+### `get_income_and_tax_summary`
+One calendar year of income and tax, from recorded slips and stored statements.
+
+**Input:** `tax_year?` (default the current year; a year not started is
+refused), `include_sensitive_detail?`
+
+**Returns:**
+- `slips` and `slip_totals` (`null` when none is recorded): gross employment
+  income, income tax, CPP (both parts), EI and PPIP deducted, and what is left.
+- `received`: deposits by kind — `pay` (after deductions), `benefits`,
+  `other_income`, `interest`, `income_of_no_stated_type` (filed under the parent
+  Income) — each with its total and payers (at most 25; `payers_not_listed`
+  counts the rest). `received_total_cents` is their sum. Deposited pay and gross
+  pay are the same money and are never added.
+- `not_income`: `refunds_and_rewards`, `purchase_refunds_cents`,
+  `deposits_with_no_category`, `transfers_in_cents`.
+- `taxes`, as positive amounts: `income_tax_deducted_from_pay_cents` (`null`, not
+  zero, without a slip), `income_tax_paid_to_cra_cents`,
+  `income_tax_refunded_cents`, `income_tax_net_cents` (deducted + paid −
+  refunded in the calendar year; `null` without a slip), `property_tax_cents`.
+  Dates are when money moved: a refund is usually for the year before.
+- `worded_as_another_category`: rows whose bank wording says tax (CRA, TAX
+  REFUND) or rewards but which are filed elsewhere. They count where they are
+  filed, since a user rule wins; this names them so the rule can be corrected.
+- `requires_user_input`: no slip for the year; more payer names than slips; a
+  pay stub older than the last pay deposit.
+
+Sales tax is not on a bank statement and is not reported.
+
 ## G. Facts the server cannot parse
+
+### `record_income_slip`
+The figures of one T4, or the year-to-date figures of one pay stub. A bank
+statement shows pay after deductions, so these can only come from the user.
+
+**Input:** `tax_year`, `payer` (a label), `kind` ∈ `t4`|`pay_stub`,
+`as_of_date` (pay stub only, required: the pay date), `employment_income_cents`
+(box 14), `income_tax_deducted_cents` (box 22), `cpp_cents?` (16, or QPP 17),
+`cpp2_cents?` (16A, or 17A), `ei_cents?` (18), `ppip_cents?` (55). Box numbers
+are from CRA guide RC4120 (retrieved 2026-12-12). Box 22 leaves out Quebec
+provincial tax, which is on the RL-1 slip and is not covered.
+
+**Returns:** `recorded` and `replaced` (the earlier figures, or `null`).
+One record per payer and tax year, case ignored. A T4 replaces a pay stub; a pay
+stub is refused over a T4 or a later pay stub. Deductions above the income are
+refused. A long number in `payer` is masked; there is no field for a SIN.
+
+### `remove_income_slip`
+**Input:** `tax_year`, `payer`
+**Returns:** `removed` (the figures, or `null`) and `remaining_payers`.
 
 ### `upsert_account_facts`
 The escape hatch for everything not in a statement: mortgage terms, CRA-reported
@@ -650,7 +705,7 @@ Balances come from statements and from `balance_cents` stated with
 
 ## Tool count discipline
 
-v1 has **25 tools** (sections A–H above). The ceiling is **30**: beyond
+v1 has **28 tools** (sections A–H above). The ceiling is **30**: beyond
 roughly that, tool selection accuracy degrades and descriptions start competing
 with each other. Prefer one tool with a good filter set over five narrow tools.
 Any new tool that would push the count past 30 must replace or merge an

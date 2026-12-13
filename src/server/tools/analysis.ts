@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { inflowClassifier, REFUND_KINDS } from '../../analysis/inflow.js';
 import { findAnomalies } from '../../analysis/anomalies.js';
 import { findBalanceBreaks } from '../../analysis/balance-breaks.js';
 import { findCoverageGaps, periodLabel } from '../../analysis/coverage.js';
@@ -64,8 +65,9 @@ export const getRecurringChargesTool = defineTool({
 export const getCashFlowTool = defineTool({
   name: 'get_cash_flow',
   description:
-    'Returns money in, money out and net per period (month, quarter or year), plus savings_rate = net / inflow as a ' +
-    'ratio (null when there was no inflow). Transfers between your own accounts are excluded by default, so paying ' +
+    'Returns money in, refunds, money out and net per period (month, quarter or year), plus savings_rate = net / inflow as a ' +
+    'ratio (null when there was no inflow). refunds_cents is money in that gives back money spent (store and tax refunds, ' +
+    'card rewards): part of net, not of inflow. Transfers between your own accounts are excluded by default, so paying ' +
     'the card from chequing is neither inflow nor outflow.',
   inputSchema: {
     ...rangeInput,
@@ -80,42 +82,48 @@ export const getCashFlowTool = defineTool({
     if (!a.include_transfers) w.add('t.is_transfer = 0');
     const rows = ctx.db
       .prepare(
-        `SELECT t.txn_date AS d,
+        `SELECT t.txn_date AS d, t.category, t.is_transfer,
                 SUM(CASE WHEN t.amount_cents > 0 THEN t.amount_cents ELSE 0 END) AS inflow,
                 SUM(CASE WHEN t.amount_cents < 0 THEN t.amount_cents ELSE 0 END) AS outflow,
                 COUNT(*) AS n
-         FROM transactions t ${w.toSql()} GROUP BY t.txn_date ORDER BY t.txn_date`,
+         FROM transactions t ${w.toSql()} GROUP BY t.txn_date, t.category, t.is_transfer ORDER BY t.txn_date`,
       )
-      .all(...w.params) as { d: string; inflow: number; outflow: number; n: number }[];
-    const periods = new Map<string, { inflow: number; outflow: number; n: number }>();
+      .all(...w.params) as { d: string; category: string | null; is_transfer: number; inflow: number; outflow: number; n: number }[];
+    const kindOf = inflowClassifier(ctx.db);
+    const periods = new Map<string, { inflow: number; refunds: number; outflow: number; n: number }>();
     for (const r of rows) {
       const k = periodLabel(r.d, a.granularity);
-      const p = periods.get(k) ?? { inflow: 0, outflow: 0, n: 0 };
-      p.inflow += r.inflow;
+      const p = periods.get(k) ?? { inflow: 0, refunds: 0, outflow: 0, n: 0 };
+      if (r.is_transfer === 0 && REFUND_KINDS.has(kindOf(r.category))) p.refunds += r.inflow;
+      else p.inflow += r.inflow;
       p.outflow += r.outflow;
       p.n += r.n;
       periods.set(k, p);
     }
-    const shape = (inflow: number, outflow: number): Record<string, unknown> => ({
+    const shape = (inflow: number, refunds: number, outflow: number): Record<string, unknown> => ({
       inflow_cents: inflow,
+      refunds_cents: refunds,
       outflow_cents: outflow,
-      net_cents: inflow + outflow,
+      net_cents: inflow + refunds + outflow,
       inflow_display: display(inflow),
+      refunds_display: display(refunds),
       outflow_display: display(outflow),
-      net_display: display(inflow + outflow),
-      savings_rate: inflow > 0 ? roundRatio((inflow + outflow) / inflow, 4) : null,
+      net_display: display(inflow + refunds + outflow),
+      savings_rate: inflow > 0 ? roundRatio((inflow + refunds + outflow) / inflow, 4) : null,
     });
     let tin = 0;
+    let tref = 0;
     let tout = 0;
     const out = [...periods.entries()].map(([period, p]) => {
       tin += p.inflow;
+      tref += p.refunds;
       tout += p.outflow;
-      return { period, ...shape(p.inflow, p.outflow), txn_count: p.n };
+      return { period, ...shape(p.inflow, p.refunds, p.outflow), txn_count: p.n };
     });
     return {
       granularity: a.granularity,
       periods: out,
-      total: shape(tin, tout),
+      total: shape(tin, tref, tout),
       coverage_warning: coverageWarning(ctx, a.from, a.to, a.account_ids),
     };
   },

@@ -291,4 +291,25 @@ ALTER TABLE balances_v5 RENAME TO balances;
       mask('ingest_batches', 'batch_id', 'source_path');
     },
   },
+  {
+    version: 7,
+    description: 'income_slips: T4 and pay stub figures (gross pay and deductions), which no bank statement shows',
+    sql: `
+CREATE TABLE income_slips (
+  slip_id                    TEXT PRIMARY KEY,
+  tax_year                   INTEGER NOT NULL,
+  payer                      TEXT NOT NULL,
+  kind                       TEXT NOT NULL CHECK (kind IN ('t4','pay_stub')),
+  covers_to                  TEXT NOT NULL,
+  employment_income_cents    INTEGER NOT NULL CHECK (employment_income_cents >= 0),
+  income_tax_deducted_cents  INTEGER NOT NULL CHECK (income_tax_deducted_cents >= 0),
+  cpp_cents                  INTEGER NOT NULL CHECK (cpp_cents >= 0),
+  cpp2_cents                 INTEGER NOT NULL CHECK (cpp2_cents >= 0),
+  ei_cents                   INTEGER NOT NULL CHECK (ei_cents >= 0),
+  ppip_cents                 INTEGER NOT NULL CHECK (ppip_cents >= 0),
+  updated_at                 TEXT NOT NULL,
+  ${DATE('covers_to')}
+) STRICT;
+`,
+  },
 ];

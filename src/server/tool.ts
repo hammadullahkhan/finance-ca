@@ -9,7 +9,7 @@ export interface ToolDef<Shape extends z.ZodRawShape = z.ZodRawShape> {
   name: string;
   description: string;
   inputSchema: Shape;
-  /** True for the four writer tools (doc 02 Conventions). */
+  /** True for the writer tools (doc 02 Conventions). */
   writes?: boolean;
   handler: (ctx: AppContext, args: z.infer<z.ZodObject<Shape>>) => unknown;
 }

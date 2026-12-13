@@ -35,7 +35,9 @@ const KEYWORDS: readonly [string, string, string][] = [
   ['kw_property_tax', '\\bPROPERTY TAX\\b|\\bPROP TAX\\b|\\bTAXES? MUNICIPALES?\\b|\\bTAXES? FONCI[EÈ]RES?\\b|\\bIMP[OÔ]TS? FONCIERS?\\b', 'Property Tax'],
   // Payments to (and refunds from) CRA and Revenu Québec: instalments, balances owing. Not "GOVERNMENT OF
   // CANADA", which also pays benefits.
-  ['kw_income_tax', '\\bCRA (TAX|PAYMENT|INSTAL)|\\bCANADA REVENUE AGENCY\\b|\\bRECEIVER GENERAL\\b|\\bREVENU QU[EÉ]BEC\\b|\\bTAX INSTAL?LMENT|\\bACOMPTES? PROVISIONNELS?\\b', 'Income Tax'],
+  ['kw_income_tax', '\\bCRA (TAX|PAYMENT|INSTAL)|\\bPAY TO:? CRA\\b|(^|\\b(CANADA|CRA|INCOME) )TAX REFUND\\b|\\bREMBOURSEMENT D.IMP[OÔ]TS?\\b|\\bCANADA REVENUE AGENCY\\b|\\bRECEIVER GENERAL\\b|\\bREVENU QU[EÉ]BEC\\b|\\bTAX INSTAL?LMENT|\\bACOMPTES? PROVISIONNELS?\\b', 'Income Tax'],
+  // Card rewards paid as a credit: a rebate, not income (and not a refund of one purchase).
+  ['kw_rewards', '\\bREWARDS? REDEMPTION\\b|\\bCASH ?BACK (REWARDS?|CREDIT|REDEMPTION)\\b', 'Refunds'],
   // Health (sensitive: the merchant is withheld). A miss shows the merchant, so these lean wide;
   // French forms included. A pattern never ends with \\b after an accented letter (\\b is ASCII-only).
   ['kw_pharmacy', '\\bPHARMAC(Y|IE|IST)\\b|\\bDRUG ?(STORE|MART)\\b|\\bAPOTHECARY\\b', 'Pharmacy'],

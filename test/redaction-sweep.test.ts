@@ -69,6 +69,8 @@ async function sweep(h: H, secret: RegExp): Promise<string[]> {
       estimate_tax: { tax_year: 2026, employment_income_cents: 3600000 },
       list_potential_deductions: { tax_year: 2026 },
       upsert_account_facts: { account_id: acct, facts: {} },
+      record_income_slip: { tax_year: 2026, payer: 'Acme', kind: 't4', employment_income_cents: 3600000, income_tax_deducted_cents: 500000 },
+      remove_income_slip: { tax_year: 2026, payer: 'Acme' },
       get_mortgage_summary: {},
       project_mortgage: {},
       get_bills: range,

@@ -136,6 +136,22 @@ CREATE TABLE resp_beneficiaries (
   cesg_condition_met INTEGER               -- 0/1/NULL: CESG age 16–17 condition (migration 2)
 );
 
+-- ─── T4 and pay stub figures (migration 7) ──────────────────────────────────
+CREATE TABLE income_slips (
+  slip_id                    TEXT PRIMARY KEY,   -- hash of tax_year + payer, case ignored
+  tax_year                   INTEGER NOT NULL,
+  payer                      TEXT NOT NULL,      -- an employer label; no SIN, no employee number
+  kind                       TEXT NOT NULL,      -- 't4' | 'pay_stub'
+  covers_to                  TEXT NOT NULL,      -- pay date, or December 31 for a T4
+  employment_income_cents    INTEGER NOT NULL,   -- amounts as printed, all >= 0
+  income_tax_deducted_cents  INTEGER NOT NULL,
+  cpp_cents                  INTEGER NOT NULL,
+  cpp2_cents                 INTEGER NOT NULL,
+  ei_cents                   INTEGER NOT NULL,
+  ppip_cents                 INTEGER NOT NULL,
+  updated_at                 TEXT NOT NULL
+);
+
 -- ─── Recurring charge clusters (materialized by detector) ───────────────────
 CREATE TABLE recurring_charges (
   recurring_id      TEXT PRIMARY KEY,

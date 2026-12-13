@@ -135,8 +135,8 @@ Restart Claude Desktop, put a statement in `statements/inbox/`, and ask:
 | Spending | `query_transactions`, `get_spending_summary`, `get_recurring_charges`, `find_anomalies`, `get_cash_flow` |
 | Categories | `list_categories`, `get_uncategorized`, `set_category_rule`, `remove_category_rule`, `recategorize` |
 | Home | `get_mortgage_summary`, `project_mortgage`, `get_bills` |
-| Registered and tax | `get_registered_room`, `get_resp_status`, `estimate_tax`, `list_potential_deductions` |
-| Your figures | `upsert_account_facts` |
+| Registered and tax | `get_registered_room`, `get_resp_status`, `estimate_tax`, `list_potential_deductions`, `get_income_and_tax_summary` |
+| Your figures | `upsert_account_facts`, `record_income_slip`, `remove_income_slip` |
 | Overview | `get_net_worth` |
 
 The full contract is in [docs/02-mcp-tools.md](./docs/02-mcp-tools.md).

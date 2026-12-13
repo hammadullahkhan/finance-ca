@@ -28,7 +28,7 @@ const FILES = [
 const PHARMACY = '11/05/2026,REXALL #1234 TORONTO ON,42.50,,957.50\n11/20/2026,REXALL #1234 TORONTO ON,,10.00,967.50\n';
 
 type Sum = { grand_total_cents: number };
-type Cash = { total: { inflow_cents: number; outflow_cents: number; net_cents: number }; periods: { inflow_cents: number; outflow_cents: number }[] };
+type Cash = { total: { inflow_cents: number; refunds_cents: number; outflow_cents: number; net_cents: number }; periods: { inflow_cents: number; refunds_cents: number; outflow_cents: number }[] };
 type Txns = { transactions: { amount_cents: number }[]; truncated: boolean };
 
 describe('cross-tool consistency', () => {
@@ -61,7 +61,7 @@ describe('cross-tool consistency', () => {
           ((await h.call('get_spending_summary', { ...f, direction, group_by })) as Sum).grand_total_cents;
         for (const g of ['month', 'category', 'merchant', 'account', 'month_category']) {
           eq(`${tag} out/${g} vs cash outflow`, await spend('out', g), cash.total.outflow_cents);
-          eq(`${tag} in/${g} vs cash inflow`, await spend('in', g), cash.total.inflow_cents);
+          eq(`${tag} in/${g} vs cash inflow + refunds`, await spend('in', g), cash.total.inflow_cents + cash.total.refunds_cents);
           eq(`${tag} both/${g} vs cash net`, await spend('both', g), cash.total.net_cents);
         }
         const rows = (await h.call('query_transactions', { ...f, direction: 'both', limit: 1000 })) as Txns;
@@ -72,7 +72,7 @@ describe('cross-tool consistency', () => {
           eq(`${tag} ${granularity} inflow`, c.total.inflow_cents, cash.total.inflow_cents);
           eq(`${tag} ${granularity} outflow`, c.total.outflow_cents, cash.total.outflow_cents);
         }
-        eq(`${tag} month periods sum`, cash.periods.reduce((s, p) => s + p.inflow_cents + p.outflow_cents, 0), cash.total.net_cents);
+        eq(`${tag} month periods sum`, cash.periods.reduce((s, p) => s + p.inflow_cents + p.refunds_cents + p.outflow_cents, 0), cash.total.net_cents);
       }
     }
     expect(problems).toEqual([]);

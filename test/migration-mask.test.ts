@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { userRuleId } from '../src/categorize/engine.js';
-import { openDatabase, schemaVersion } from '../src/store/db.js';
+import { LATEST_SCHEMA_VERSION, openDatabase, schemaVersion } from '../src/store/db.js';
 import { createHarness } from './helpers/harness.js';
 
 describe('migration 6', () => {
@@ -33,11 +33,12 @@ describe('migration 6', () => {
     db.prepare(`INSERT INTO category_rules (rule_id, match_type, pattern, category, priority, is_user_defined, created_at) VALUES (?, 'merchant_contains', ?, 'Transfers', 10, 1, '2026-12-10')`).run(userRuleId('merchant_contains', twinPattern, 'Transfers'), twinPattern);
     db.prepare(`INSERT INTO category_rules (rule_id, match_type, pattern, category, priority, is_user_defined, created_at) VALUES ('r_twin_old00', 'merchant_contains', 'TFR-FROM 99995555', 'Transfers', 10, 1, '2026-12-01')`).run();
     db.prepare(`UPDATE ingest_batches SET source_path = 'statements/TD_1234567890123.csv'`).run();
+    db.exec('DROP TABLE income_slips'); // migration 7 adds it
     db.prepare(`UPDATE schema_meta SET value = '5' WHERE key = 'schema_version'`).run();
     db.close();
 
     const after = openDatabase(dbPath);
-    expect(schemaVersion(after)).toBe(6);
+    expect(schemaVersion(after)).toBe(LATEST_SCHEMA_VERSION);
     expect([
       after.prepare(`SELECT nickname FROM accounts WHERE account_id = 'chq'`).pluck().get(),
       after.prepare(`SELECT fact_value FROM account_facts WHERE fact_key = 'lender'`).pluck().get(),
