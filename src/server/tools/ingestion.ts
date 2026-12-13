@@ -118,6 +118,7 @@ function inboxProblem(home: string, inbox: string, statementsDir: string): strin
 
 /** File types a statement comes as. Others in the inbox (photos, documents) are counted, never read. */
 const STATEMENT_FILE = /\.(csv|ofx|qfx|qbo|pdf|txt)$/i;
+const MAX_OTHER_LISTED = 20; // not-a-figure: other files named per call
 const MAX_DEPTH = 5; // not-a-figure: inbox folder nesting walked
 const MAX_FILES = 10000; // not-a-figure: inbox files walked
 
@@ -139,7 +140,8 @@ export const listPendingStatementsTool = defineTool({
     'Lists files in the inbox directory that have not been ingested yet (compared by content hash, not name), with ' +
     'the bank and format detection thinks each one is and how confident it is. A file too large to be a statement is ' +
     'listed with too_large: true and not read. Only statement file types (csv, ofx, qfx, qbo, pdf, txt) are read; other ' +
-    'files are counted in other_files_count. inbox_problem, when not null, says why the folder cannot be relied on (it does ' +
+    'files, such as screenshots, are only named in other_files (at most 20; other_files_count has them all): figures the user ' +
+    'shows in the conversation instead (a screenshot of balances, a pay stub) are stored with upsert_account_facts or record_income_slip. inbox_problem, when not null, says why the folder cannot be relied on (it does ' +
     'not exist, for one). A file that could not be opened is listed with unreadable: true. At most `limit` are listed; truncated: true means pending_total is larger.',
   inputSchema: {
     limit: z.number().int().min(1).max(1000).default(100), // not-a-figure: files listed per call
@@ -148,6 +150,7 @@ export const listPendingStatementsTool = defineTool({
     const problem = inboxProblem(ctx.config.home, ctx.config.inboxDir, ctx.config.statementsDir);
     const walked = existsSync(ctx.config.inboxDir) && statSync(ctx.config.inboxDir).isDirectory() ? walk(ctx.config.inboxDir) : [];
     const files = walked.filter((f) => STATEMENT_FILE.test(f));
+    const others = walked.filter((f) => !STATEMENT_FILE.test(f));
     let already = 0;
     const pending = files.flatMap((full): Record<string, unknown>[] => {
       const path = relative(ctx.config.home, full).split(sep).join('/');
@@ -190,7 +193,8 @@ export const listPendingStatementsTool = defineTool({
       pending_total: pending.length,
       truncated: pending.length > a.limit,
       already_ingested_count: already,
-      other_files_count: walked.length - files.length,
+      other_files: others.slice(0, MAX_OTHER_LISTED).map((f) => relative(ctx.config.home, f).split(sep).join('/')),
+      other_files_count: others.length,
       // The walk stops after MAX_FILES files (an inbox pointed at a large folder by mistake). Folders nested deeper
       // than MAX_DEPTH are not walked; real inboxes are one or two levels.
       walk_stopped_early: walked.length >= MAX_FILES,

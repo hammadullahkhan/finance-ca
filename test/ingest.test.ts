@@ -32,8 +32,8 @@ describe('ingest_statement', () => {
       opening_balance_cents: 250000,
       closing_balance_cents: 546002,
       balance_reconciles: true,
-      // Default rules categorize payroll ×2, the Visa payment, ATM, the fee and interest.
-      uncategorized_count: 8, // FAKE PHARMACY #3 is caught by the pharmacy keyword rule
+      // Default rules categorize payroll ×2, the Visa payment, ATM, the fee and interest, and the shops whose name says what they sell.
+      uncategorized_count: 4, // FAKE PHARMACY #3 is caught by the pharmacy keyword rule
       transfers_paired: 0, // no card account ingested yet
     });
     expect(r.warnings).toEqual([]);
@@ -272,7 +272,7 @@ describe('list_pending_statements', () => {
     ]);
     await h.call('ingest_statement', { path });
     const after = (await h.call('list_pending_statements')) as { pending: unknown[]; already_ingested_count: number };
-    expect(after).toEqual({ inbox_problem: null, pending: [], pending_total: 0, truncated: false, already_ingested_count: 1, other_files_count: 0, walk_stopped_early: false });
+    expect(after).toEqual({ inbox_problem: null, pending: [], pending_total: 0, truncated: false, already_ingested_count: 1, other_files: [], other_files_count: 0, walk_stopped_early: false });
   });
 
   it('a file over the size cap is listed as too_large and refused by ingest, without being read', async () => {

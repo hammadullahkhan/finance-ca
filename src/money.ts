@@ -173,6 +173,14 @@ export function annuityPayment(principal: Cents, periodicRate: number, periods: 
   return roundCents((principal * periodicRate) / (1 - Math.pow(1 + periodicRate, -periods)));
 }
 
+/** The amount a level payment pays off over `periods`: annuityPayment the other way round. */
+export function annuityPrincipal(payment: Cents, periodicRate: number, periods: number): Cents {
+  assertCents(payment, 'payment');
+  if (!Number.isInteger(periods) || periods <= 0) throw new MoneyError(`periods must be a positive integer, got ${periods}`);
+  if (periodicRate === 0) return assertCents(payment * periods);
+  return roundCents((payment * (1 - Math.pow(1 + periodicRate, -periods))) / periodicRate);
+}
+
 /** money × (numerator / denominator), rounded once. For pro-rating (e.g. monthly → per-payment). */
 export function prorate(cents: Cents, numerator: number, denominator: number): Cents {
   assertCents(cents);

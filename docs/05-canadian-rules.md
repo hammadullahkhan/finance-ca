@@ -246,7 +246,8 @@ Implementation (`src/mortgage/engine.ts`): interest per payment is
 `roundCents(balance × i)`; the payment is rounded to the cent, so a
 rounding residual is cleared by a small final payment. Whether a lender folds
 it into the last scheduled payment instead is settled by the lender-schedule
-test. At renewal both baseline and scenario re-amortize over the baseline's
+test. A loan of known length already does: its last payment takes the rounding,
+so a 60-month loan ends at payment 60. At renewal both baseline and scenario re-amortize over the baseline's
 remaining amortization, so they stay comparable; the payment is spread over
 the payments left, also on an accelerated schedule, whose shorter payoff
 already reflects the larger payments. `project_mortgage` returns a

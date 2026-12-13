@@ -38,6 +38,14 @@ First public version. Local only: no network access at runtime.
   payment is found as recurring and as one bill
 - find_anomalies no longer flags everyday small purchases, two branches of a chain, or a recurring charge at its usual price
 - annualized_cost_cents is null for a recurring charge that has ended
+- Car and personal loans in get_mortgage_summary and project_mortgage (account_id names the loan), with today's balance
+  worked out from the payment, rate, length and start date when nothing else is known
+- A server still running the version from before an update says so beside every answer (server_notice)
+- list_pending_statements names the files it does not read (other_files)
+- accounts_not_on_file: possible_accounts for card payments of other banks and for payments a card received; a loan paid
+  under its own number is no longer suggested for another loan's payments
+- Shops whose name says what they sell (pizza, supermarket, car wash, parking) are categorized without a rule each, as are
+  TD's wording for pay, mutual fund purchases and fees; an ATM fee is a bank fee, not a cash withdrawal
 - set_category_rule can file a single transaction (match_type transaction_id): one e-transfer as rent, one gift at a grocer
 - Setup: a leading ~ in --home, CANADIAN_FINANCE_HOME and the settings paths means the home folder, and an unexpanded
   %VARIABLE% is refused (both created a stray folder); settings.json may be saved with a byte order mark or as UTF-16;

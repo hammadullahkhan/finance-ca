@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import type { AppContext } from './context.js';
+import { OUTDATED_NOTICE, watchProgram } from './freshness.js';
 import { ToolError, type ToolDef } from './tool.js';
 import { ALL_TOOLS } from './tools/index.js';
 import { logError } from '../log.js';
@@ -57,8 +58,10 @@ function checkCategories(ctx: AppContext, names: readonly string[]): void {
   throw new ToolError(`unknown category ${parts.join(', ')}${unknown.length > LISTED ? `, and ${String(unknown.length - LISTED)} more` : ''}; list_categories shows the names`);
 }
 
-export function createServer(ctx: AppContext, tools: readonly ToolDef[] = ALL_TOOLS): McpServer {
+export function createServer(ctx: AppContext, tools: readonly ToolDef[] = ALL_TOOLS, outdated: () => boolean = watchProgram()): McpServer {
   const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION });
+  // A second text item, so the JSON of the answer itself stays as documented.
+  const notice = (): { type: 'text'; text: string }[] => (outdated() ? [{ type: 'text' as const, text: OUTDATED_NOTICE }] : []);
 
   for (const tool of tools) {
     if (FORBIDDEN_TOOL_NAME.test(tool.name)) {
@@ -80,13 +83,13 @@ export function createServer(ctx: AppContext, tools: readonly ToolDef[] = ALL_TO
           if (!tool.writes) checkCommonArgs(ctx, args);
           const result = await tool.handler(ctx, args as never);
           // Compact JSON: the reader is a model, and indentation cost ~26% more context per response for nothing.
-          return { content: [{ type: 'text' as const, text: JSON.stringify(result) }] };
+          return { content: [{ type: 'text' as const, text: JSON.stringify(result) }, ...notice()] };
         } catch (err) {
           const storage = storageErrorMessage(err);
           const message = storage ?? (err instanceof Error ? err.message : String(err));
           // Unexpected errors go to stderr (never stdout: that is the protocol channel).
           if (!(err instanceof ToolError)) logError(`[${tool.name}]`, err);
-          return { isError: true, content: [{ type: 'text' as const, text: message }] };
+          return { isError: true, content: [{ type: 'text' as const, text: message }, ...notice()] };
         }
       },
     );

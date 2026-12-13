@@ -11,6 +11,8 @@ import { createHarness, type Harness } from './helpers/harness.js';
 const FIX = join(import.meta.dirname, 'fixtures');
 const chequing = readFileSync(join(FIX, 'td-chequing-csv', 'typical.csv'), 'utf8');
 const card = readFileSync(join(FIX, 'td-credit-card-csv', 'typical.csv'), 'utf8');
+/** The same export with shop names that say nothing about what the shop sells, so no default rule knows them. */
+const unnamed = chequing.replaceAll('FAKE GROCER', 'FAKE MARLOW').replaceAll('COFFEE', 'MARLOW');
 type Ok = Extract<IngestResult, { status: 'ok' }>;
 
 interface TxnRow {
@@ -60,19 +62,19 @@ describe('default rules', () => {
     expect(cat('MONTHLY ACCOUNT FEE')).toEqual(['Bank Fees']);
     expect(cat('INTEREST')).toEqual(['Interest']);
     expect(byDesc(h, 'TD VISA PAYMENT')[0]).toMatchObject({ category: 'Credit Card Payment', is_transfer: 1, transfer_source: 'rule:d_kw_card_payment' });
-    expect(byDesc(h, 'FAKE GROCER #12 TORONTO ON')[0]).toMatchObject({ merchant: 'Fake Grocer', category: null });
+    expect(byDesc(h, 'FAKE GROCER #12 TORONTO ON')[0]).toMatchObject({ merchant: 'Fake Grocer', category: 'Groceries' });
   });
 });
 
 describe('set_category_rule / recategorize / get_uncategorized', () => {
   it('groups uncategorized rows by merchant', async () => {
     const h = await createHarness();
-    await h.call('ingest_statement', { path: h.putStatement('td-chequing.csv', chequing) });
+    await h.call('ingest_statement', { path: h.putStatement('td-chequing.csv', unnamed) });
     const r = (await h.call('get_uncategorized')) as { uncategorized_transactions: number; groups: { merchant: string; txn_count: number; total_cents: number }[] };
     expect(r.uncategorized_transactions).toBe(8);
     expect(r.groups.slice(0, 2)).toEqual([
-      expect.objectContaining({ merchant: 'Fake Grocer', txn_count: 2, total_cents: -19777 }),
-      expect.objectContaining({ merchant: 'Sample Coffee Co', txn_count: 2, total_cents: -900 }),
+      expect.objectContaining({ merchant: 'Fake Marlow', txn_count: 2, total_cents: -19777 }),
+      expect.objectContaining({ merchant: 'Sample Marlow Co', txn_count: 2, total_cents: -900 }),
     ]);
   });
 
@@ -118,16 +120,16 @@ describe('set_category_rule / recategorize / get_uncategorized', () => {
 
   it('recategorize dry_run reports without writing; dry_run false applies', async () => {
     const h = await createHarness();
-    await h.call('ingest_statement', { path: h.putStatement('td-chequing.csv', chequing) });
+    await h.call('ingest_statement', { path: h.putStatement('td-chequing.csv', unnamed) });
     h.ctx.db
-      .prepare(`INSERT INTO category_rules (rule_id, match_type, pattern, category, priority, created_at) VALUES ('r_x', 'merchant_contains', 'COFFEE', 'Coffee', 100, 'x')`)
+      .prepare(`INSERT INTO category_rules (rule_id, match_type, pattern, category, priority, created_at) VALUES ('r_x', 'merchant_contains', 'SAMPLE MARLOW', 'Coffee', 100, 'x')`)
       .run();
     const dry = (await h.call('recategorize')) as { dry_run: boolean; changed_count: number };
     expect(dry).toMatchObject({ dry_run: true, changed_count: 2 });
-    expect(byDesc(h, 'SAMPLE COFFEE CO').map((r) => r.category)).toEqual([null, null]);
+    expect(byDesc(h, 'SAMPLE MARLOW CO').map((r) => r.category)).toEqual([null, null]);
     const wet = (await h.call('recategorize', { dry_run: false })) as { changed_count: number };
     expect(wet.changed_count).toBe(2);
-    expect(byDesc(h, 'SAMPLE COFFEE CO').map((r) => r.category)).toEqual(['Coffee', 'Coffee']);
+    expect(byDesc(h, 'SAMPLE MARLOW CO').map((r) => r.category)).toEqual(['Coffee', 'Coffee']);
   });
 });
 

@@ -14,6 +14,10 @@ implementation detail.
   handler runs; and every tool refuses an argument it does not take (input
   schemas are strict, listed with `additionalProperties: false`):
   an empty answer would read as "no spending".
+- **An outdated server says so.** When the program files changed after the
+  server started (an update, a rebuild), every answer carries a second text
+  item beginning `server_notice:`; the JSON in the first item is unchanged. An
+  MCP client can keep the old process for days, with nothing else to show it.
 - **Money is integer cents** in every input and output field named `*_cents`.
   Tools additionally return a `*_display` string (e.g. `"$1,204.55"`) for
   convenience, but the model should compute from cents.
@@ -106,12 +110,14 @@ Lists files in the configured inbox directory that have not yet been ingested.
   "inbox_problem": null,
   "pending_total": 1, "truncated": false,
   "already_ingested_count": 37,
+  "other_files": ["statements/inbox/balances.png", "statements/inbox/notes.docx"],
   "other_files_count": 2, "walk_stopped_early": false
 }
 ```
 
 Only statement file types (`.csv .ofx .qfx .qbo .pdf .txt`) are read; other
-files are counted in `other_files_count`. Links are not followed, folders more
+files are counted in `other_files_count` and the first 20 named in
+`other_files`, never opened. Links are not followed, folders more
 than 5 levels deep are not walked, and the walk stops after 10,000 files
 (`walk_stopped_early`).
 
@@ -348,10 +354,15 @@ in another stored account, grouped by wording: `kind` (`card_payment` |
 `money_out_cents`, `money_in_cents`, `txn_count`, `first_date`, `last_date`.
 Purchases on a card that is not stored are in no spending total, and a loan
 that is not stored is in no net worth. E-transfers are left out (usually
-another person), as are transfers naming an account that is on file. Loans and
-investments carry `possible_accounts`, the stored accounts of that kind: a
-payment line that names no account cannot say which one it went to. TD's
-`TFR-TO C/C` carries the stored TD cards with no statement for that day.
+another person), as are transfers naming an account that is on file.
+`possible_accounts` lists the stored accounts the other side may already be;
+empty means none is stored. Loans and investments: those of that kind, since a
+payment line that names no account cannot say which one it went to, less any
+whose own payments print its last 4 digits. A card payment leaving a bank
+account: the stored cards of the bank it names (`TFR-TO C/C`: the payer's own;
+`CIBC CPD`; `AMEX`, stored under institution `Other`) with no statement for that
+day. A payment a card received: the stored chequing, savings and line of credit
+accounts with no statement for that day.
 ```json
 { "gaps": [ { "account_id": "td-visa-4417", "missing_months": ["2026-03","2026-04"] } ],
   "balance_breaks": [ { "account_id": "td-chequing", "earlier_batch_id": "b_…", "later_batch_id": "b_…",
@@ -577,11 +588,22 @@ A dry run returns the diff without writing.
 ### `get_mortgage_summary`
 Reads stored mortgage facts (entered via `upsert_account_facts`, not parsed).
 
-**Input:** `account_id?` (needed only when there is more than one mortgage).
+**Input:** `account_id?` (needed only when there is more than one mortgage, or
+for a loan).
+
+A `loan` account (car, personal) is reported the same way when `account_id`
+names it; it is taken to compound monthly. With no balance or amount borrowed on
+file, the amount borrowed is worked out from `payment_cents`, `rate_percent`,
+`payment_frequency`, `term_start_date` and its length (`amortization_months`, or
+`term_end_date`): `balance_source` is `computed_from_payment_rate_and_length`
+and a note says what makes it wrong. It is never added to `get_net_worth`, which
+counts recorded balances only.
 
 **Returns:**
 ```json
 {
+  "account_id": "td-mortgage",
+  "kind": "mortgage",
   "lender": "TD",
   "original_principal_cents": 62000000,
   "current_balance_cents": -48213400,
@@ -606,7 +628,7 @@ note says when the stored term has ended.
 ### `project_mortgage`
 Deterministic amortization math. No recommendation.
 
-**Input:** `account_id?` (needed only with several mortgages), `extra_monthly_cents?`,
+**Input:** `account_id?` (needed only with several mortgages, or for a loan), `extra_monthly_cents?`,
 `lump_sum_cents?`, `lump_sum_date?`, `rate_at_renewal_percent?` (model
 supplies scenarios to compare), `schedule?` ∈ `none`|`yearly`|`full`
 (default `yearly`). Also returns `prepayment_privilege_annual_cents` and

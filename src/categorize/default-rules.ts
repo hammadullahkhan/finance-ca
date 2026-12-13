@@ -1,7 +1,8 @@
 /**
  * Default categorization rules shipped with the server (is_user_defined = 0).
  * User rules (priority 100) always win over keyword defaults (200), which win
- * over merchant-alias defaults (300).
+ * over merchant-alias defaults (300), which win over plain words in a shop's
+ * name (400).
  *
  * Rule ids are stable so a later version can update or retire a default
  * without touching user rules.
@@ -19,18 +20,19 @@ export interface DefaultRule {
 export const USER_RULE_PRIORITY = 100;
 const KEYWORD_PRIORITY = 200;
 const ALIAS_PRIORITY = 300;
+const PLAIN_WORD_PRIORITY = 400;
 
 const KEYWORDS: readonly [string, string, string][] = [
   // English, then French (Quebec exports). Accented letters appear as [EÉ] etc., and a pattern never
   // puts \b right after an accented letter (\b is ASCII-only); descriptions are matched case-insensitively.
-  ['kw_payroll', '\\bPAYROLL\\b|\\bPAY DEPOSIT\\b|\\bDIRECT DEP|\\bPAIE\\b|\\bD[EÉ]P[OÔ]T DIRECT\\b|\\bSALAIRE\\b', 'Payroll'],
+  ['kw_payroll', '\\bPAYROLL\\b|\\bPAY DEPOSIT\\b|\\bDIRECT DEP|\\bPAIE\\b|\\bD[EÉ]P[OÔ]T DIRECT\\b|\\bSALAIRE\\b|\\S {2,}PAY$', 'Payroll'], // TD prints pay as the employer, padded with spaces, then PAY: "SAMPLE EMPLOYER  PAY" ("APPLE PAY" has one space)
   ['kw_benefits', '\\bCHILD BENEFIT\\b|\\bCCB\\b|\\bGST ?CREDIT\\b|\\bCANADA CARBON\\b|\\bEI BENEFIT\\b|\\bALLOCATION CANADIENNE POUR ENFANTS\\b|\\bCR[EÉ]DIT (POUR (LA )?)?(TPS|TVH)\\b|\\bASSURANCE[- ]EMPLOI\\b|\\bREMISE CANADIENNE SUR LE CARBONE\\b|\\bALLOCATION FAMILLE\\b', 'Benefits'],
   ['kw_interest', '^INTEREST\\b|\\bINTEREST (PAID|CREDIT|CHARGE)|^INT[EÉ]R[EÊ]TS?\\b|\\bINT[EÉ]R[EÊ]TS? (CR[EÉ]DITEURS?|D[EÉ]BITEURS?|PAY[EÉ]S|GAGN[EÉ]S|SUR)', 'Interest'],
-  ['kw_fees', '\\bMONTHLY (ACCOUNT |PLAN )?FEE\\b|\\bSERVICE CHARGE\\b|\\bNSF\\b|\\bOVERDRAFT\\b|\\bANNUAL FEE\\b|\\bFRAIS (MENSUELS|ANNUELS|DE SERVICE|BANCAIRES|DE TENUE DE COMPTE|DE TRANSACTION|DU PLAN|DE D[EÉ]COUVERT)|\\bPROVISION INSUFFISANTE\\b', 'Bank Fees'],
-  ['kw_cash', '\\bATM\\b|\\bABM\\b|\\bCASH WITHDRAWAL\\b|\\bGAB\\b|\\bGUICHET AUTOMATIQUE\\b|\\bRETRAIT (AU GUICHET|D.ARGENT|EN ESP[EÈ]CES)', 'Cash Withdrawal'],
+  ['kw_fees', '\\bMONTHLY (ACCOUNT |PLAN )?FEE\\b|\\bSERVICE CHARGE\\b|\\bNSF\\b|\\bOVERDRAFT\\b|\\bANNUAL FEE\\b|\\bO\\.D\\.P\\. FEE\\b|\\bOTHER BANK FEES?\\b|\\bWITHDRAWAL FEES?\\b|\\bFRAIS (MENSUELS|ANNUELS|DE SERVICE|BANCAIRES|DE TENUE DE COMPTE|DE TRANSACTION|DU PLAN|DE D[EÉ]COUVERT)|\\bPROVISION INSUFFISANTE\\b', 'Bank Fees'],
+  ['kw_cash', '^(?!.*\\b(FEES?|FRAIS)\\b).*(\\bATM\\b|\\bABM\\b|\\bCASH WITHDRAWAL\\b|\\bGAB\\b|\\bGUICHET AUTOMATIQUE\\b|\\bRETRAIT (AU GUICHET|D.ARGENT|EN ESP[EÈ]CES))', 'Cash Withdrawal'],
   ['kw_card_payment', '\\b(VISA|MASTERCARD|MC|AMEX) PAYMENT\\b|\\bPAYMENT - THANK YOU\\b|\\bPAYMENT THANK YOU\\b|\\bPAYMENT RECEIVED\\b|\\bTFR-TO C/C\\b|\\bAMEX BILL PYMT\\b|\\bCIBC CPD\\b|\\bPAIEMENT (VISA|MASTERCARD|MC|AMEX|CARTE DE CR[EÉ]DIT)\\b|\\bPAIEMENT -? ?MERCI\\b|\\bPAIEMENT RE[CÇ]U\\b', 'Credit Card Payment'],
   ['kw_transfer', '\\bTFR-(TO|FR)\\b|(^|[^-\\w])TRANSFER (TO|FROM)\\b|\\bONLINE TRANSFER\\b|\\bVIREMENT (ENTRE COMPTES|EN LIGNE|[AÀ] |DE |DU |AU |VERS )|\\bTRANSFERT (ENTRE COMPTES|[AÀ] |DE |DU |AU )', 'Transfers'],
-  ['kw_registered', '\\b(RRSP|TFSA|RESP|FHSA) (CONTRIB|DEPOSIT)|\\bCOTISATION (AU |[AÀ] )?(REER|CELI|REEE|CELIAPP)\\b|\\b(REER|CELI|REEE|CELIAPP) (COTIS|D[EÉ]P[OÔ]T)', 'Investments'],
+  ['kw_registered', '\\bMUTUAL FUNDS?\\b|\\b(RRSP|TFSA|RESP|FHSA) (CONTRIB|DEPOSIT)|\\bCOTISATION (AU |[AÀ] )?(REER|CELI|REEE|CELIAPP)\\b|\\b(REER|CELI|REEE|CELIAPP) (COTIS|D[EÉ]P[OÔ]T)', 'Investments'],
   ['kw_mortgage', '\\bMORTGAGE\\b|\\bMTG\\b|\\bHYPOTH[EÉ]', 'Mortgage/Rent'],
   ['kw_property_tax', '\\bPROPERTY TAX\\b|\\bPROP TAX\\b|\\bTAXES? MUNICIPALES?\\b|\\bTAXES? FONCI[EÈ]RES?\\b|\\bIMP[OÔ]TS? FONCIERS?\\b', 'Property Tax'],
   // Payments to (and refunds from) CRA and Revenu Québec: instalments, balances owing. Not "GOVERNMENT OF
@@ -49,6 +51,23 @@ const KEYWORDS: readonly [string, string, string][] = [
   ['kw_practitioners', '\\bPHYSIO|\\bCHIROPRA|\\bMASSAGE THERAP|\\bRMT\\b|\\bMASSOTH[EÉ]RAP|\\bPSYCHOLOG|\\bPSYCHOTH[EÉ]RAP|\\bPSYCHIATR|\\bCOUNSELL?ING\\b|\\bNATUROPATH|\\bOSTEOPATH|\\bACUPUNCT|\\bPODIATR|\\bCHIROPOD|\\bAUDIOLOG|\\bKIN[EÉ]SIOLOG|\\bERGOTH[EÉ]RAP|\\b(SPEECH|OCCUPATIONAL) THERAP|\\bMEDICAL (CLINIC|CENT(RE|ER)|LAB)|\\bWALK-?IN CLINIC\\b|\\bCLINIQUE M[EÉ]DICALE\\b|\\bH[OÔ]PITAL\\b|\\bHOSPITAL\\b|\\bLIFELABS\\b|\\bDYNACARE\\b', 'Practitioners'],
 ];
 
+/**
+ * Words that say what a shop sells, for the many independent shops no alias list can hold. Only words with one
+ * plain meaning: a word that is also a surname, a place or another trade stays out, since a wrong category is
+ * harder to notice than a missing one. Tried last, so a known merchant or a health word always wins.
+ */
+const PLAIN_WORDS: readonly [string, string, string][] = [
+  ['word_dining', 'RESTAURANTS?|RESTO|GRILL|BBQ|FOOD COURT|STREET FOOD|JUICE BAR|PIZZA|PIZZERIA|SHAWARMA|SHAWERMA|KABOBS?|KEBABS?|KABABS?|KEBOBS?|DONER|BURGERS?|SUSHI|RAMEN|TACOS?|TAQUERIA|NOODLES?|BISTRO|STEAKHOUSE|FISH (&|AND) CHIPS|TANDOORI|BIRYANI|CAFETERIA|ROTISSERIE|CR[EÊ]PERIE|CASSE-CRO[UÛ]TE|DONUTS?|DOUGHNUTS?|ICE CREAM|GELATO|DAIRY BAR|FUNNEL CAKES?', 'Dining'],
+  ['word_coffee', 'COFFEE|ESPRESSO|TIM HORTONS', 'Coffee'],
+  ['word_groceries', 'SUPERMARKET|SUPERMARCH[EÉ]|GROCER|GROCERS|GROCERY|GROCERIES|[EÉ]PICERIE|BOUCHERIE|FRUITERIE|HALAL MEATS?|FOOD MARKET|MEAT (SHOP|MARKET)|FARMERS.? MARKET', 'Groceries'],
+  ['word_auto', 'CAR ?WASH|LAVE-?AUTO|OIL CHANGE|AUTO (REPAIRS?|SERVICE|GLASS|BODY)|AUTOBODY', 'Auto Maintenance'],
+  ['word_parking', 'PARKING|PARKADE|STATIONNEMENT', 'Parking'],
+  ['word_entertainment', 'CINEMAS?|CIN[EÉ]MA|MOVIE THEAT(RE|ER)|BOWLING|AMUSEMENT PARK|MUSEUM|MUS[EÉ]E|AQUARIUM|GO[- ]?KARTS?|GO KARTING|MINI ?(GOLF|PUTT)|TRAMPOLINE|CONSERVATION AREA|PROVINCIAL PARK', 'Entertainment'],
+];
+/** Pay, a deposit or a transfer that happens to name such a business ("JOES PIZZA PAY") is not a purchase there. */
+const NOT_A_PURCHASE = '(^|[^A-Z])(PAY|PAYROLL|PAIE|SALARY|SALAIRE|DEPOSIT|D[EÉ]P[OÔ]T|E-?TFR|E-?TRANSFER|VIREMENT|TFR|RENT|LOYER|LOAN|LN)([^A-Z]|$)';
+const plainWords = (words: string): string => `^(?!.*${NOT_A_PURCHASE}).*(^|[^A-ZÀ-ÿ])(${words})([^A-ZÀ-ÿ]|$)`;
+
 export const DEFAULT_RULES: readonly DefaultRule[] = [
   ...KEYWORDS.map(([id, pattern, category]) => ({
     rule_id: `d_${id}`,
@@ -56,6 +75,13 @@ export const DEFAULT_RULES: readonly DefaultRule[] = [
     pattern,
     category,
     priority: KEYWORD_PRIORITY,
+  })),
+  ...PLAIN_WORDS.map(([id, words, category]) => ({
+    rule_id: `d_${id}`,
+    match_type: 'description_regex' as const,
+    pattern: plainWords(words),
+    category,
+    priority: PLAIN_WORD_PRIORITY,
   })),
   // One rule per distinct alias merchant that carries a category.
   ...[...new Map(ALIASES.filter((a) => a.category).map((a) => [a.merchant, a.category ?? ''])).entries()].map(([merchant, category]) => ({

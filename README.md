@@ -128,6 +128,19 @@ appear after a restart, add it to the file there, keeping what it already holds:
 Restart Claude Desktop, put a statement in `statements/inbox/`, and ask:
 *"Ingest my new statements and summarize last month's spending."*
 
+### Using it day to day
+
+- **Statements** go in `statements/inbox/`. Pictures put there are not read.
+- **Figures no statement has** (a home value, a loan balance, a T4 or pay stub) are
+  told to Claude in the chat, typed or as a screenshot, and it stores them: *"Record my
+  latest pay stub"*. Whatever you attach goes to the model, so cover your SIN, address
+  and full account numbers first; the server needs none of them.
+- **A car or personal loan** needs only its payment, rate, length and start date; the
+  balance today is worked out from them until you give the lender's figure.
+- **After an update,** quit Claude Desktop from its tray or menu bar icon and open it
+  again: closing the window leaves the old version running. Answers carry a
+  `server_notice` while that is the case.
+
 ## Tools
 
 | Area | Tools |

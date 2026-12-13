@@ -73,8 +73,8 @@ export const FACT_KEYS: Readonly<Record<string, FactSpec>> = {
     values: ['monthly', 'semi_monthly', 'biweekly', 'accelerated_biweekly', 'weekly', 'accelerated_weekly'],
     description: 'Payment schedule.',
   },
-  amortization_months: { type: 'int', kinds: ['mortgage'], description: 'Remaining amortization at the start of the term, in months.' },
-  term_start_date: { type: 'date', kinds: TERM_LOANS, description: 'Start of the current term.' },
+  amortization_months: { type: 'int', kinds: TERM_LOANS, description: 'Remaining amortization at the start of the term, in months; for a loan, its full length.' },
+  term_start_date: { type: 'date', kinds: TERM_LOANS, description: 'Start of the current term; for a loan, the day it was taken out (one payment period before its first payment).' },
   term_end_date: { type: 'date', kinds: TERM_LOANS, description: 'Maturity (renewal) date of the current term; for a loan, the date of its last payment.' },
   property_assessed_value_cents: { type: 'int_cents', kinds: ['mortgage', 'other'], description: 'Assessed or estimated property value. Counts in net worth even after the mortgage is closed; null once the property is sold.' },
 };

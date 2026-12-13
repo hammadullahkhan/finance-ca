@@ -34,7 +34,7 @@ describe('loans', () => {
     expect(r.accounts[0]?.facts).toEqual([{ key: 'rate_percent', value: 6.5, as_of_date: '2026-12-01', staleness_days: 9 }]);
   });
 
-  it('a payment naming a stored loan is no longer off file; one that names none lists the loans it may be', async () => {
+  it('a payment naming a stored loan is no longer off file; one that names none lists the loans it may be, not one paid under its own number', async () => {
     const h = await createHarness();
     await h.call('ingest_statement', put(h, 'a.csv', '11/02/2026,PAYROLL,,900.00,900.00\n11/03/2026,TD LOAN 123454321,50.00,,850.00\n11/04/2026,CAR LOAN PAYMENT,60.00,,790.00\n'));
     const loans = async (): Promise<unknown[]> => (await worth(h)).accounts_not_on_file.filter((m) => m.kind === 'loan').map((m) => [m.description, m.possible_accounts]);
@@ -42,7 +42,9 @@ describe('loans', () => {
     await h.call('upsert_account_facts', { account_id: 'loan-a', create_account: { institution: 'TD', kind: 'loan', mask: '4321' }, facts: { balance_cents: -100 } });
     const after = await loans();
     expect(after).toHaveLength(1);
-    expect(after[0]).toEqual([expect.stringMatching(/car loan/i), ['loan-a']]);
+    expect(after[0]).toEqual([expect.stringMatching(/car loan/i), []]);
+    await h.call('upsert_account_facts', { account_id: 'loan-b', create_account: { institution: 'Other', kind: 'loan' }, facts: { balance_cents: -100 } });
+    expect((await loans())[0]).toEqual([expect.stringMatching(/car loan/i), ['loan-b']]);
   });
 });
 
@@ -54,12 +56,23 @@ describe('card payments whose other side is missing', () => {
     const list = async (): Promise<unknown[]> =>
       (await worth(h)).accounts_not_on_file.map((m) => [m.kind, m.description, m.possible_accounts]).sort();
     expect(await list()).toEqual([
-      ['card_payment', 'Cibc Cpd Msp', undefined],
+      ['card_payment', 'Cibc Cpd Msp', []],
       ['card_payment', 'Tfr-to C/c', []],
     ]);
+    await h.call('upsert_account_facts', { account_id: 'cibc-visa', create_account: { institution: 'CIBC', kind: 'credit_card' }, facts: { balance_cents: -5000 } });
+    expect((await list())[0]).toEqual(['card_payment', 'Cibc Cpd Msp', ['cibc-visa']]);
     await h.call('ingest_statement', { path: h.putStatement('inbox/visa.csv', '11/02/2026,FAKE GROCER,50.00,,150.00\n11/20/2026,FAKE GROCER,10.00,,160.00\n'), bank: 'TD', format: 'credit_card_csv' });
     // Neither payment is on the card: November's statement is stored and does not show it, September's is not stored.
     expect((await list())[1]).toEqual(['card_payment', 'Tfr-to C/c', ['td-credit-card']]);
+  });
+
+  it('a payment the card received names the accounts it may have come from', async () => {
+    const h = await createHarness();
+    await h.call('ingest_statement', { path: h.putStatement('inbox/visa.csv', '11/02/2026,FAKE MARLOW,50.00,,150.00\n11/20/2026,PAYMENT - THANK YOU,,70.00,80.00\n'), bank: 'TD', format: 'credit_card_csv' });
+    await h.call('ingest_statement', put(h, 'chq.csv', '11/01/2026,FAKE MARLOW,1.00,,99.00\n11/30/2026,FAKE MARLOW,1.00,,98.00\n'));
+    await h.call('upsert_account_facts', { account_id: 'heloc', create_account: { institution: 'TD', kind: 'line_of_credit', mask: '4321' }, facts: { balance_cents: 0 } });
+    // The chequing statement covers that day without it, so only the line of credit is left.
+    expect((await worth(h)).accounts_not_on_file.map((m) => [m.kind, m.possible_accounts])).toEqual([['card_payment', ['heloc']]]);
   });
 });
 

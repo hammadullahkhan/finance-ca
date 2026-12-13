@@ -7,7 +7,7 @@
  * (roundCents). The last payment is whatever clears the balance.
  */
 import { addDays, addMonths, daysBetween } from '../ingest/dates.js';
-import { annuityPayment, applyRate, prorate } from '../money.js';
+import { annuityPayment, annuityPrincipal, applyRate, prorate } from '../money.js';
 
 export type Frequency = 'monthly' | 'semi_monthly' | 'biweekly' | 'accelerated_biweekly' | 'weekly' | 'accelerated_weekly';
 export type Compounding = 'semi_annual' | 'monthly';
@@ -41,6 +41,17 @@ export function scheduledPayment(principal: number, annualPercent: number, compo
   return annuityPayment(principal, periodicRate(annualPercent, compounding, perYear), periods);
 }
 
+/**
+ * The amount first borrowed, from the payment, rate and length. Null for an accelerated schedule, whose payments
+ * end before the stated length.
+ */
+export function principalFromPayment(payment: number, annualPercent: number, compounding: Compounding, frequency: Frequency, months: number): number | null {
+  if (frequency === 'accelerated_biweekly' || frequency === 'accelerated_weekly') return null;
+  const perYear = PAYMENTS_PER_YEAR[frequency];
+  const periods = Math.round((months * perYear) / 12);
+  return periods > 0 ? annuityPrincipal(payment, periodicRate(annualPercent, compounding, perYear), periods) : null;
+}
+
 /** Date of payment number `k` (0-based) counted from the first payment date. */
 export function paymentDate(first: string, frequency: Frequency, k: number): string {
   switch (frequency) {
@@ -68,6 +79,12 @@ export interface MortgageTerms {
   term_end_date: string | null;
   /** First payment date on or after balance_as_of; defaults to one period later. */
   next_payment_date?: string;
+  /**
+   * A loan of known length: the number of its last payment, which also takes the rounding left over (a payment rounded
+   * to the cent leaves a few), instead of one more tiny payment a period later. Anything above 2% of a payment is not
+   * rounding and stays owing.
+   */
+  final_payment_number?: number;
 }
 
 export interface Scenario {
@@ -161,7 +178,8 @@ export function project(terms: MortgageTerms, s: Scenario = {}): Projection {
         negative_amortization: true,
       };
     }
-    const due = Math.min(payment, balance + interest);
+    const left = balance + interest - payment;
+    const due = left <= 0 || (schedule.length + 1 === terms.final_payment_number && left <= prorate(payment, 1, 50)) ? balance + interest : payment;
     const principal = due - interest;
     const after = balance - principal;
     const extraApplied = Math.min(extra + extraPer, Math.max(0, after));

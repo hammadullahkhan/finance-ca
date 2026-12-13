@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { getFacts } from '../../facts/repository.js';
-import { project, scheduledPayment, yearlySummary, PAYMENTS_PER_YEAR, type Compounding, type Frequency, type MortgageTerms, type Projection } from '../../mortgage/engine.js';
+import { principalFromPayment, project, scheduledPayment, yearlySummary, PAYMENTS_PER_YEAR, type Compounding, type Frequency, type MortgageTerms, type Projection } from '../../mortgage/engine.js';
 import { applyPercent } from '../../money.js';
 import { latestBalance } from '../../store/repositories/balances.js';
 import type { AppContext } from '../context.js';
@@ -10,6 +10,7 @@ import { localDate } from '../../ingest/dates.js';
 
 interface Loaded {
   account_id: string;
+  kind: 'mortgage' | 'loan';
   terms: MortgageTerms | null;
   facts: Record<string, number | string | boolean>;
   requires_user_input: string[];
@@ -25,15 +26,17 @@ function loadMortgage(ctx: AppContext, accountId: string | undefined): Loaded {
   const today = localDate(ctx.clock());
   // A mortgage paid off or replaced is still on file; it is only meant when named.
   const open = (ctx.db.prepare(`SELECT account_id FROM accounts WHERE kind = 'mortgage' AND (closed_date IS NULL OR closed_date > ?) ORDER BY account_id`).all(today) as { account_id: string }[]).map((r) => r.account_id);
+  const loans = ctx.db.prepare(`SELECT account_id FROM accounts WHERE kind = 'loan' ORDER BY account_id`).pluck().all() as string[];
   const id = accountId ?? (ids.length === 1 ? ids[0] : open.length === 1 ? open[0] : undefined);
   if (id === undefined) {
     throw new ToolError(
-      ids.length === 0
+      (ids.length === 0
         ? 'no mortgage account; create one with upsert_account_facts (create_account.kind = mortgage) and its terms'
-        : `several mortgage accounts (${ids.join(', ')}); give account_id`,
+        : `several mortgage accounts (${ids.join(', ')}); give account_id`) + (loans.length > 0 ? `. Loans are reported when account_id names one: ${loans.join(', ')}` : ''),
     );
   }
-  if (!ids.includes(id)) throw new ToolError(`${id} is not a mortgage account`);
+  const loan = loans.includes(id);
+  if (!loan && !ids.includes(id)) throw new ToolError(`${id} is not a mortgage or loan account`);
   const facts = Object.fromEntries(getFacts(ctx.db, id, today).map((f) => [f.key, f.value]));
   const num = (k: string): number | undefined => (typeof facts[k] === 'number' ? facts[k] : undefined);
   const str = (k: string): string | undefined => (typeof facts[k] === 'string' ? facts[k] : undefined);
@@ -45,7 +48,10 @@ function loadMortgage(ctx: AppContext, accountId: string | undefined): Loaded {
   if (rate === undefined) requires.push('rate_percent');
   if (frequency === undefined) requires.push('payment_frequency');
   let compounding = str('compounding') as Compounding | undefined;
-  if (compounding === undefined) {
+  if (loan) {
+    compounding = 'monthly';
+    notes.push('A loan is taken to compound monthly, as car and personal loans usually do; the loan agreement states it.');
+  } else if (compounding === undefined) {
     compounding = 'semi_annual';
     notes.push(
       str('rate_type') === 'variable'
@@ -59,6 +65,15 @@ function loadMortgage(ctx: AppContext, accountId: string | undefined): Loaded {
   let owed: number | undefined;
   let asOf: string | undefined;
   let balanceSource: string | null = null;
+  const start = str('term_start_date');
+  const end = str('term_end_date');
+  // A loan's length is often known only as its first and last day.
+  const months = num('amortization_months') ?? (loan && start !== undefined && end !== undefined ? monthsBetween(start, end) : undefined);
+  const statedPayment = num('payment_cents');
+  const borrowed =
+    loan && num('original_principal_cents') === undefined && statedPayment !== undefined && rate !== undefined && frequency !== undefined && months !== undefined
+      ? principalFromPayment(statedPayment, rate, compounding, frequency, months)
+      : null;
   if (bal) {
     owed = -bal.balance_cents;
     asOf = bal.as_of_date;
@@ -67,14 +82,22 @@ function loadMortgage(ctx: AppContext, accountId: string | undefined): Loaded {
     owed = num('original_principal_cents');
     asOf = str('term_start_date');
     balanceSource = 'original_principal_at_term_start';
+  } else if (borrowed !== null && start !== undefined) {
+    owed = borrowed;
+    asOf = start;
+    balanceSource = 'computed_from_payment_rate_and_length';
+    notes.push('Neither the balance nor the amount borrowed is on file: the amount borrowed is computed from the payment, rate and length. A payment that also covers insurance, or a different first payment, makes it wrong; the lender states the balance.');
   } else {
-    requires.push('balance_cents (or original_principal_cents and term_start_date)');
+    requires.push(
+      loan
+        ? 'balance_cents (or term_start_date with either original_principal_cents, or payment_cents and amortization_months)'
+        : 'balance_cents (or original_principal_cents and term_start_date)',
+    );
   }
 
-  let payment = num('payment_cents');
+  let payment = statedPayment;
   if (payment === undefined && rate !== undefined && frequency !== undefined) {
     const principal = num('original_principal_cents');
-    const months = num('amortization_months');
     if (principal !== undefined && months !== undefined) {
       payment = scheduledPayment(principal, rate, compounding, frequency, months);
       notes.push('payment_cents not on file: computed from original principal, rate and amortization. Lenders round differently; the stated payment is more exact.');
@@ -83,14 +106,29 @@ function loadMortgage(ctx: AppContext, accountId: string | undefined): Loaded {
     }
   }
 
+  // Counted from the start of the loan, so only when the projection starts there.
+  const lastPayment = loan && !bal && months !== undefined && frequency !== undefined ? { final_payment_number: Math.round((months * PAYMENTS_PER_YEAR[frequency]) / 12) } : {};
   const terms =
     rate !== undefined && frequency !== undefined && owed !== undefined && asOf !== undefined && payment !== undefined
-      ? { balance_cents: owed, balance_as_of: asOf, rate_percent: rate, compounding, frequency, payment_cents: payment, term_end_date: str('term_end_date') ?? null }
+      ? { balance_cents: owed, balance_as_of: asOf, rate_percent: rate, compounding, frequency, payment_cents: payment, term_end_date: str('term_end_date') ?? null, ...lastPayment }
       : null;
-  if (terms && terms.term_end_date === null) notes.push('term_end_date not on file: no term-end figures.');
-  if (terms?.term_end_date && terms.term_end_date < today) notes.push(`The term on file ended ${terms.term_end_date}: the rate and payment stored here may be from before the renewal.`);
-  return { account_id: id, terms, facts, requires_user_input: requires, notes, balance_source: balanceSource, owed: owed ?? null, owed_as_of: asOf ?? null };
+  if (!loan && terms && terms.term_end_date === null) notes.push('term_end_date not on file: no term-end figures.');
+  if (terms?.term_end_date && terms.term_end_date < today) {
+    notes.push(
+      loan
+        ? `The loan's last payment on file was due ${terms.term_end_date}.`
+        : `The term on file ended ${terms.term_end_date}: the rate and payment stored here may be from before the renewal.`,
+    );
+  }
+  return { account_id: id, kind: loan ? 'loan' : 'mortgage', terms, facts, requires_user_input: requires, notes, balance_source: balanceSource, owed: owed ?? null, owed_as_of: asOf ?? null };
 }
+
+/** Whole months from one date to another, to the nearest: "2026-05-02" to "2033-05-01" is 84. */
+const monthsBetween = (from: string, to: string): number | undefined => {
+  const part = (d: string, a: number, b: number): number => Number(d.slice(a, b));
+  const n = (part(to, 0, 4) - part(from, 0, 4)) * 12 + part(to, 5, 7) - part(from, 5, 7) + Math.round((part(to, 8, 10) - part(from, 8, 10)) / 30); // not-a-figure: days in a month
+  return n > 0 ? n : undefined;
+};
 
 const summaryOf = (p: Projection): Record<string, unknown> => ({
   payoff_date: p.payoff_date,
@@ -110,8 +148,9 @@ export const getMortgageSummaryTool = defineTool({
     'Returns the stored mortgage terms (entered with upsert_account_facts), the latest balance on file and its date, ' +
     'scheduled_balance_today_cents (that balance after the payments scheduled since, assuming each was made), the payment, and what the current payment implies if nothing changes: payoff date, months remaining, interest to the ' +
     'end of the term and in total, and the annual prepayment privilege in cents. Missing terms are listed in ' +
-    'requires_user_input. Canadian fixed-rate mortgages compound semi-annually; that is the default.',
-  inputSchema: { account_id: idInput.optional().describe('Needed only when there is more than one mortgage.') },
+    'requires_user_input. Canadian fixed-rate mortgages compound semi-annually; that is the default. account_id may also name a ' +
+    'loan (car, personal): its balance can be worked out from the payment, rate, length and start date when nothing else is known.',
+  inputSchema: { account_id: idInput.optional().describe('Needed for a loan, or when there is more than one mortgage.') },
   handler: (ctx, a) => {
     const m = loadMortgage(ctx, a.account_id);
     const p = m.terms ? project(m.terms) : null;
@@ -121,6 +160,7 @@ export const getMortgageSummaryTool = defineTool({
     const privilege = typeof m.facts.prepayment_privilege_percent === 'number' ? m.facts.prepayment_privilege_percent : null;
     return {
       account_id: m.account_id,
+      kind: m.kind,
       lender: m.facts.lender ?? null,
       rate_type: m.facts.rate_type ?? null,
       rate_percent: m.terms?.rate_percent ?? null,
@@ -155,7 +195,7 @@ const MAX_FULL_ROWS = 520; // not-a-figure: row cap
 export const projectMortgageTool = defineTool({
   name: 'project_mortgage',
   description:
-    'Deterministic amortization of the stored mortgage: a baseline and a scenario side by side. The scenario may add ' +
+    'Deterministic amortization of the stored mortgage, or of the loan account_id names: a baseline and a scenario side by side. The scenario may add ' +
     'extra_monthly_cents (spread over each payment), a lump sum on a date, and a rate at renewal (the caller supplies ' +
     'the rate; the server never predicts one). At renewal both baseline and scenario re-amortize over the baseline ' +
     'remaining amortization. Returns balance at term end, interest to term end and in total, payoff date, months ' +
@@ -206,7 +246,7 @@ export const projectMortgageTool = defineTool({
       lump_sum_exceeds_annual_privilege: a.lump_sum_cents === undefined || privilegeCents === null ? null : a.lump_sum_cents > privilegeCents,
       notes: [
         ...m.notes,
-        ...(a.rate_at_renewal_percent === undefined && m.terms.term_end_date ? ['No renewal rate given: the current rate is assumed to continue after the term.'] : []),
+        ...(a.rate_at_renewal_percent === undefined && m.terms.term_end_date && m.kind === 'mortgage' ? ['No renewal rate given: the current rate is assumed to continue after the term.'] : []),
         ...(a.lump_sum_cents !== undefined ? ['Prepayments already made this year are not known; the privilege check compares this lump sum alone.'] : []),
       ],
     };
