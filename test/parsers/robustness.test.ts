@@ -139,6 +139,9 @@ function textFixtures(dir: string): string[] {
   });
 }
 
+// Hundreds of parses per test: past vitest's 5 s default on a slow CI machine. A slow single parse is still caught (SLOW_MS).
+const SUITE_TIMEOUT_MS = 60_000;
+
 describe('parser robustness under mutated input', () => {
   const files = textFixtures(FIXTURES);
 
@@ -164,7 +167,7 @@ describe('parser robustness under mutated input', () => {
       for (const p of PARSERS) problems.push(...exercise(p, { bytes, filename }).map((x) => `mutant ${i}: ${x}`));
     }
     expect(problems).toEqual([]);
-  });
+  }, SUITE_TIMEOUT_MS);
 
   it.each(['typical.txt', 'edge-year-end.txt'])('td-credit-card-pdf/%s (mutated text layer)', async (name) => {
     const bytes = makePdf(readFileSync(join(FIXTURES, 'td-credit-card-pdf', name), 'utf8'));
@@ -175,5 +178,5 @@ describe('parser robustness under mutated input', () => {
       for (const p of PARSERS) problems.push(...exercise(p, input).map((x) => `mutant ${i}: ${x}`));
     }
     expect(problems).toEqual([]);
-  });
+  }, SUITE_TIMEOUT_MS);
 });
