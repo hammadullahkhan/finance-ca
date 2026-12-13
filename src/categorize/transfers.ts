@@ -12,21 +12,31 @@
  *     purchase does not become a transfer because a friend e-transferred the
  *     same amount that week. Nor is money out of a credit card, unless its own
  *     wording or category says transfer (a cash advance or balance transfer);
- *   - the match must be unique in both directions; ambiguous candidates are
- *     left alone and counted, never guessed (no "same bank" or "nearest date"
- *     tie-break: an unpaired transfer is still excluded from spending by its
- *     rule, while a wrong pair would be a false statement).
+ *   - the match must be unique in both directions, or be several equal moves
+ *     between the same two accounts with as many rows on each side (two card
+ *     payments of one amount in three days): every one is then a transfer
+ *     whichever is matched to which, so they pair in date order. Any other
+ *     ambiguous candidate is left alone and counted, never guessed (no "same
+ *     bank" or "nearest date" tie-break: an unpaired transfer is still excluded
+ *     from spending by its rule, while a wrong pair would be a false statement).
+ *
+ *   - an e-transfer never pairs with TD's line for a move between two of its
+ *     own accounts (TFR-TO, TFR-FR): that line always has its own other half.
  *
  * Pairing is recomputed over ALL rows on every run (earlier pairs are undone
  * first), so the result depends only on the data, never on the order the
  * statements were ingested in.
  */
+import { E_TRANSFER } from '../analysis/accounts-not-on-file.js';
 import { daysBetween } from '../ingest/dates.js';
 import type { DB } from '../store/db.js';
 
 /** Matching window in days. A setting, not a money figure. */
 export const TRANSFER_WINDOW_DAYS = 3;
 const TRANSFER_WORDING = /\bPAYMENT\b|\bTRANSFER\b|\bTFR\b|\bXFER\b|E-?TRANSFER|\bTHANK YOU\b/i;
+
+/** TD's own line for a move between two of its accounts: never the other half of an e-transfer. */
+const INTERNAL = /(^|[^-\w])TFR-(TO|FR)\b/i;
 
 interface Row {
   id: string;
@@ -91,24 +101,41 @@ function pairAll(db: DB): TransferReport {
     byMagnitude.set(key, g);
   }
 
+  const eAndInternal = (a: string, b: string): boolean => E_TRANSFER.test(a) && INTERNAL.test(b);
   const fits = (o: Row, i: Row): boolean =>
     o.account_id !== i.account_id &&
+    !eAndInternal(o.raw_description, i.raw_description) &&
+    !eAndInternal(i.raw_description, o.raw_description) &&
     Math.abs(daysBetween(o.txn_date, i.txn_date)) <= TRANSFER_WINDOW_DAYS &&
     (looksLikeTransfer(o) || looksLikeTransfer(i));
 
   const pairs: [Row, Row][] = [];
   let ambiguous = 0;
+  const inOrder = (a: Row, b: Row): number => a.txn_date.localeCompare(b.txn_date) || (a.id < b.id ? -1 : 1);
   for (const g of byMagnitude.values()) {
-    for (const o of g.out) {
-      const forO = g.in.filter((i) => fits(o, i));
-      if (forO.length === 0) continue;
-      const i = forO[0];
-      // Unique both ways: o fits only i, and i fits only o.
-      if (forO.length > 1 || !i || g.out.filter((o2) => fits(o2, i)).length > 1) {
-        ambiguous++;
-        continue;
+    const seen = new Set<Row>();
+    for (const start of g.out) {
+      if (seen.has(start)) continue;
+      // Every row reachable through candidates: one of each is the unique match.
+      const outs = new Set([start]);
+      const ins = new Set<Row>();
+      for (const o of outs) {
+        seen.add(o);
+        for (const i of g.in) {
+          if (ins.has(i) || !fits(o, i)) continue;
+          ins.add(i);
+          for (const o2 of g.out) if (fits(o2, i)) outs.add(o2);
+        }
       }
-      pairs.push([o, i]);
+      if (ins.size === 0) continue;
+      const os = [...outs].sort(inOrder);
+      const is = [...ins].sort(inOrder);
+      const matched = os.flatMap((o, k): [Row, Row][] => {
+        const i = is[k];
+        return i && fits(o, i) && o.account_id === start.account_id && i.account_id === is[0]?.account_id ? [[o, i]] : [];
+      });
+      if (os.length === is.length && matched.length === os.length) pairs.push(...matched);
+      else ambiguous += os.length;
     }
   }
 

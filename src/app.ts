@@ -9,6 +9,12 @@ import type { AppContext } from './server/context.js';
 import { openDatabase, systemClock, type Clock } from './store/db.js';
 import { applySensitiveCategories, seedDefaultCategories } from './store/repositories/categories.js';
 
+/**
+ * Raise when transfer pairing or recurring detection changes what it finds: both store their result, which an
+ * existing database would otherwise keep until the next import.
+ */
+const DERIVATION_VERSION = '2';
+
 /** Opens the database, seeds categories and applies settings. Used by index.ts and tests. */
 export function createApp(home: string, opts: { clock?: Clock; dbPath?: string; rulesDir?: string } = {}): AppContext {
   const config = loadConfig(home);
@@ -20,12 +26,14 @@ export function createApp(home: string, opts: { clock?: Clock; dbPath?: string; 
   // store their rows' category). So a health charge stored before its rule existed is redacted
   // everywhere without the user running recategorize.
   // The same goes for merchant names when the alias table or the normalizer changes.
-  const merchantsChanged = db.prepare(`SELECT value FROM schema_meta WHERE key = 'merchant_fingerprint'`).pluck().get() !== MERCHANT_FINGERPRINT;
-  if (seedDefaultRules(db, clock) || merchantsChanged) {
+  // And when this version pairs transfers or finds recurring charges differently.
+  const derivedBy = `${MERCHANT_FINGERPRINT}|${DERIVATION_VERSION}`;
+  const derivationChanged = db.prepare(`SELECT value FROM schema_meta WHERE key = 'merchant_fingerprint'`).pluck().get() !== derivedBy;
+  if (seedDefaultRules(db, clock) || derivationChanged) {
     recategorizeAll(db, { dryRun: false });
     detectTransfers(db);
     refreshRecurring(db, clock);
-    db.prepare(`INSERT INTO schema_meta (key, value) VALUES ('merchant_fingerprint', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(MERCHANT_FINGERPRINT);
+    db.prepare(`INSERT INTO schema_meta (key, value) VALUES ('merchant_fingerprint', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(derivedBy);
   }
   applySensitiveCategories(db, config.settings.sensitive_categories);
   const rules = loadRules(opts.rulesDir);

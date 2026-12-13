@@ -78,8 +78,20 @@ export function addRange(w: Where, from: string | undefined, to: string | undefi
   if (to) w.add('t.txn_date <= ?', to);
 }
 
+/**
+ * Limits `w` to these categories and their sub-categories. A row no rule has
+ * categorized holds no category at all; it is shown as Uncategorized, so that
+ * name (and its parent) means those rows too.
+ */
+export function addCategories(ctx: AppContext, w: Where, names: readonly string[] | undefined, includeSensitive: boolean): void {
+  const all = expandCategories(ctx, names, includeSensitive);
+  if (!all) return;
+  const marks = all.map(() => '?').join(',');
+  w.add(all.includes('Uncategorized') ? `(t.category IN (${marks}) OR t.category IS NULL)` : `t.category IN (${marks})`, ...all);
+}
+
 /** Expands parent category names to their leaves, so "Food" means all food. */
-export function expandCategories(ctx: AppContext, names: readonly string[] | undefined, includeSensitive: boolean): string[] | undefined {
+function expandCategories(ctx: AppContext, names: readonly string[] | undefined, includeSensitive: boolean): string[] | undefined {
   if (!names || names.length === 0) return undefined;
   const rows = ctx.db.prepare(`SELECT name, parent, is_sensitive FROM categories`).all() as { name: string; parent: string | null; is_sensitive: number }[];
   const info = new Map(rows.map((r) => [r.name, r]));

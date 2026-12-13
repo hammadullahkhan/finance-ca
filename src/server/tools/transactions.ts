@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { defineTool, ToolError } from '../tool.js';
-import { addRange, categoryListInput, centsInput, idListInput, textInput, coverageWarning, display, excludedTransfers, expandCategories, rangeInput, sensitiveInput, SENSITIVE_SQL, TXN_FROM, Where } from './shared.js';
+import { addCategories, addRange, categoryListInput, centsInput, idListInput, textInput, coverageWarning, display, excludedTransfers, rangeInput, sensitiveInput, SENSITIVE_SQL, TXN_FROM, Where } from './shared.js';
 import { foldText } from '../../categorize/merchants.js';
+import { inflowClassifier, REFUND_KINDS } from '../../analysis/inflow.js';
+import type { AppContext } from '../context.js';
 
 interface Row {
   id: string;
@@ -64,7 +66,7 @@ export const queryTransactionsTool = defineTool({
     ...rangeInput,
     account_ids: idListInput.optional().describe('Omit for all accounts.'),
     categories: categoryListInput.optional().describe('Category or parent-category names. Omit for all.'),
-    merchant_contains: textInput.optional().describe('Case-insensitive substring of the merchant (or bank description while uncategorized).'),
+    merchant_contains: textInput.optional().describe('Case-insensitive substring of the merchant or of the bank description (a store number, a city).'),
     min_amount_cents: centsInput.optional().describe('On the absolute amount.'),
     max_amount_cents: centsInput.optional().describe('On the absolute amount.'),
     direction: z.enum(['in', 'out', 'both']).default('both'),
@@ -78,7 +80,7 @@ export const queryTransactionsTool = defineTool({
     const w = new Where();
     addRange(w, a.from, a.to);
     w.in('t.account_id', a.account_ids);
-    w.in('t.category', expandCategories(ctx, a.categories, a.include_sensitive_detail));
+    addCategories(ctx, w, a.categories, a.include_sensitive_detail);
     if (a.min_amount_cents !== undefined) w.add('ABS(t.amount_cents) >= ?', a.min_amount_cents);
     if (a.max_amount_cents !== undefined) w.add('ABS(t.amount_cents) <= ?', a.max_amount_cents);
     if (a.direction === 'in') w.add('t.amount_cents > 0');
@@ -100,8 +102,8 @@ export const queryTransactionsTool = defineTool({
       // A text filter must never match a redacted row, or it could be used to probe for one (doc 06 §3.1).
       if (redactAll) w.add('0 = 1');
       else {
-        // Merchants are stored accent-folded, so the search text is folded the same way (Café finds Cafe Depot).
-        w.add(`INSTR(UPPER(COALESCE(t.merchant, t.raw_description)), ?) > 0`, foldText(a.merchant_contains));
+        // Both sides folded (case, accents). The two texts are joined by a line break, so no match spans them.
+        w.add(`INSTR(fold(COALESCE(t.merchant, '') || char(10) || t.raw_description), ?) > 0`, foldText(a.merchant_contains)); // not-a-figure: a line break
         if (!a.include_sensitive_detail) w.add(`${SENSITIVE_SQL} = 0`);
       }
     }
@@ -179,6 +181,19 @@ export const queryTransactionsTool = defineTool({
   },
 });
 
+/** Money in that gives back money spent (cash flow's refunds_cents), which a money-out total leaves out. */
+function refundsNotCounted(ctx: AppContext, w: Where): { total_cents: number; total_display: string; txn_count: number } {
+  const r = new Where();
+  r.clauses.push(...w.clauses, 't.amount_cents > 0', 't.is_transfer = 0');
+  r.params.push(...w.params);
+  const kindOf = inflowClassifier(ctx.db);
+  const rows = (ctx.db.prepare(`SELECT t.category, SUM(t.amount_cents) AS cents, COUNT(*) AS n ${TXN_FROM} ${r.toSql()} GROUP BY t.category`).all(...r.params) as { category: string | null; cents: number; n: number }[]).filter((x) =>
+    REFUND_KINDS.has(kindOf(x.category)),
+  );
+  const total = rows.reduce((s, x) => s + x.cents, 0);
+  return { total_cents: total, total_display: display(total), txn_count: rows.reduce((s, x) => s + x.n, 0) };
+}
+
 const GROUP_BY = ['month', 'category', 'merchant', 'account', 'month_category'] as const;
 
 export const getSpendingSummaryTool = defineTool({
@@ -187,7 +202,8 @@ export const getSpendingSummaryTool = defineTool({
     'Returns pre-aggregated totals grouped by month, category, merchant, account, or month and category. Defaults to ' +
     'money out (negative totals) and excludes transfers, reporting their total in transfers_excluded; its ' +
     'other_side_not_stored is the part with no matching row in another stored account (e-transfers to people, loans, ' +
-    'accounts not added), so it may be spending no category shows. ' +
+    'accounts not added), so it may be spending no category shows. A money-out total is before refunds: refunds_not_counted ' +
+    'is the money in that gave back spending in the same range and filters (direction both nets it). ' +
     'A non-null coverage_warning means a statement in the range did not reconcile and the totals may be wrong. ' +
     'Sensitive (health) categories are reported under their parent category unless include_sensitive_detail is true. ' +
     'At most `limit` rows, the largest totals (month groupings stay in month order); the rest are summed in `other`, so ' +
@@ -206,7 +222,8 @@ export const getSpendingSummaryTool = defineTool({
     const w = new Where();
     addRange(w, a.from, a.to);
     w.in('t.account_id', a.account_ids);
-    w.in('t.category', expandCategories(ctx, a.categories, a.include_sensitive_detail));
+    addCategories(ctx, w, a.categories, a.include_sensitive_detail);
+    const refunds = a.direction === 'out' ? refundsNotCounted(ctx, w) : null;
     if (a.direction === 'in') w.add('t.amount_cents > 0');
     if (a.direction === 'out') w.add('t.amount_cents < 0');
 
@@ -268,6 +285,7 @@ export const getSpendingSummaryTool = defineTool({
           : null,
       grand_total_cents: grand,
       grand_total_display: display(grand),
+      refunds_not_counted: refunds,
       transfers_excluded: a.include_transfers ? null : excludedTransfers(ctx, w),
       coverage_warning: coverageWarning(ctx, a.from, a.to, a.account_ids),
     };

@@ -39,6 +39,12 @@ First public version. Local only: no network access at runtime.
 - find_anomalies no longer flags everyday small purchases, two branches of a chain, or a recurring charge at its usual price
 - annualized_cost_cents is null for a recurring charge that has ended
 - set_category_rule can file a single transaction (match_type transaction_id): one e-transfer as rent, one gift at a grocer
+- The category filter "Uncategorized" matches uncategorized transactions (it returned nothing); merchant_contains ignores
+  accents (Vidéotron) and also searches the bank description
+- get_spending_summary reports refunds_not_counted beside a money-out total; get_bills includes sub-categories added
+  under Housing and lists categories_counted
+- Transfers: several equal moves between the same two accounts pair; an e-transfer no longer blocks the pair of a TD
+  internal transfer. An existing database is paired again on its first start
 - coverage_warning and get_coverage_gaps name days no statement covers in a month one only touches (a card cycle that
   ends mid-month), so a partial month is not presented as a whole one
 - get_recurring_charges: twice a month, every two months and every six months; a charge is no longer missed, or given the

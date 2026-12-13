@@ -366,7 +366,7 @@ The general-purpose retrieval tool.
 | `from`, `to` | date | inclusive |
 | `account_ids` | string[] | omit for all |
 | `categories` | string[] | omit for all |
-| `merchant_contains` | string | case-insensitive substring on normalized merchant |
+| `merchant_contains` | string | substring of the normalized merchant or of the bank description, ignoring case and accents |
 | `min_amount_cents`, `max_amount_cents` | int | on absolute value |
 | `direction` | `in`\|`out`\|`both` | default `both` |
 | `include_transfers` | bool | default `true` here (rows carry `is_transfer`); `false` in aggregates |
@@ -419,6 +419,7 @@ covers everything)
   "rows": [ { "month": "2026-11", "category": "Dining", "total_cents": -61240, "txn_count": 23 } ],
   "rows_total": 1, "truncated": false, "other": null,
   "grand_total_cents": -1842300,
+  "refunds_not_counted": { "total_cents": 21500, "txn_count": 3 },
   "transfers_excluded": {
     "total_cents": -310000, "txn_count": 5,
     "other_side_not_stored": {
@@ -429,6 +430,11 @@ covers everything)
   "coverage_warning": null
 }
 ```
+`refunds_not_counted` is the money in, under the same filters, that gives back
+spending (`get_cash_flow`'s `refunds_cents`): a money-out total is before it.
+`null` for the other directions. `categories: ["Uncategorized"]` matches the
+rows no rule has categorized.
+
 `transfers_excluded` is what the total left out (`null` with
 `include_transfers`). `other_side_not_stored` is the part with no matching row
 in another stored account: an e-transfer to a person, a loan payment, a move to
@@ -619,7 +625,9 @@ manually: utilities, property tax, insurance, phone.
 with its latest amount; with it, the full amount history so the model can spot
 increases. (One tool with a filter rather than a list/history pair; see "Tool
 count discipline".) Bills are money-out rows in Mortgage/Rent, Property Tax,
-Utilities, Home Insurance, Auto Insurance and Childcare, grouped by payee.
+Utilities, Home Insurance, Auto Insurance and Childcare, and in any
+sub-category the user added under Housing, grouped by payee;
+`categories_counted` lists them.
 Manual bill entry is not in v1.
 
 ---

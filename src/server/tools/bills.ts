@@ -1,10 +1,20 @@
+import { DEFAULT_CATEGORIES } from '../../categorize/default-categories.js';
 import { cleanDescription } from '../../categorize/merchants.js';
 import { sha256 } from '../../ingest/natural-key.js';
+import { prorate } from '../../money.js';
+import type { AppContext } from '../context.js';
 import { defineTool, ToolError } from '../tool.js';
 import { addRange, coverageWarning, idInput, display, rangeInput, Where } from './shared.js';
 
 /** Categories that hold obligations rather than discretionary spending (doc 02 `get_bills`). */
 export const BILL_CATEGORIES = ['Mortgage/Rent', 'Property Tax', 'Utilities', 'Home Insurance', 'Auto Insurance', 'Childcare'] as const;
+
+/** The categories above, and the ones the user added under Housing (condo fees, internet): the shipped ones are sorted already. */
+function billCategories(ctx: AppContext): string[] {
+  const shipped = new Set(DEFAULT_CATEGORIES.map((c) => c.name));
+  const housing = ctx.db.prepare(`SELECT name FROM categories WHERE parent = 'Housing' ORDER BY name`).pluck().all() as string[];
+  return [...BILL_CATEGORIES, ...housing.filter((n) => !shipped.has(n))];
+}
 
 interface Row {
   id: string;
@@ -22,7 +32,8 @@ export const getBillsTool = defineTool({
     'Returns recurring obligations seen in transactions — utilities, phone and internet, property tax, insurance, ' +
     'rent or mortgage payments, childcare — grouped by payee. Without bill_id: every bill with its latest amount and ' +
     'date, the previous amount, payment count and average. With bill_id: that bill’s full amount history. Transfers ' +
-    'are excluded. Bills are found by category, so an uncategorized bill appears once it is categorized.',
+    'are excluded. Bills are found by category (categories_counted, which includes any you add under Housing), so an ' +
+    'uncategorized bill appears once it is categorized, and one filed elsewhere is not here: get_recurring_charges finds it.',
   inputSchema: {
     bill_id: idInput.optional(),
     ...rangeInput,
@@ -30,7 +41,8 @@ export const getBillsTool = defineTool({
   handler: (ctx, a) => {
     const w = new Where();
     addRange(w, a.from, a.to);
-    w.in('t.category', [...BILL_CATEGORIES]);
+    const counted = billCategories(ctx);
+    w.in('t.category', counted);
     w.add('t.is_transfer = 0');
     w.add('t.amount_cents < 0');
     const rows = ctx.db
@@ -57,6 +69,7 @@ export const getBillsTool = defineTool({
       };
     }
     return {
+      categories_counted: counted,
       bills: [...groups.values()]
         .map((g) => {
           const last = g.rows[g.rows.length - 1];
@@ -72,7 +85,7 @@ export const getBillsTool = defineTool({
             latest_amount_cents: last?.amount_cents ?? null,
             latest_amount_display: last ? display(last.amount_cents) : null,
             previous_amount_cents: prev?.amount_cents ?? null,
-            average_amount_cents: Math.round(total / g.rows.length),
+            average_amount_cents: prorate(total, 1, g.rows.length),
           };
         })
         .sort((x, y) => (x.latest_amount_cents ?? 0) - (y.latest_amount_cents ?? 0) || (x.bill_id < y.bill_id ? -1 : x.bill_id > y.bill_id ? 1 : 0)),

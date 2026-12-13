@@ -267,7 +267,11 @@ twice, once as a chequing outflow and once as each purchase on the card.
    accounts with equal and opposite `amount_cents`, within a matching window of
    a few days (the window is a detector setting, not a money figure). Both rows
    get `is_transfer = 1` and point at each other through `transfer_pair_id`.
-   Ambiguous matches (more than one candidate) are left unpaired and reported.
+   Ambiguous matches (more than one candidate) are left unpaired and reported,
+   except several equal moves between the same two accounts with as many rows on
+   each side: every one is a transfer whichever is matched to which, so they
+   pair in date order. An e-transfer never pairs with TD's line for a move
+   between its own accounts (TFR-TO, TFR-FR).
    The window is 3 days. At least one side must look like a transfer — a
    transfer category from a rule, or wording such as PAYMENT, TRANSFER, TFR —
    so two unrelated equal amounts are never paired. A row a rule put in a

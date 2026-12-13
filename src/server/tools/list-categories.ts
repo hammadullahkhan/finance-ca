@@ -14,7 +14,7 @@ export const listCategoriesTool = defineTool({
     const rows = ctx.db
       .prepare(
         `SELECT c.name, c.parent, c.is_discretionary, c.is_transfer, c.is_sensitive, c.cra_line,
-                (SELECT COUNT(*) FROM transactions t WHERE t.category = c.name) AS txn_count
+                (SELECT COUNT(*) FROM transactions t WHERE t.category = c.name OR (c.name = 'Uncategorized' AND t.category IS NULL)) AS txn_count
          FROM categories c
          ORDER BY c.rowid`, // insertion order = the order in doc 03
       )
