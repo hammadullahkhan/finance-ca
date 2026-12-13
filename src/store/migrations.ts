@@ -338,4 +338,42 @@ DROP TABLE accounts;
 ALTER TABLE accounts_v8 RENAME TO accounts;
 `,
   },
+  {
+    version: 9,
+    description: "category_rules.match_type may be 'transaction_id': a category for one transaction, where a rule on its merchant would move every other one too",
+    rebuildsTables: true,
+    sql: `
+CREATE TABLE category_rules_v9 (
+  rule_id          TEXT PRIMARY KEY,
+  match_type       TEXT NOT NULL CHECK (match_type IN ('merchant_exact','merchant_contains','description_regex','transaction_id')),
+  pattern          TEXT NOT NULL,
+  category         TEXT NOT NULL REFERENCES categories(name),
+  priority         INTEGER NOT NULL DEFAULT 100,
+  is_user_defined  INTEGER NOT NULL DEFAULT 1 CHECK (is_user_defined IN (0,1)),
+  created_at       TEXT NOT NULL
+) STRICT;
+INSERT INTO category_rules_v9 SELECT rule_id, match_type, pattern, category, priority, is_user_defined, created_at FROM category_rules;
+DROP TABLE category_rules;
+ALTER TABLE category_rules_v9 RENAME TO category_rules;
+`,
+  },
+  {
+    version: 10,
+    description:
+      'shared_rows: which stored transactions a later overlapping file also holds. It was worked out from the dates both files cover, which is wrong once files are matched by running balance (a card file cut in the middle of a day)',
+    sql: `
+CREATE TABLE shared_rows (
+  batch_id        TEXT NOT NULL REFERENCES ingest_batches(batch_id),
+  transaction_id  TEXT NOT NULL REFERENCES transactions(id),
+  PRIMARY KEY (batch_id, transaction_id)
+) STRICT;
+CREATE INDEX idx_shared_rows_transaction ON shared_rows(transaction_id);
+INSERT INTO shared_rows
+  SELECT o.batch_id, t.id
+  FROM ingest_batches o
+  JOIN transactions t ON t.account_id = o.account_id AND t.txn_date BETWEEN o.period_from AND o.period_to
+  JOIN ingest_batches b ON b.batch_id = t.batch_id AND b.rowid < o.rowid
+  WHERE EXISTS (SELECT 1 FROM json_each(o.warnings_json) w WHERE json_extract(w.value, '$.code') = 'period_overlap_deduplicated');
+`,
+  },
 ];

@@ -90,32 +90,41 @@ function batchesInRange(db: DB, condition: string, from: IsoDate | null, to: Iso
 export const DEDUPLICATED = 'period_overlap_deduplicated';
 
 const warningsOf = (b: BatchRow): { code: string; message: string }[] => JSON.parse(b.warnings_json) as { code: string; message: string }[];
-const skippedSharedRows = (b: BatchRow): boolean => warningsOf(b).some((w) => w.code === DEDUPLICATED);
+
+/** Condition on `t`: a transaction the batch's file holds, whether it owns the row or found it already stored. Takes the batch id twice. */
+const HELD_BY = `(t.batch_id = ? OR t.id IN (SELECT transaction_id FROM shared_rows WHERE batch_id = ?))`;
+
+export interface HeldRow {
+  id: string;
+  txn_date: IsoDate;
+  amount_cents: number;
+  raw_description: string;
+}
+
+/** Every transaction the batch's file holds; rows of one day are in the order they were stored. */
+export function batchRows(db: DB, batchId: string): HeldRow[] {
+  return db.prepare(`SELECT t.id, t.txn_date, t.amount_cents, t.raw_description FROM transactions t WHERE ${HELD_BY} ORDER BY t.txn_date, t.rowid`).all(batchId, batchId) as HeldRow[];
+}
+
+/** Records that the batch's file also holds a transaction stored by another batch. */
+export function insertSharedRow(db: DB, batchId: string, transactionId: string): void {
+  db.prepare(`INSERT OR IGNORE INTO shared_rows (batch_id, transaction_id) VALUES (?, ?)`).run(batchId, transactionId);
+}
 
 /**
- * Rows of `batchId` that a later file also holds, with the batch to keep each
- * under. A date-range export overlapping a stored one skips the rows they
- * share (it was checked to hold exactly the same ones), so the earlier batch
- * owns them on behalf of both: they are the later file's rows as much as its own.
+ * Rows of `batchId` that another file also holds, with the batch to keep each
+ * under. An overlapping export skips the rows already stored, so the earlier
+ * batch owns them on behalf of both: they are the later file's as much as its own.
  */
-export function rowsSharedWithLaterBatches(db: DB, batchId: string): { id: string; natural_key: string; txn_date: string; keepUnder: string }[] {
-  const batch = getBatch(db, batchId);
-  if (!batch) return [];
+export function rowsOtherBatchesHold(db: DB, batchId: string): { id: string; natural_key: string; txn_date: string; keepUnder: string }[] {
   // rowid order is ingest order (ids are content hashes, and two ingests can share a timestamp).
-  const later = (
-    db
-      .prepare(
-        `SELECT o.* FROM ingest_batches o JOIN ingest_batches b ON b.batch_id = ?
-         WHERE o.account_id = b.account_id AND o.rowid > b.rowid AND o.period_from <= b.period_to AND o.period_to >= b.period_from ORDER BY o.rowid`,
-      )
-      .all(batchId) as BatchRow[]
-  ).filter(skippedSharedRows);
-  if (later.length === 0) return [];
-  const rows = db.prepare(`SELECT id, natural_key, txn_date FROM transactions WHERE batch_id = ? ORDER BY txn_date, id`).all(batchId) as { id: string; natural_key: string; txn_date: string }[];
-  return rows.flatMap((r) => {
-    const owner = later.find((o) => (o.period_from ?? '') <= r.txn_date && r.txn_date <= (o.period_to ?? ''));
-    return owner ? [{ ...r, keepUnder: owner.batch_id }] : [];
-  });
+  return db
+    .prepare(
+      `SELECT t.id, t.natural_key, t.txn_date,
+              (SELECT s.batch_id FROM shared_rows s JOIN ingest_batches o ON o.batch_id = s.batch_id WHERE s.transaction_id = t.id ORDER BY o.rowid LIMIT 1) AS keepUnder
+       FROM transactions t WHERE t.batch_id = ? AND t.id IN (SELECT transaction_id FROM shared_rows) ORDER BY t.txn_date, t.id`,
+    )
+    .all(batchId) as { id: string; natural_key: string; txn_date: string; keepUnder: string }[];
 }
 
 /** Passes rows and balances another stored file also states to that file's batch, before `batchId` goes. */
@@ -124,8 +133,10 @@ function handOver(db: DB, batchId: string): void {
   if (!batch) return;
   const gained = new Map<string, number>();
   const move = db.prepare(`UPDATE transactions SET batch_id = ? WHERE id = ?`);
-  for (const r of rowsSharedWithLaterBatches(db, batchId)) {
+  const unshare = db.prepare(`DELETE FROM shared_rows WHERE batch_id = ? AND transaction_id = ?`);
+  for (const r of rowsOtherBatchesHold(db, batchId)) {
     move.run(r.keepUnder, r.id);
+    unshare.run(r.keepUnder, r.id);
     gained.set(r.keepUnder, (gained.get(r.keepUnder) ?? 0) + 1);
   }
   for (const [id, n] of gained) {
@@ -149,9 +160,9 @@ function handOver(db: DB, batchId: string): void {
       if (bal.source === 'statement' ? o.period_to !== d : o.balance_reconciles !== 1 || d < o.period_from || d >= o.period_to) continue;
       // As monthEndBalances: the closing balance less every later amount the file holds, its shared rows included.
       const after = db
-        .prepare(`SELECT COALESCE(SUM(amount_cents), 0) FROM transactions WHERE account_id = ? AND txn_date > ? AND txn_date <= ? AND (batch_id = ? OR ?)`)
+        .prepare(`SELECT COALESCE(SUM(t.amount_cents), 0) FROM transactions t WHERE t.txn_date > ? AND ${HELD_BY}`)
         .pluck()
-        .get(batch.account_id, d, o.period_to, o.batch_id, skippedSharedRows(o) ? 1 : 0) as number;
+        .get(d, o.batch_id, o.batch_id) as number;
       keep.run(o.batch_id, o.closing_balance_cents - (bal.source === 'statement' ? 0 : after), batch.account_id, d, bal.source);
       break;
     }
@@ -173,6 +184,7 @@ export function deleteBatch(db: DB, batchId: string): void {
      WHERE transfer_pair_id IN (SELECT id FROM transactions WHERE batch_id = ?)`,
   ).run(batchId);
   db.prepare(`DELETE FROM recurring_members WHERE transaction_id IN (SELECT id FROM transactions WHERE batch_id = ?)`).run(batchId);
+  db.prepare(`DELETE FROM shared_rows WHERE batch_id = ?`).run(batchId);
   db.prepare(`DELETE FROM transactions WHERE batch_id = ?`).run(batchId);
   db.prepare(`DELETE FROM balances WHERE batch_id = ?`).run(batchId);
   db.prepare(`DELETE FROM ingest_batches WHERE batch_id = ?`).run(batchId);

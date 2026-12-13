@@ -12,12 +12,13 @@ import { recategorizeAll } from '../categorize/recategorize.js';
 import { detectTransfers, type TransferReport } from '../categorize/transfers.js';
 import type { AppContext } from '../server/context.js';
 import { ensureAccount, getAccount, listAccounts, makeAccountId, type AccountRow } from '../store/repositories/accounts.js';
-import { DEDUPLICATED, deleteBatch, findBatchBySha, findOverlappingBatches, getBatch, insertBatch, rowsSharedWithLaterBatches, updateBatchCounts, type BatchRow } from '../store/repositories/batches.js';
+import { DEDUPLICATED, deleteBatch, findBatchBySha, findOverlappingBatches, getBatch, insertBatch, insertSharedRow, updateBatchCounts, type BatchRow } from '../store/repositories/batches.js';
 import { upsertStatementBalance } from '../store/repositories/balances.js';
 import { insertTransaction, naturalKeysInRange } from '../store/repositories/transactions.js';
 import { sumCents } from '../money.js';
 import type { DB } from '../store/db.js';
 import type { AccountKind, DateRange, Institution, StatementFormat } from '../types.js';
+import { alignWithStored } from './align.js';
 import { continuesStoredBatches } from './continues.js';
 import { naturalKeys, sha256 } from './natural-key.js';
 import { boundParseResult, MAX_FAILED_ROWS_KEPT } from './bounds.js';
@@ -42,7 +43,7 @@ export interface IngestRequest {
 }
 
 /** Derives merchant/category/transfer flag for a row. Defaults to the rule engine. */
-export type Enricher = (rawDescription: string) => Enrichment;
+export type Enricher = (rawDescription: string, transactionId: string) => Enrichment;
 export const noEnrichment: Enricher = () => NO_ENRICHMENT;
 
 export class IngestError extends Error {
@@ -199,7 +200,7 @@ export async function ingestStatement(
       // Category rules are read here, after the only await, so a rule set meanwhile is used.
       const enrich: Enricher =
         enricher ??
-        ((categorizer) => (raw: string) => categorizer.categorize(raw))(Categorizer.load(ctx.db));
+        ((categorizer) => (raw: string, id: string) => categorizer.categorize(raw, id))(Categorizer.load(ctx.db));
       // An existing account narrows the candidates to formats for its kind (and
       // its bank), which settles ties between same-shaped chequing and card CSVs.
       const givenAccount = req.accountId !== undefined ? getAccount(ctx.db, req.accountId) : undefined;
@@ -321,7 +322,8 @@ export async function ingestStatement(
 
       // 4. Overlap guard (doc 02 "Period overlap", doc 03 "Known limitation").
       let keys = naturalKeys(parsed.rows);
-      let skipKeys = new Set<string>();
+      // Position in the file → id of the stored transaction it is.
+      let already = new Map<number, string>();
       const warnings: ParserWarning[] = [...parsed.warnings];
       if (known && fileMask !== undefined && known.mask !== null && known.mask !== fileMask) {
         // Not refused: a replaced card keeps its account and gets a new number.
@@ -362,18 +364,28 @@ export async function ingestStatement(
             to: minDate(period.to, b.period_to ?? period.to),
           }));
           const inWindow = (d: string): boolean => windows.some((w) => d >= w.from && d <= w.to);
-          const stored = new Set<string>();
-          // The batch being replaced goes, except the rows another file holds too: the rest must come from this file.
-          for (const w of windows) for (const k of naturalKeysInRange(ctx.db, accountId, w.from, w.to, req.replaceBatchId)) stored.add(k);
-          if (req.replaceBatchId !== undefined) for (const r of rowsSharedWithLaterBatches(ctx.db, req.replaceBatchId)) if (inWindow(r.txn_date)) stored.add(r.natural_key);
+          const stored = new Map(windows.flatMap((w) => [...naturalKeysInRange(ctx.db, accountId, w.from, w.to, req.replaceBatchId)]));
           const inFile = new Set(parsed.rows.flatMap((r, i) => (inWindow(r.txnDate) ? [keys[i] ?? ''] : [])));
           const overlap: DateRange = { from: minDate(...windows.map((w) => w.from)), to: maxDate(...windows.map((w) => w.to)) };
           const onlyInFile = [...inFile].filter((k) => !stored.has(k)).length;
-          const onlyStored = [...stored].filter((k) => !inFile.has(k)).length;
+          const onlyStored = [...stored.keys()].filter((k) => !inFile.has(k)).length;
           const continues = continuesStoredBatches(ctx.db, parsed, overlapping);
           const matches = onlyInFile === 0 && onlyStored === 0;
           const carriesOnFrom = matches && !continues ? overlapping.filter((b) => continuesStoredBatches(ctx.db, parsed, [b])) : [];
-          if (carriesOnFrom.length > 0) {
+          // Days that differ, or look-alikes the dates cannot settle: the running balance may say which rows are stored.
+          const aligned = !continues && (!matches || carriesOnFrom.length > 0) ? alignWithStored(ctx.db, parsed, overlapping) : null;
+          if (aligned) {
+            already = aligned;
+            const taken = naturalKeysInRange(ctx.db, accountId, period.from, period.to, req.replaceBatchId);
+            const fresh = parsed.rows.flatMap((_r, i) => (aligned.has(i) ? [] : [i]));
+            const freshKeys = naturalKeys(fresh.flatMap((i) => parsed.rows[i] ?? []), taken);
+            keys = parsed.rows.map(() => '');
+            fresh.forEach((i, k) => (keys[i] = freshKeys[k] ?? ''));
+            warnings.push({
+              code: DEDUPLICATED,
+              message: `${String(aligned.size)} of the file's rows were already stored and were skipped. The files were cut in the middle of shared days (${overlap.from} to ${overlap.to}), so the running balance was used to tell which rows both hold.`,
+            });
+          } else if (carriesOnFrom.length > 0) {
             // One stored file ends where this one starts (by balance), so a purchase that looks the same in both was
             // made twice; another file shares rows with it. Skipping the look-alikes would lose one, so it is refused.
             return {
@@ -385,9 +397,8 @@ export async function ingestStatement(
                 `By its balance this file carries on exactly from ${carriesOnFrom.map((b) => b.batch_id).join(', ')}, so a same-day purchase that looks identical in both was made twice, but it also overlaps ` +
                 `${overlapping.filter((b) => !carriesOnFrom.includes(b)).map((b) => b.batch_id).join(', ')}. Nothing was written. Replace the overlapped batch with this file (replace_batch_id) if this file covers all its dates.`,
             };
-          }
-          if (matches && !continues) {
-            skipKeys = inFile;
+          } else if (matches && !continues) {
+            already = new Map(keys.flatMap((k, i) => { const id = stored.get(k); return id === undefined ? [] : [[i, id]]; }));
             warnings.push({
               code: DEDUPLICATED,
               message: `${inFile.size} rows from ${overlap.from} to ${overlap.to} were already stored and were skipped.`,
@@ -416,7 +427,7 @@ export async function ingestStatement(
 
       // 4b. The same account stored under another id (another format of the same download)?
       if (req.allowMatchingAccount !== true) {
-        const fresh = parsed.rows.filter((_r, i) => !skipKeys.has(keys[i] ?? ''));
+        const fresh = parsed.rows.filter((_r, i) => !already.has(i));
         const match = findMatchingAccount(ctx.db, accountId, fresh);
         if (match) {
           return {
@@ -486,13 +497,16 @@ export async function ingestStatement(
 
         parsed.rows.forEach((row, i) => {
           const nk = keys[i] ?? '';
-          if (skipKeys.has(nk)) {
+          const storedId = already.get(i);
+          if (storedId !== undefined) {
+            insertSharedRow(ctx.db, batchId, storedId);
             skipped++;
             return;
           }
-          const e = enrich(row.rawDescription);
+          const id = `t_${sha256(`${accountId}|${nk}`).slice(0, 20)}`;
+          const e = enrich(row.rawDescription, id);
           const ok = insertTransaction(ctx.db, {
-            id: `t_${sha256(`${accountId}|${nk}`).slice(0, 20)}`,
+            id,
             account_id: accountId,
             batch_id: batchId,
             txn_date: row.txnDate,
@@ -506,6 +520,7 @@ export async function ingestStatement(
             inserted++;
             if (e.category === null) uncategorized++;
           } else {
+            insertSharedRow(ctx.db, batchId, id);
             skipped++;
           }
         });

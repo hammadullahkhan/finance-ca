@@ -28,7 +28,7 @@ export function normalizeDescription(raw: string): string {
  * by a file this one continues (continues.ts): an identical purchase there is
  * a different one, so the index carries on after it.
  */
-export function naturalKeys(rows: readonly ParsedRow[], taken: ReadonlySet<string> = new Set()): string[] {
+export function naturalKeys(rows: readonly ParsedRow[], taken: { has(key: string): boolean } = new Set<string>()): string[] {
   const seen = new Map<string, number>();
   return rows.map((r) => {
     const tuple = `${r.txnDate}|${r.amountCents}|${normalizeDescription(r.rawDescription)}`;

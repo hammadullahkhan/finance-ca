@@ -4,7 +4,7 @@ import { recategorizeAll } from '../../categorize/recategorize.js';
 import { detectTransfers } from '../../categorize/transfers.js';
 import type { DB } from '../../store/db.js';
 import { getAccount } from '../../store/repositories/accounts.js';
-import { deleteBatch, getBatch, rowsSharedWithLaterBatches } from '../../store/repositories/batches.js';
+import { deleteBatch, getBatch, rowsOtherBatchesHold } from '../../store/repositories/batches.js';
 import { defineTool, ToolError } from '../tool.js';
 import { idInput } from './shared.js';
 
@@ -25,7 +25,7 @@ const count = (db: DB, sql: string, ...params: string[]): number => db.prepare(s
 function planBatch(db: DB, batchId: string): Removal {
   const b = getBatch(db, batchId);
   if (!b) throw new ToolError(`no batch ${batchId}; list_accounts shows the accounts, and ingest_statement or get_ingest_report names the batch of a file`);
-  const kept = rowsSharedWithLaterBatches(db, batchId).length;
+  const kept = rowsOtherBatchesHold(db, batchId).length;
   return {
     account_id: b.account_id,
     statements: [{ batch_id: b.batch_id, source_path: b.source_path, period: b.period_from !== null && b.period_to !== null ? { from: b.period_from, to: b.period_to } : null }],

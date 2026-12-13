@@ -20,7 +20,8 @@ First public version. Local only: no network access at runtime.
 
 ### Statement formats
 - TD chequing CSV, TD Visa CSV, TD Visa PDF; the two CSVs are told apart by their balance column.
-  Back-to-back card files that share a few dates are both stored in full
+  Back-to-back card files that share a few dates are both stored in full; a card downloaded
+  mid-cycle and again later is matched by its running balance, so nothing is counted twice
 - RBC, Scotiabank, BMO, CIBC chequing and card CSV; Tangerine chequing CSV (also read for
   savings exports, as chequing)
 - Generic OFX / QFX (any institution, any account kind)
@@ -37,6 +38,9 @@ First public version. Local only: no network access at runtime.
   payment is found as recurring and as one bill
 - find_anomalies no longer flags everyday small purchases, two branches of a chain, or a recurring charge at its usual price
 - annualized_cost_cents is null for a recurring charge that has ended
+- set_category_rule can file a single transaction (match_type transaction_id): one e-transfer as rent, one gift at a grocer
+- get_spending_summary and get_cash_flow say how much of the excluded transfers went where no stored account shows it
+  (e-transfers to people, loans, accounts not on file)
 - get_net_worth and get_coverage_gaps list accounts_not_on_file: loans, mortgages, cards and investments paid but not stored
 - Replacing a statement no longer loses the transactions a later overlapping file had skipped as already stored, nor
   those only the replaced file held

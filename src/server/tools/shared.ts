@@ -5,12 +5,13 @@
  */
 import { z } from 'zod';
 import { addDays, isIsoDate, localDate } from '../../ingest/dates.js';
-import { formatCents, MAX_INPUT_CENTS } from '../../money.js';
+import { formatCents, MAX_INPUT_CENTS, sumCents } from '../../money.js';
 import { findCoverageGaps, type AccountGap } from '../../analysis/coverage.js';
 import { findBatchesWithFailedRows, findUnreconciledBatches, type BatchRow } from '../../store/repositories/batches.js';
 import type { AppContext } from '../context.js';
 import { ToolError } from '../tool.js';
 import { findBalanceBreaks, type BalanceBreak } from '../../analysis/balance-breaks.js';
+import { E_TRANSFER } from '../../analysis/accounts-not-on-file.js';
 
 export const isoDateSchema = z.string().refine(isIsoDate, { message: 'expected a real date as YYYY-MM-DD' });
 /** A non-negative money input in integer cents, bounded so sums stay exact. */
@@ -127,6 +128,43 @@ export function coverageWarning(
     !anyBatchOverlaps(ctx, from, to, accountIds),
     findBatchesWithFailedRows(ctx.db, from ?? null, to ?? null, accountIds),
   );
+}
+
+export interface ExcludedTransfers {
+  total_cents: number;
+  total_display: string;
+  txn_count: number;
+  /**
+   * The part with no matching row in another stored account: money that went to, or came from, somewhere no
+   * statement on file shows (another person, a loan, an account not added). `e_transfers` is the part of those
+   * worded as an e-transfer, usually to or from another person.
+   */
+  other_side_not_stored: { money_out_cents: number; money_in_cents: number; txn_count: number; e_transfers: { money_out_cents: number; money_in_cents: number; txn_count: number } };
+}
+
+/** What a spending or cash-flow total left out as transfers. `w` holds the total's other filters, aliased `t` and `c`. */
+export function excludedTransfers(ctx: AppContext, w: Where): ExcludedTransfers {
+  const tw = new Where();
+  tw.clauses.push(...w.clauses, 't.is_transfer = 1');
+  tw.params.push(...w.params);
+  const rows = ctx.db.prepare(`SELECT t.amount_cents AS cents, t.raw_description AS raw, t.transfer_pair_id AS pair ${TXN_FROM} ${tw.toSql()}`).all(...tw.params) as {
+    cents: number;
+    raw: string;
+    pair: string | null;
+  }[];
+  const part = (rs: typeof rows): { money_out_cents: number; money_in_cents: number; txn_count: number } => ({
+    money_out_cents: sumCents(rs.filter((r) => r.cents < 0).map((r) => r.cents)),
+    money_in_cents: sumCents(rs.filter((r) => r.cents > 0).map((r) => r.cents)),
+    txn_count: rs.length,
+  });
+  const unmatched = rows.filter((r) => r.pair === null);
+  const total = sumCents(rows.map((r) => r.cents));
+  return {
+    total_cents: total,
+    total_display: display(total),
+    txn_count: rows.length,
+    other_side_not_stored: { ...part(unmatched), e_transfers: part(unmatched.filter((r) => E_TRANSFER.test(r.raw))) },
+  };
 }
 
 /** Whether any stored statement (of the given accounts) covers some day of the range. */

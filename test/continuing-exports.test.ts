@@ -81,15 +81,15 @@ describe('back-to-back card exports that share dates', () => {
     expect(total(h)).toEqual({ n: 3, c: -4710 });
   });
 
-  it('is refused, not guessed, when it carries on from one stored file and overlaps another', async () => {
+  it('carries on from one stored file and contains another: the balance tells its look-alike row from the stored one', async () => {
     const h = await createHarness();
     await ingest(h, 'later.csv', card(14710, [['2026-05-10', 'SAMPLE BOOKS', -700], ['2026-05-20', 'SAMPLE BOOKS', -800]]));
     await ingest(h, 'a.csv', card(10000, [['2026-03-10', 'FAKE GROCER', -3000], ['2026-04-04', 'SAMPLE COFFEE CO', -210]]));
     const long = card(13210, [['2026-04-04', 'SAMPLE COFFEE CO', -210], ['2026-04-20', 'FAKE GROCER', -1290], ['2026-05-10', 'SAMPLE BOOKS', -700], ['2026-05-20', 'SAMPLE BOOKS', -800], ['2026-06-01', 'FAKE GROCER', -100]]);
-    const r = (await ingest(h, 'long.csv', long)) as { status: string; message?: string };
-    expect(r.status).toBe('period_overlap');
-    expect(r.message).toMatch(/carries on exactly from b_\w+, so a same-day purchase that looks identical in both was made twice/);
-    expect((total(h) as { n: number }).n).toBe(4);
+    expect(await ingest(h, 'long.csv', long)).toMatchObject({ status: 'ok', transactions_inserted: 3, balance_reconciles: true });
+    // 100.00 owed before the first file, 163.10 after the last row; the coffee of April 4 was bought twice.
+    expect(total(h)).toEqual({ n: 7, c: -6310 });
+    expect(h.ctx.db.prepare(`SELECT COUNT(*) FROM transactions WHERE txn_date = '2026-04-04'`).pluck().get()).toBe(2);
   });
 
   it('is still refused when both balances are zero and the shared days hold the same purchase', async () => {

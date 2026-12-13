@@ -25,7 +25,7 @@ export function userRuleId(matchType: string, pattern: string, category: string)
 
 export const NO_ENRICHMENT: Enrichment = { merchant: null, category: null, category_source: null, is_transfer: 0, transfer_source: null };
 
-export type MatchType = 'merchant_exact' | 'merchant_contains' | 'description_regex';
+export type MatchType = 'merchant_exact' | 'merchant_contains' | 'description_regex' | 'transaction_id';
 
 interface RuleRow {
   rule_id: string;
@@ -54,6 +54,9 @@ export function compileRule(r: RuleRow): CompiledRule {
   const p = foldText(r.pattern);
   const user = r.is_user_defined !== 0;
   switch (r.match_type) {
+    case 'transaction_id':
+      // Looked up by id (Categorizer.byId), never matched against text.
+      return { ...r, test: () => false };
     case 'merchant_exact':
       return { ...r, test: (m, _raw, folded, former) => m !== null && (folded === p || (user && former === p)) };
     case 'merchant_contains':
@@ -81,6 +84,8 @@ export class Categorizer {
   private constructor(
     private readonly rules: readonly CompiledRule[],
     private readonly transferCategories: ReadonlySet<string>,
+    /** Rules for one transaction each; they win over every other rule. */
+    private readonly byId: ReadonlyMap<string, CompiledRule>,
   ) {}
 
   static load(db: DB): Categorizer {
@@ -98,14 +103,22 @@ export class Categorizer {
       }
     });
     const transfers = db.prepare(`SELECT name FROM categories WHERE is_transfer = 1`).all() as { name: string }[];
-    return new Categorizer(rules, new Set(transfers.map((t) => t.name)));
+    // Newest first in `rules`, so the first seen for an id is the one that counts.
+    const byId = new Map<string, CompiledRule>();
+    for (const r of rules) if (r.match_type === 'transaction_id' && !byId.has(r.pattern)) byId.set(r.pattern, r);
+    return new Categorizer(
+      rules.filter((r) => r.match_type !== 'transaction_id'),
+      new Set(transfers.map((t) => t.name)),
+      byId,
+    );
   }
 
-  categorize(raw: string): Enrichment {
+  /** `id`: the stored transaction the text belongs to, when there is one, so a rule for that transaction applies. */
+  categorize(raw: string, id?: string): Enrichment {
     const merchant = normalizeMerchant(raw);
     const folded = foldText(merchant ?? raw);
     const former = formerName(raw);
-    const rule = this.rules.find((r) => r.test(merchant, raw, folded, former));
+    const rule = (id === undefined ? undefined : this.byId.get(id)) ?? this.rules.find((r) => r.test(merchant, raw, folded, former));
     if (!rule) return { ...NO_ENRICHMENT, merchant };
     const transfer = this.transferCategories.has(rule.category);
     return {

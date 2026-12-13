@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { defineTool, ToolError } from '../tool.js';
-import { addRange, categoryListInput, centsInput, idListInput, textInput, coverageWarning, display, expandCategories, rangeInput, sensitiveInput, SENSITIVE_SQL, TXN_FROM, Where } from './shared.js';
+import { addRange, categoryListInput, centsInput, idListInput, textInput, coverageWarning, display, excludedTransfers, expandCategories, rangeInput, sensitiveInput, SENSITIVE_SQL, TXN_FROM, Where } from './shared.js';
 import { foldText } from '../../categorize/merchants.js';
 
 interface Row {
@@ -185,7 +185,9 @@ export const getSpendingSummaryTool = defineTool({
   name: 'get_spending_summary',
   description:
     'Returns pre-aggregated totals grouped by month, category, merchant, account, or month and category. Defaults to ' +
-    'money out (negative totals) and excludes transfers between your own accounts, reporting their total separately. ' +
+    'money out (negative totals) and excludes transfers, reporting their total in transfers_excluded; its ' +
+    'other_side_not_stored is the part with no matching row in another stored account (e-transfers to people, loans, ' +
+    'accounts not added), so it may be spending no category shows. ' +
     'A non-null coverage_warning means a statement in the range did not reconcile and the totals may be wrong. ' +
     'Sensitive (health) categories are reported under their parent category unless include_sensitive_detail is true. ' +
     'At most `limit` rows, the largest totals (month groupings stay in month order); the rest are summed in `other`, so ' +
@@ -246,17 +248,6 @@ export const getSpendingSummaryTool = defineTool({
       )
       .all(...spendWhere.params) as (Record<string, string> & { total_cents: number; txn_count: number })[];
 
-    let transfersExcluded: { total_cents: number; total_display: string; txn_count: number } | null = null;
-    if (!a.include_transfers) {
-      const tw = new Where();
-      tw.clauses.push(...w.clauses, 't.is_transfer = 1');
-      tw.params.push(...w.params);
-      const t = ctx.db.prepare(`SELECT COALESCE(SUM(t.amount_cents), 0) AS s, COUNT(*) AS n ${TXN_FROM} ${tw.toSql()}`).get(...tw.params) as {
-        s: number;
-        n: number;
-      };
-      transfersExcluded = { total_cents: t.s, total_display: display(t.s), txn_count: t.n };
-    }
 
     const grand = rows.reduce((s, r) => s + r.total_cents, 0);
     // Keep the largest groups (by absolute total), in the query's order; sum the rest.
@@ -277,7 +268,7 @@ export const getSpendingSummaryTool = defineTool({
           : null,
       grand_total_cents: grand,
       grand_total_display: display(grand),
-      transfers_excluded: transfersExcluded,
+      transfers_excluded: a.include_transfers ? null : excludedTransfers(ctx, w),
       coverage_warning: coverageWarning(ctx, a.from, a.to, a.account_ids),
     };
   },

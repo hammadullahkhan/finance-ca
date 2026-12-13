@@ -33,7 +33,7 @@ describe('migration 6', () => {
     db.prepare(`INSERT INTO category_rules (rule_id, match_type, pattern, category, priority, is_user_defined, created_at) VALUES (?, 'merchant_contains', ?, 'Transfers', 10, 1, '2026-12-10')`).run(userRuleId('merchant_contains', twinPattern, 'Transfers'), twinPattern);
     db.prepare(`INSERT INTO category_rules (rule_id, match_type, pattern, category, priority, is_user_defined, created_at) VALUES ('r_twin_old00', 'merchant_contains', 'TFR-FROM 99995555', 'Transfers', 10, 1, '2026-12-01')`).run();
     db.prepare(`UPDATE ingest_batches SET source_path = 'statements/TD_1234567890123.csv'`).run();
-    db.exec('DROP TABLE income_slips'); // migration 7 adds it
+    db.exec('DROP TABLE income_slips; DROP TABLE shared_rows'); // migrations 7 and 10 add them
     db.prepare(`UPDATE schema_meta SET value = '5' WHERE key = 'schema_version'`).run();
     db.close();
 

@@ -10,7 +10,7 @@ import { roundRatio } from '../../money.js';
 import { getAccount } from '../../store/repositories/accounts.js';
 import type { AppContext } from '../context.js';
 import { defineTool, ToolError } from '../tool.js';
-import { addRange, balanceWarning, idInput, idListInput, coverageWarning, display, rangeInput, redactor, sensitiveInput, Where, noCoverageWarning } from './shared.js';
+import { addRange, balanceWarning, idInput, idListInput, coverageWarning, display, excludedTransfers, rangeInput, redactor, sensitiveInput, Where, noCoverageWarning } from './shared.js';
 
 const includeTransfersInput = {
   include_transfers: z.boolean().default(false).describe('Count transfers between your own accounts (card payments, savings moves). Off by default.'),
@@ -70,7 +70,8 @@ export const getCashFlowTool = defineTool({
     'Returns money in, refunds, money out and net per period (month, quarter or year), plus savings_rate = net / inflow as a ' +
     'ratio (null when there was no inflow). refunds_cents is money in that gives back money spent (store and tax refunds, ' +
     'card rewards): part of net, not of inflow. Transfers between your own accounts are excluded by default, so paying ' +
-    'the card from chequing is neither inflow nor outflow.',
+    'the card from chequing is neither inflow nor outflow; transfers_excluded gives their total, and in ' +
+    'other_side_not_stored the part with no matching row in another stored account.',
   inputSchema: {
     ...rangeInput,
     granularity: z.enum(['month', 'quarter', 'year']).default('month'),
@@ -81,6 +82,7 @@ export const getCashFlowTool = defineTool({
     const w = new Where();
     addRange(w, a.from, a.to);
     w.in('t.account_id', a.account_ids);
+    const excluded = a.include_transfers ? null : excludedTransfers(ctx, w);
     if (!a.include_transfers) w.add('t.is_transfer = 0');
     const rows = ctx.db
       .prepare(
@@ -126,6 +128,7 @@ export const getCashFlowTool = defineTool({
       granularity: a.granularity,
       periods: out,
       total: shape(tin, tref, tout),
+      transfers_excluded: excluded,
       coverage_warning: coverageWarning(ctx, a.from, a.to, a.account_ids),
     };
   },

@@ -41,7 +41,7 @@ const LOAN = /\bLN PYMT\b|\bLOANS?\b|\bPR[EÊ]T\b/i;
 const CARD = /\bTFR-TO C\/C\b|\bCIBC CPD\b|\bAMEX\b/i;
 const OWN_BANK_CARD = /\bTFR-TO C\/C\b/i;
 /** Sent to or received from a person: no account of the user's is missing. */
-const E_TRANSFER = /\bE-?TFR\b|\bE-?TRANSFER\b|\bVIREMENT INTERAC\b/i;
+export const E_TRANSFER = /\bE-?TFR\b|\bE-?TRANSFER\b|\bVIREMENT INTERAC\b/i;
 
 export function movementsOffFile(db: DB, asOf: string, hideText: (category: string | null) => boolean): OffFileMovement[] {
   const accounts = db.prepare(`SELECT account_id, kind, mask FROM accounts ORDER BY account_id`).all() as { account_id: string; kind: string; mask: string | null }[];

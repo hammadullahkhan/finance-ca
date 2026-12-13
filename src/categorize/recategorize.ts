@@ -43,7 +43,7 @@ export function recategorizeAll(db: DB, opts: { dryRun: boolean }): CategoryChan
 
   const changes: { change: CategoryChange; next: Omit<Row, 'id' | 'account_id' | 'txn_date' | 'amount_cents' | 'raw_description'> }[] = [];
   for (const r of rows) {
-    const e = cat.categorize(r.raw_description);
+    const e = cat.categorize(r.raw_description, r.id);
     const paired = r.transfer_source === 'paired';
     const next = {
       merchant: e.merchant,

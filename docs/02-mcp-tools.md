@@ -159,8 +159,17 @@ the same file is a no-op based on content hash.
   settles rows that look the same in both files: the same coffee bought twice
   on the day the files were cut is two purchases when the later file opens on
   the earlier one's closing balance, and one when it opens on the balance
-  before it. A file that carries on from one stored batch while overlapping
-  another is refused (`period_overlap`): skipping look-alikes would lose one.
+  before it.
+- **Files cut mid-day.** A card downloaded part-way through its cycle and again
+  later differs on the days near the cut, so whole days never match. The
+  running balance then decides (`src/ingest/align.ts`): where the file passes
+  through a stored file's opening or closing balance with exactly its rows
+  between, those rows are already stored and are skipped (the
+  `period_overlap_deduplicated` warning says the balance was used). Every
+  overlapped batch must be settled this way, by one reading only, with the
+  leftover rows at most 10 days from the cut. Anything less is refused as
+  `period_overlap`: a description the bank reworded, a zero balance with
+  look-alikes left over, or identical same-day purchases split by the cut.
 - **Replacing a batch another file overlaps.** Rows the later file skipped
   because the replaced batch held them are kept, under the later file (doc 03).
 
@@ -405,9 +414,20 @@ covers everything)
   "rows": [ { "month": "2026-11", "category": "Dining", "total_cents": -61240, "txn_count": 23 } ],
   "rows_total": 1, "truncated": false, "other": null,
   "grand_total_cents": -1842300,
+  "transfers_excluded": {
+    "total_cents": -310000, "txn_count": 5,
+    "other_side_not_stored": {
+      "money_out_cents": -145000, "money_in_cents": 0, "txn_count": 3,
+      "e_transfers": { "money_out_cents": -125000, "money_in_cents": 0, "txn_count": 2 }
+    }
+  },
   "coverage_warning": null
 }
 ```
+`transfers_excluded` is what the total left out (`null` with
+`include_transfers`). `other_side_not_stored` is the part with no matching row
+in another stored account: an e-transfer to a person, a loan payment, a move to
+an account not on file. It may be spending that no category shows.
 
 ### `get_recurring_charges`
 Detects subscriptions and recurring bills by clustering same-merchant,
@@ -467,6 +487,7 @@ a spending category (a store return), in Income Tax, and in Refunds (card
 rewards). `net = inflow + refunds + outflow`. A category the user made outside
 Income counts as spending once any money has gone out under it; one that only
 ever received money is income. Uncategorized deposits stay in inflow.
+`transfers_excluded` covers the whole range, as in `get_spending_summary`.
 
 ---
 
@@ -495,8 +516,8 @@ is `true`; counts and totals remain.
 **Input:**
 | Field | Type | Notes |
 |---|---|---|
-| `match_type` | `merchant_exact`\|`merchant_contains`\|`description_regex` | |
-| `pattern` | string | for `description_regex`: case-insensitive, run on V8's linear-time engine so no pattern can hang the server; backreferences and lookaround are refused |
+| `match_type` | `merchant_exact`\|`merchant_contains`\|`description_regex`\|`transaction_id` | `transaction_id`: one transaction only, winning over every other rule; a second one for the same transaction replaces the first |
+| `pattern` | string | for `transaction_id`: an `id` from `query_transactions`, which must be stored. For `description_regex`: case-insensitive, run on V8's linear-time engine so no pattern can hang the server; backreferences and lookaround are refused |
 | `category` | string | must exist, or `create_category: true` |
 | `create_category` | bool | default `false` |
 | `parent` | string | parent when creating a category; omit for a new top-level one |

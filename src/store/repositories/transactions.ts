@@ -39,12 +39,19 @@ export function insertTransaction(db: DB, t: NewTransaction): boolean {
   return r.changes === 1;
 }
 
-/** Natural keys already stored for the account with txn_date in [from, to]. */
-export function naturalKeysInRange(db: DB, accountId: string, from: IsoDate, to: IsoDate, exceptBatchId = ''): Set<string> {
+/**
+ * Natural key → transaction id, for the account's rows with txn_date in
+ * [from, to]. `replacedBatchId` is about to go, so its rows are left out,
+ * except those another file holds too, which stay.
+ */
+export function naturalKeysInRange(db: DB, accountId: string, from: IsoDate, to: IsoDate, replacedBatchId = ''): Map<string, string> {
   const rows = db
-    .prepare(`SELECT natural_key FROM transactions WHERE account_id = ? AND txn_date BETWEEN ? AND ? AND batch_id <> ?`)
-    .all(accountId, from, to, exceptBatchId) as { natural_key: string }[];
-  return new Set(rows.map((r) => r.natural_key));
+    .prepare(
+      `SELECT natural_key, id FROM transactions WHERE account_id = ? AND txn_date BETWEEN ? AND ?
+         AND (batch_id <> ? OR id IN (SELECT transaction_id FROM shared_rows))`,
+    )
+    .all(accountId, from, to, replacedBatchId) as { natural_key: string; id: string }[];
+  return new Map(rows.map((r) => [r.natural_key, r.id]));
 }
 
 export function countTransactions(db: DB): number {

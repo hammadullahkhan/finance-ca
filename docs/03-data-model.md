@@ -93,7 +93,7 @@ CREATE TABLE categories (
 -- ─── Categorization rules ───────────────────────────────────────────────────
 CREATE TABLE category_rules (
   rule_id           TEXT PRIMARY KEY,
-  match_type        TEXT NOT NULL,           -- merchant_exact|merchant_contains|description_regex
+  match_type        TEXT NOT NULL,           -- merchant_exact|merchant_contains|description_regex|transaction_id
   pattern           TEXT NOT NULL,
   category          TEXT NOT NULL REFERENCES categories(name),
   priority          INTEGER NOT NULL DEFAULT 100,  -- lower wins
@@ -172,6 +172,13 @@ CREATE TABLE recurring_members (
   PRIMARY KEY (recurring_id, transaction_id)
 );
 
+-- ─── Rows an overlapping file also holds (see "Rows two files share") ───────
+CREATE TABLE shared_rows (
+  batch_id          TEXT NOT NULL REFERENCES ingest_batches(batch_id),
+  transaction_id    TEXT NOT NULL REFERENCES transactions(id),  -- owned by another batch
+  PRIMARY KEY (batch_id, transaction_id)
+);
+
 -- ─── Schema versioning ──────────────────────────────────────────────────────
 CREATE TABLE schema_meta (
   key   TEXT PRIMARY KEY,
@@ -198,12 +205,12 @@ backup still holds the unmasked text; delete it once the upgrade is checked.
 ## Rows two files share
 
 A transaction is stored once, under the first file that held it; a later
-date-range export that overlaps skips it. The first file therefore holds that
-row for both. When it is replaced or removed (`replace_batch_id`,
+date-range export that overlaps skips it and notes it in `shared_rows`. The
+first file therefore holds that row for both. When it is replaced or removed (`replace_batch_id`,
 `remove_stored_data`), shared rows and balances pass to the later file instead
 of going with it (`deleteBatch`, `src/store/repositories/batches.ts`). The
-stateful fuzz test checks after every step that the stored rows are exactly
-those of the files still stored.
+stateful and card-cycle fuzz tests check after every step that the stored rows
+are exactly those of the files still stored.
 
 ## The natural key
 

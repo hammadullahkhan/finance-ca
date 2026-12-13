@@ -40,13 +40,14 @@ export const setCategoryRuleTool = defineTool({
     'Adds a categorization rule. User rules take precedence over the built-in defaults. match_type: merchant_exact ' +
     '(equals the normalized merchant), merchant_contains (substring of the merchant), or description_regex (regular ' +
     'expression on the raw bank description, case-insensitive; no backreferences or lookaround, since patterns run in ' +
-    'linear time). The category must exist unless create_category is ' +
+    'linear time), or transaction_id (one transaction, by its id from query_transactions: an unusual purchase at a ' +
+    'shop, or one e-transfer that was rent), which wins over every other rule. The category must exist unless create_category is ' +
     'true. With apply_to_existing (default), every stored transaction is re-categorized and the number changed is ' +
     'returned with a preview. Assigning a transfer category (Transfers, Credit Card Payment, Investments) also marks ' +
-    'the transactions as transfers, which removes them from spending totals.',
+    'the transactions as transfers, which removes them from spending totals; any other category puts them back.',
   inputSchema: {
-    match_type: z.enum(['merchant_exact', 'merchant_contains', 'description_regex']),
-    pattern: textInput,
+    match_type: z.enum(['merchant_exact', 'merchant_contains', 'description_regex', 'transaction_id']),
+    pattern: textInput.describe('The merchant, text, regular expression or transaction id to match, by match_type.'),
     category: categoryNameInput,
     create_category: z.boolean().default(false),
     parent: categoryNameInput.optional().describe('Parent category when creating one. Omit for a new top-level category.'),
@@ -56,7 +57,12 @@ export const setCategoryRuleTool = defineTool({
   handler: (ctx, input) => {
     // Rule 8: stored descriptions keep only the last 4 digits of a long number, so a pattern is masked the same way:
     // nothing holds the full number, and "TFR-TO 123456789012" matches the stored "TFR-TO …9012".
-    const a = { ...input, pattern: maskLongNumbers(input.pattern) };
+    // A transaction id is a hash, which can hold a run of digits; it is checked against the stored ids instead.
+    const oneTransaction = input.match_type === 'transaction_id';
+    if (oneTransaction && !ctx.db.prepare(`SELECT 1 FROM transactions WHERE id = ?`).get(input.pattern)) {
+      throw new ToolError(`no transaction ${JSON.stringify(maskLongNumbers(input.pattern))}; query_transactions returns the id of each`);
+    }
+    const a = oneTransaction ? input : { ...input, pattern: maskLongNumbers(input.pattern) };
     try {
       compileRule({ rule_id: 'check', match_type: a.match_type, pattern: a.pattern, category: a.category, priority: 0 });
     } catch (err) {
@@ -94,6 +100,8 @@ export const setCategoryRuleTool = defineTool({
     }
 
     const ruleId = userRuleId(a.match_type, a.pattern, a.category);
+    // One transaction has one category: a new one replaces the rule that set the last.
+    if (oneTransaction) ctx.db.prepare(`DELETE FROM category_rules WHERE match_type = 'transaction_id' AND pattern = ? AND rule_id != ?`).run(a.pattern, ruleId);
     ctx.db
       .prepare(
         `INSERT INTO category_rules (rule_id, match_type, pattern, category, priority, is_user_defined, created_at)
