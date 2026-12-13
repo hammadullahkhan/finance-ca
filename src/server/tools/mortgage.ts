@@ -22,7 +22,10 @@ interface Loaded {
 
 function loadMortgage(ctx: AppContext, accountId: string | undefined): Loaded {
   const ids = (ctx.db.prepare(`SELECT account_id FROM accounts WHERE kind = 'mortgage' ORDER BY account_id`).all() as { account_id: string }[]).map((r) => r.account_id);
-  const id = accountId ?? (ids.length === 1 ? ids[0] : undefined);
+  const today = localDate(ctx.clock());
+  // A mortgage paid off or replaced is still on file; it is only meant when named.
+  const open = (ctx.db.prepare(`SELECT account_id FROM accounts WHERE kind = 'mortgage' AND (closed_date IS NULL OR closed_date > ?) ORDER BY account_id`).all(today) as { account_id: string }[]).map((r) => r.account_id);
+  const id = accountId ?? (ids.length === 1 ? ids[0] : open.length === 1 ? open[0] : undefined);
   if (id === undefined) {
     throw new ToolError(
       ids.length === 0
@@ -31,7 +34,6 @@ function loadMortgage(ctx: AppContext, accountId: string | undefined): Loaded {
     );
   }
   if (!ids.includes(id)) throw new ToolError(`${id} is not a mortgage account`);
-  const today = localDate(ctx.clock());
   const facts = Object.fromEntries(getFacts(ctx.db, id, today).map((f) => [f.key, f.value]));
   const num = (k: string): number | undefined => (typeof facts[k] === 'number' ? facts[k] : undefined);
   const str = (k: string): string | undefined => (typeof facts[k] === 'string' ? facts[k] : undefined);

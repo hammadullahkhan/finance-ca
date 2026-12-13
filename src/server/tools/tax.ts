@@ -3,7 +3,7 @@ import { DEFAULT_CATEGORIES } from '../../categorize/default-categories.js';
 import { PROVINCES } from '../../config.js';
 import { roundRatio } from '../../money.js';
 import { rulesMeta } from '../../rules/loader.js';
-import { estimate, type TaxInput } from '../../rules/tax.js';
+import { estimate, payrollRelief, type TaxInput } from '../../rules/tax.js';
 import { defineTool, ToolError } from '../tool.js';
 import { centsInput, coverageWarning, display } from './shared.js';
 import { localDate } from '../../ingest/dates.js';
@@ -20,16 +20,21 @@ export const estimateTaxTool = defineTool({
   name: 'estimate_tax',
   description:
     'Estimates federal and provincial income tax for a year from the versioned brackets and credits: taxable income ' +
-    '(employment + other − RRSP deduction, which stops at zero: rrsp_deduction_applied_cents / _unused_cents), tax per level with credits, surtax and health premium, total, average ' +
+    '(employment + other − enhanced CPP − RRSP deduction, which stops at zero: rrsp_deduction_applied_cents / _unused_cents), tax per level with credits, surtax and health premium, total, average ' +
     'rate, marginal rate, and marginal_savings_per_1000_rrsp_cents (tax that one thousand dollars more RRSP deduction ' +
-    'would remove). An estimate only: CPP/EI, capital gains, dividends, self-employment, pension splitting and ' +
-    'provincial low-income reductions are not modelled; such inputs are listed in `unsupported` and excluded.',
+    'would remove). Give the CPP, CPP2 and EI paid (T4 boxes 16, 16A, 18, or get_income_and_tax_summary slip figures): they ' +
+    'lower tax, and without them the estimate is too high (cpp_ei_counted: false). An estimate only: capital gains, dividends, ' +
+    'self-employment, pension splitting and provincial low-income reductions are not modelled; such inputs are listed in ' +
+    '`unsupported` and excluded.',
   inputSchema: {
     tax_year: taxYearInput.optional().describe('Defaults to the current year.'),
     province: z.string().length(2).optional().describe('Defaults to the configured province.'),
     employment_income_cents: cents,
     other_income_cents: cents.default(0).describe('Interest and other fully taxable income.'),
     rrsp_deduction_cents: cents.default(0),
+    cpp_contributions_cents: cents.default(0).describe("Employee's CPP paid, T4 box 16."),
+    cpp2_contributions_cents: cents.default(0).describe('Second CPP contributions, T4 box 16A.'),
+    ei_premiums_cents: cents.default(0).describe('EI premiums paid, T4 box 18.'),
     additional_credit_amounts_cents: cents.default(0).describe('Base amounts of other non-refundable credits (e.g. tuition, eligible medical expenses above the threshold).'),
     ...Object.fromEntries(UNSUPPORTED.map((k) => [k, cents.optional()])),
   },
@@ -47,22 +52,32 @@ export const estimateTaxTool = defineTool({
     const base = { tax_year: year, province, estimate_only: true, ...meta, unsupported };
     if (!federal || !provincial) return { ...base, requires_user_input: missing.map((m) => `rules data: ${m} for ${year}`) };
 
+    const paid = a.cpp_contributions_cents + a.cpp2_contributions_cents + a.ei_premiums_cents;
+    const relief = paid > 0 && tax?.payroll ? payrollRelief(tax.payroll, a.cpp_contributions_cents, a.cpp2_contributions_cents, a.ei_premiums_cents) : null;
     const input: TaxInput = {
       employment_income_cents: a.employment_income_cents,
       other_income_cents: a.other_income_cents,
       rrsp_deduction_cents: a.rrsp_deduction_cents,
       additional_credit_amounts_cents: a.additional_credit_amounts_cents,
+      cpp_deduction_cents: relief?.deduction_cents ?? 0,
+      cpp_ei_credit_base_cents: relief?.credit_base_cents ?? 0,
     };
     const r = estimate(federal, provincial, input);
     const less = estimate(federal, provincial, { ...input, rrsp_deduction_cents: input.rrsp_deduction_cents + Math.min(RRSP_PROBE_CENTS, r.taxable) });
     const more = estimate(federal, provincial, { ...input, other_income_cents: input.other_income_cents + RRSP_PROBE_CENTS });
     const gross = input.employment_income_cents + input.other_income_cents;
+    const beforeRrsp = Math.max(0, gross - (relief?.deduction_cents ?? 0));
     return {
       ...base,
+      cpp_ei_counted: relief !== null,
+      cpp_deduction_cents: relief?.deduction_cents ?? 0,
+      cpp_ei_credit_base_cents: relief?.credit_base_cents ?? 0,
+      // Paid beyond the year's maximum (more than one employer): returned when filing, so not counted as either.
+      cpp_ei_over_maximum_cents: relief?.over_maximum_cents ?? 0,
       taxable_income_cents: r.taxable,
       // The deduction cannot take taxable income below zero; CRA carries the rest forward.
-      rrsp_deduction_applied_cents: Math.min(input.rrsp_deduction_cents, gross),
-      rrsp_deduction_unused_cents: Math.max(0, input.rrsp_deduction_cents - gross),
+      rrsp_deduction_applied_cents: Math.min(input.rrsp_deduction_cents, beforeRrsp),
+      rrsp_deduction_unused_cents: Math.max(0, input.rrsp_deduction_cents - beforeRrsp),
       federal: r.federal,
       provincial: r.provincial,
       total_tax_cents: r.total,
@@ -70,7 +85,12 @@ export const estimateTaxTool = defineTool({
       average_rate_percent: gross > 0 ? roundRatio((r.total / gross) * 100, 2) : null,
       marginal_rate_percent: roundRatio(((more.total - r.total) / RRSP_PROBE_CENTS) * 100, 2),
       marginal_savings_per_1000_rrsp_cents: r.total - less.total,
-      requires_user_input: [],
+      requires_user_input:
+        relief !== null || input.employment_income_cents === 0
+          ? []
+          : paid > 0
+            ? [`rules data: CPP and EI for ${year}`]
+            : ['cpp_contributions_cents, cpp2_contributions_cents and ei_premiums_cents: without them the estimate is too high for an employee'],
     };
   },
 });

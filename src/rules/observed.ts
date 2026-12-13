@@ -26,6 +26,9 @@ const NAMES: Record<PlanKind, RegExp> = {
   resp: /\bRESP\b/i,
 };
 
+/** A payment on (or advance of) a loan taken to contribute: the contribution was made when the loan paid in. */
+const PLAN_LOAN = /\bLOANS?\b|\bLN PYMT\b|\bPR[EÊ]T\b/i;
+
 export function observedFlows(db: DB, kind: PlanKind, accountIds?: readonly string[]): Observed[] {
   const rows = db
     .prepare(
@@ -50,7 +53,7 @@ export function observedFlows(db: DB, kind: PlanKind, accountIds?: readonly stri
         raw_description: r.raw_description,
         via: 'registered_account',
       });
-    } else if (r.pair_kind !== kind && NAMES[kind].test(r.raw_description)) {
+    } else if (r.pair_kind !== kind && NAMES[kind].test(r.raw_description) && !PLAN_LOAN.test(r.raw_description)) {
       out.push({
         transaction_id: r.id,
         account_id: r.account_id,

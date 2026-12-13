@@ -176,13 +176,15 @@ The data file's `tax` section holds, per level: brackets, the credit rate,
 the basic personal amount (with optional phase-down between two incomes), the
 Canada employment amount, surtax tiers on basic tax, and health-premium tiers
 on taxable income. `additional_credit_amounts_cents` takes the base amounts of
-other non-refundable credits. Provincial low-income reductions are not
+other non-refundable credits. `tax.payroll` holds the employee CPP rates and
+the CPP, CPP2 and EI maximums; `payrollRelief` splits what was paid between a
+credit and a deduction as CRA's T4127 does (K2 and F5). Provincial low-income reductions are not
 modelled (an estimate may overstate tax at low incomes; the response says so).
 
 ### 3.1 Deliberately out of scope for v1
 
 Self-employment and business income, capital gains inclusion, dividend gross-up
-and tax credits, CPP/EI calculations, OAS clawback, alternative minimum tax,
+and tax credits, computing CPP/EI from a salary (the amounts paid are an input), OAS clawback, alternative minimum tax,
 foreign income, trusts. Each would need to be correct to be worth having, and
 each is a project of its own.
 

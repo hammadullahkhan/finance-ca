@@ -652,6 +652,15 @@ a withdrawal) and `notes`. RRSP contributions up to the data file's
 are room on January 1 of the as_of year and are walked forward year by year;
 RRSP room is only computed for the year of the CRA figure.
 
+CRA builds a year's RRSP limit from the year before, so every contribution seen
+in the year is subtracted, whenever the figure was looked up. The exception is
+one made by the prior-year deadline and before the figure's date, which the
+prior return may already reflect: it is reported as
+`early_year_contributions_not_subtracted_cents`. An FHSA excess reduces the next
+year's room, and with `fhsa_lifetime_contributions_cents` on file room never
+exceeds `lifetime_room_remaining_cents`. A payment on an RRSP loan is not a
+contribution.
+
 > **Design decision:** the server never *guesses* contribution room. Room
 > depends on lifetime history the server cannot see. It asks for the CRA figure
 > once (`upsert_account_facts`), then does arithmetic from there. Guessing
@@ -674,7 +683,8 @@ At the conditional ages (16–17) eligibility needs
 
 ### `estimate_tax`
 **Input:** `tax_year`, `province` (default from config), `employment_income_cents`,
-`other_income_cents?`, `rrsp_deduction_cents?`,
+`other_income_cents?`, `rrsp_deduction_cents?`, `cpp_contributions_cents?`,
+`cpp2_contributions_cents?`, `ei_premiums_cents?` (T4 boxes 16, 16A and 18),
 `additional_credit_amounts_cents?` (base amounts of other non-refundable
 credits). Out-of-scope inputs (`capital_gains_cents`, `dividend_income_cents`,
 `self_employment_income_cents`, `foreign_income_cents`,
@@ -685,6 +695,12 @@ and `marginal_savings_per_1000_rrsp_cents`. The RRSP deduction cannot take
 taxable income below zero: `rrsp_deduction_applied_cents` and
 `rrsp_deduction_unused_cents` (CRA carries the rest forward) say how it split.
 A `province` that is not one of the 13 codes is refused.
+
+CPP and EI lower an employee's tax: base CPP and EI are credits, enhanced CPP
+and CPP2 are deductions (`cpp_ei_credit_base_cents`, `cpp_deduction_cents`).
+Without them `cpp_ei_counted` is `false` and `requires_user_input` says the
+estimate is too high. Amounts beyond the year's maximum (two employers) count
+as neither and are returned as `cpp_ei_over_maximum_cents`.
 
 Flagged in the response: `"estimate_only": true` plus the bracket data version.
 

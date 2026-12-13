@@ -48,9 +48,11 @@ export const getNetWorthTool = defineTool({
         usedBatches.push(b.batch_id);
       }
       const property = ctx.db
-        .prepare(`SELECT fact_value, as_of_date FROM account_facts WHERE account_id = ? AND fact_key = 'property_assessed_value_cents' AND as_of_date <= ?`)
-        .get(acct.account_id, asOf) as { fact_value: string; as_of_date: string } | undefined;
-      if (property) {
+        .prepare(`SELECT fact_value, as_of_date FROM account_facts WHERE account_id = ? AND fact_key = 'property_assessed_value_cents'`)
+        .get(acct.account_id) as { fact_value: string; as_of_date: string } | undefined;
+      if (property && property.as_of_date > asOf) {
+        excluded.push({ account_id: acct.account_id, kind: 'property', reason: `the property value on file is dated ${property.as_of_date}, after as_of` });
+      } else if (property) {
         const v = Number(property.fact_value);
         assets.push({ account_id: acct.account_id, kind: 'property', balance_cents: v, balance_display: display(v), as_of_date: property.as_of_date, source: 'user_stated' });
         total += v;

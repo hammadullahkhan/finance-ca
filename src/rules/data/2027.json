@@ -1,11 +1,16 @@
 {
   "tax_year": 2027,
-  "data_version": "2027.2",
+  "data_version": "2027.3",
   "status": "verified",
   "retrieved_from": "canada.ca (CRA and ESDC pages listed in sources)",
   "retrieved_on": "2026-12-10",
   "verified_by": "Fetched from the canada.ca pages in sources by Claude Code on 2026-12-10; owner review pending",
   "sources": [
+    {
+      "topic": "CPP and EI employee rates and maximums for 2027 (T4127 124th edition, Tables 8.3-8.7; base CPP rate cut from 4.95% to 4.75% on January 1, 2027); base CPP and EI are credits (K2), first additional CPP and CPP2 are deductions (F5)",
+      "url": "https://www.canada.ca/en/revenue-agency/services/forms-publications/payroll/t4127-payroll-deductions-formulas/t4127-jan/t4127-jan-payroll-deductions-formulas-computer-programs.html",
+      "retrieved_on": "2026-12-13"
+    },
     {
       "topic": "2027 indexed amounts: federal bracket thresholds, basic personal amount (max $16,879, min $15,214; phase-out between the 29% and 33% bracket thresholds), Canada employment amount, medical expense 3% ceiling",
       "url": "https://www.canada.ca/en/revenue-agency/services/tax/individuals/frequently-asked-questions-individuals/adjustment-personal-income-tax-benefit-amounts.html",
@@ -94,6 +99,13 @@
     }
   },
   "tax": {
+    "payroll": {
+      "cpp_rate_percent": 5.75,
+      "cpp_first_additional_rate_percent": 1,
+      "max_cpp_cents": 420900,
+      "max_cpp2_cents": 42800,
+      "max_ei_cents": 116112
+    },
     "federal": {
       "brackets": [
         { "up_to_cents": 6004400, "rate_percent": 14 },

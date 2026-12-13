@@ -39,6 +39,11 @@ First public version. Local only: no network access at runtime.
 - find_anomalies no longer flags everyday small purchases, two branches of a chain, or a recurring charge at its usual price
 - annualized_cost_cents is null for a recurring charge that has ended
 - set_category_rule can file a single transaction (match_type transaction_id): one e-transfer as rent, one gift at a grocer
+- RRSP room takes off every contribution made this year, even when the CRA figure was looked up after it; an FHSA
+  over-contribution and the lifetime limit reduce later room; RRSP loan payments are not contributions
+- get_resp_status no longer offers a grant already received this year
+- estimate_tax counts CPP, CPP2 and EI paid, and says the estimate is too high without them
+- get_net_worth lists a property value dated after as_of as excluded; a paid-off mortgage no longer makes the current one ambiguous
 - get_spending_summary and get_cash_flow say how much of the excluded transfers went where no stored account shows it
   (e-transfers to people, loans, accounts not on file)
 - get_net_worth and get_coverage_gaps list accounts_not_on_file: loans, mortgages, cards and investments paid but not stored

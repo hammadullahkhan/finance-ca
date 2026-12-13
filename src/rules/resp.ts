@@ -141,7 +141,10 @@ export function beneficiaryStatus(
   // never carries forward (ESDC RESP provider user guide §1.1.1, §5.4, §5.5.3).
   const additional = Math.min(b.additional_cesg_received_to_date_cents ?? 0, received);
   const lifetimeLeft = Math.max(0, r.cesg_lifetime_max_cents - received);
-  const carry = Math.max(0, accrued - (received - additional));
+  const basicReceived = received - additional;
+  const carry = Math.max(0, accrued - basicReceived);
+  // Grant paid this year is inside a figure dated this year: anything beyond the past years' room used up this year's.
+  const roomNow = Math.max(0, grant + accrued - basicReceived);
   if (b.additional_cesg_received_to_date_cents === null && received > 0 && r.additional_cesg.length > 0) {
     notes.push(
       'If cesg_received_to_date includes Additional CESG, carry_forward_grant_room is understated by that amount: Additional CESG builds no grant room. Record additional_cesg_received_to_date_cents from the statement to correct it.',
@@ -150,8 +153,11 @@ export function beneficiaryStatus(
   s.cesg_lifetime_remaining_cents = lifetimeLeft;
   s.carry_forward_grant_room_cents = carry;
   s.catch_up_years_available = grant > 0 ? Math.floor(carry / grant) : 0;
-  s.grant_room_this_year_cents = eligible ? grant + carry : 0;
-  const maxGrant = eligible ? Math.min(grant + carry, r.cesg_annual_max_grant_cents, lifetimeLeft) : 0;
+  s.grant_room_this_year_cents = eligible ? roomNow : 0;
+  const maxGrant = eligible ? Math.min(roomNow, r.cesg_annual_max_grant_cents, lifetimeLeft) : 0;
+  if (eligible && !s.contributions_this_year_complete) {
+    notes.push('Grant already paid this year is inside cesg_received_to_date and cannot be separated. The yearly maximum includes it, so max_grant_this_year_cents and contribution_for_max_grant_this_year_cents may be too high by that grant.');
+  }
   s.max_grant_this_year_cents = maxGrant;
   s.grant_expected_on_contributions_this_year_cents = Math.min(applyPercent(thisYear, r.cesg_basic_rate_percent), maxGrant);
   let needed = Math.max(0, amountForPercentYield(maxGrant, r.cesg_basic_rate_percent) - thisYear);

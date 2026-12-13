@@ -55,6 +55,20 @@ export const TaxJurisdictionSchema = z
   })
   .strict();
 
+/** Employee CPP and EI (outside Quebec): how CRA splits what was paid between a credit and a deduction. */
+export const PayrollSchema = z
+  .object({
+    /** Base + first additional CPP rate, as on a T4 box 16 amount. */
+    cpp_rate_percent: percent,
+    /** The first additional part of it: deducted from income. The rest, base CPP, is a credit. */
+    cpp_first_additional_rate_percent: percent,
+    max_cpp_cents: cents,
+    /** Second additional CPP (T4 box 16A): all deducted from income. */
+    max_cpp2_cents: cents,
+    max_ei_cents: cents,
+  })
+  .strict();
+
 export const DeductionSchema = z
   .object({
     /** Stable key, e.g. "medical". */
@@ -155,6 +169,7 @@ export const RulesDataSchema = z
         federal: TaxJurisdictionSchema.optional(),
         /** Keyed by province code ("ON"). */
         provincial: z.record(z.string(), TaxJurisdictionSchema).default({}),
+        payroll: PayrollSchema.optional(),
       })
       .strict()
       .default({ provincial: {} }),
@@ -174,3 +189,4 @@ export const RulesDataSchema = z
 export type RulesData = z.infer<typeof RulesDataSchema>;
 export type RespRules = z.infer<typeof RespRulesSchema>;
 export type TaxJurisdiction = z.infer<typeof TaxJurisdictionSchema>;
+export type PayrollRules = z.infer<typeof PayrollSchema>;

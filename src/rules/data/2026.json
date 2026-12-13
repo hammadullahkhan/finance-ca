@@ -1,11 +1,16 @@
 {
   "tax_year": 2026,
-  "data_version": "2026.2",
+  "data_version": "2026.3",
   "status": "verified",
   "retrieved_from": "canada.ca (CRA and ESDC pages listed in sources)",
   "retrieved_on": "2026-12-10",
   "verified_by": "Fetched from the canada.ca pages in sources by Claude Code on 2026-12-10; owner review pending",
   "sources": [
+    {
+      "topic": "CPP and EI employee rates and maximums for 2026 (T4127 124th edition, Tables 8.24-8.28); base CPP and EI are credits (K2), first additional CPP and CPP2 are deductions (F5)",
+      "url": "https://www.canada.ca/en/revenue-agency/services/forms-publications/payroll/t4127-payroll-deductions-formulas/t4127-jan/t4127-jan-payroll-deductions-formulas-computer-programs.html",
+      "retrieved_on": "2026-12-13"
+    },
     {
       "topic": "RRSP contribution deadline for the 2025 tax year: March 2, 2026 (prior_year_contribution_deadline)",
       "url": "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/important-dates-individuals.html",
@@ -109,6 +114,13 @@
     }
   },
   "tax": {
+    "payroll": {
+      "cpp_rate_percent": 5.95,
+      "cpp_first_additional_rate_percent": 1,
+      "max_cpp_cents": 423045,
+      "max_cpp2_cents": 41600,
+      "max_ei_cents": 112307
+    },
     "federal": {
       "brackets": [
         { "up_to_cents": 5852300, "rate_percent": 14 },
