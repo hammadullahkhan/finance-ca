@@ -136,6 +136,14 @@ function supportedList(): string {
   return [...new Set(PARSERS.map((x) => (x.institution === 'Other' ? `${x.format} (any bank)` : `${x.institution} ${x.format}`)))].join(', ');
 }
 
+/** What to do with a file no parser reads. The file's own kind is the only thing known about it. */
+function unrecognisedHint(path: string): string {
+  if (/\.(png|jpe?g|gif|webp|heic|bmp|tiff?|docx?|xlsx?)$/i.test(path)) {
+    return 'This is not a bank export. Figures in a picture or document (a pay stub, a balance) are stored once they are in the conversation: record_income_slip for pay, upsert_account_facts for an account.';
+  }
+  return 'For another bank, its OFX, QFX or QBO download works; a pay stub or T4 is stored with record_income_slip.';
+}
+
 export async function ingestStatement(
   ctx: AppContext,
   req: IngestRequest,
@@ -227,7 +235,7 @@ export async function ingestStatement(
           status: 'needs_bank',
           message:
             resolution.candidates.length === 0
-              ? `No parser recognises this file. Supported: ${supportedList()}.`
+              ? `No parser recognises this file. Supported: ${supportedList()}. ${unrecognisedHint(req.path)}`
               : 'More than one format fits, or none fits confidently. Call again with `bank` and `format`.',
           candidates: resolution.candidates,
         };

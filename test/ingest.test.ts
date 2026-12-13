@@ -33,7 +33,7 @@ describe('ingest_statement', () => {
       closing_balance_cents: 546002,
       balance_reconciles: true,
       // Default rules categorize payroll ×2, the Visa payment, ATM, the fee and interest, and the shops whose name says what they sell.
-      uncategorized_count: 4, // FAKE PHARMACY #3 is caught by the pharmacy keyword rule
+      uncategorized_count: 3, // FAKE PHARMACY #3 is caught by the pharmacy keyword rule
       transfers_paired: 0, // no card account ingested yet
     });
     expect(r.warnings).toEqual([]);

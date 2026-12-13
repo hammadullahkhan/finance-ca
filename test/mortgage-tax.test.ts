@@ -114,7 +114,7 @@ describe('mortgage tools', () => {
       current_balance_cents: -50000000,
       balance_source: 'original_principal_at_term_start',
       payment_cents: -290802,
-      amortization_months_remaining: 301, // see the engine test on the rounding residual
+      amortization_months_remaining: 290, // 301 at the start (see the engine test on the rounding residual), less 11 payments to December
       prepayment_privilege_annual_cents: 7500000,
       compounding: 'semi_annual',
     });

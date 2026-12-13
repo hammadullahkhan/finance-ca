@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { listSlips } from '../../facts/income-slips.js';
 import { DEFAULT_CATEGORIES } from '../../categorize/default-categories.js';
 import { PROVINCES } from '../../config.js';
 import { roundRatio } from '../../money.js';
@@ -90,7 +91,7 @@ export const estimateTaxTool = defineTool({
           ? []
           : paid > 0
             ? [`rules data: CPP and EI for ${year}`]
-            : ['cpp_contributions_cents, cpp2_contributions_cents and ei_premiums_cents: without them the estimate is too high for an employee'],
+            : ['cpp_contributions_cents, cpp2_contributions_cents and ei_premiums_cents: without them the estimate is too high for an employee' + (listSlips(ctx.db, year).length > 0 ? '. get_income_and_tax_summary has the figures of the T4 or pay stub on file (a pay stub: to its date, not the full year)' : '')],
     };
   },
 });

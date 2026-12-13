@@ -1,13 +1,13 @@
 import { z } from 'zod';
 import { refreshRecurring } from '../../analysis/recurring.js';
-import { compileRule, RuleError, USER_RULE_PRIORITY, userRuleId } from '../../categorize/engine.js';
-import { cleanDescription, normalizeMerchant } from '../../categorize/merchants.js';
+import { compileRule, RuleError, USER_RULE_PRIORITY, userRuleId, type MatchType } from '../../categorize/engine.js';
+import { cleanDescription, foldText, formerName, normalizeMerchant, squashText } from '../../categorize/merchants.js';
 import { recategorizeAll, type CategoryChange } from '../../categorize/recategorize.js';
 import { detectTransfers } from '../../categorize/transfers.js';
 import { maskLongNumbers } from '../../ingest/mask.js';
 import type { AppContext } from '../context.js';
 import { defineTool, ToolError } from '../tool.js';
-import { categoryNameInput, display, idInput, sensitiveInput, similarNames, textInput } from './shared.js';
+import { categoryNameInput, display, idInput, redactor, sensitiveInput, similarNames, textInput } from './shared.js';
 
 /** Change preview with sensitive rows redacted (doc 02 Conventions). */
 function previewOf(ctx: AppContext, changes: readonly CategoryChange[], includeSensitive: boolean, limit: number): unknown[] {
@@ -72,7 +72,14 @@ export const setCategoryRuleTool = defineTool({
     const exists = ctx.db.prepare(`SELECT name FROM categories WHERE name = ?`).get(a.category);
     let similar: string[] = [];
     if (!exists) {
-      if (!a.create_category) throw new ToolError(`category ${a.category} does not exist; pass create_category: true to create it`);
+      if (!a.create_category) {
+        // The names, so that rent goes to Mortgage/Rent rather than to a new "Rent" beside it. A parent is left out: its sub-categories say more.
+        const names = ctx.db
+          .prepare(`SELECT name FROM categories c WHERE name != 'Uncategorized' AND NOT EXISTS (SELECT 1 FROM categories k WHERE k.parent = c.name) ORDER BY name`)
+          .pluck()
+          .all() as string[];
+        throw new ToolError(`category ${a.category} does not exist; the categories are: ${names.join(', ')}. If none of them fits, pass create_category: true (and parent) to create it. Nothing was stored.`);
+      }
       // A category differing only by case or spacing would split one kind of spending across two names.
       if (a.category !== a.category.trim() || /\s{2}/.test(a.category)) throw new ToolError(`category name ${JSON.stringify(a.category)} has stray spaces`);
       // Rule 8: a category name is a key every later call repeats, so one holding an account number is refused, not
@@ -122,10 +129,31 @@ export const setCategoryRuleTool = defineTool({
       transactions_that_would_change: changes.length,
       // A new category with a name close to an existing one is allowed (Pet vs Pets may both be meant), but named.
       ...(similar.length > 0 ? { similar_existing_categories: similar } : {}),
+      ...(changes.length === 0 && !oneTransaction ? unmatched(ctx, a.match_type, a.pattern, a.include_sensitive_detail) : {}),
       preview: previewOf(ctx, changes, a.include_sensitive_detail, 10),
     };
   },
 });
+
+/**
+ * Why a rule changed nothing: a name typed differently from the bank's ("fakeshop" for "Fake Shop") is stored and
+ * then never applies, with nothing to show it. Only rows whose text may be shown are looked at (doc 06 §3.1).
+ */
+function unmatched(ctx: AppContext, matchType: MatchType, pattern: string, includeSensitive: boolean): Record<string, unknown> {
+  const redact = redactor(ctx, includeSensitive);
+  if (redact.redactAll) return {};
+  const rows = (ctx.db.prepare(`SELECT DISTINCT merchant, raw_description, category FROM transactions`).all() as { merchant: string | null; raw_description: string; category: string | null }[]).filter(
+    (r) => !redact(r.category).hideText,
+  );
+  const rule = compileRule({ rule_id: 'check', match_type: matchType, pattern, category: '', priority: 0 });
+  if (rows.some((r) => rule.test(r.merchant, r.raw_description, foldText(r.merchant ?? r.raw_description), formerName(r.raw_description)))) return {};
+  const squashed = squashText(pattern);
+  const near = matchType === 'description_regex' || squashed === '' ? [] : rows.filter((r) => [r.merchant ?? '', r.raw_description].some((t) => squashText(t).includes(squashed)));
+  return {
+    note: 'No stored transaction matches this rule (hidden health purchases were not looked at). It is kept for later statements; remove_category_rule removes it.',
+    similar_merchants: [...new Set(near.map((r) => r.merchant ?? r.raw_description))].sort().slice(0, 5),
+  };
+}
 
 export const removeCategoryRuleTool = defineTool({
   name: 'remove_category_rule',

@@ -183,6 +183,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.116 Everyday-use gaps, from a full session with real data (`test/everyday-use.test.ts`): loans in the mortgage tools, `server_notice` when an old build is still running, `other_files`, better `possible_accounts`, plain shop words and TD pay/fund/fee wording as default rules
 - [x] 5.117 Built-in Insurance and Loan Payment categories (`test/loan-insurance-health.test.ts`); privacy fix found on the way: merchants filed under Health itself or a sub-category added to it were not redacted
 - [x] 5.118 Everyday questions asked on real data (`test/regular-bills.test.ts`): recurring bills with changing amounts, chance look-alikes, restarted instalments, search without punctuation, pay filed under Income itself
+- [x] 5.119 New-user walkthrough from an empty folder (`test/first-use-answers.test.ts`): what is left of a loan counts from today, helpful errors for unknown categories, rules that match nothing and files that are not statements; rent, hydro and loan wording
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user

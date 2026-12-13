@@ -18,7 +18,10 @@ export function resolveStatementPath(input: string, home: string, statementsDir:
   if (!existsSync(statementsDir)) throw new PathError(`the statements folder (${relative(home, statementsDir).split(sep).join('/')}) does not exist in the data folder; the server log line "ready" shows which folder that is`);
   // A missing file outside the directory gets the same answer as an existing one,
   // so the error cannot be used to learn whether some other file exists.
-  const outside = new PathError(`path is outside the statements directory: ${input}`);
+  const folder = relative(home, statementsDir).split(sep).join('/');
+  const outside = new PathError(
+    `path is outside the statements directory: ${input}. Only files in ${folder === '' || folder.startsWith('..') ? 'that folder' : `${folder}/`} are read: list_pending_statements gives their paths, and a file elsewhere must be copied there first`,
+  );
   if (!existsSync(candidate)) {
     const lexical = [resolve(statementsDir), realpathSync(statementsDir)].some((root) => isInside(relative(root, resolve(candidate))));
     throw lexical ? new PathError(`file not found: ${input}`) : outside;

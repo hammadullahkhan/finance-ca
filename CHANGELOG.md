@@ -38,6 +38,11 @@ First public version. Local only: no network access at runtime.
   payment is found as recurring and as one bill
 - find_anomalies no longer flags everyday small purchases, two branches of a chain, or a recurring charge at its usual price
 - annualized_cost_cents is null for a recurring charge that has ended
+- get_mortgage_summary: months and interest remaining count from today, not from the date of the balance on file
+- set_category_rule lists the existing categories when the name is not one of them, and says when a rule matches no stored
+  transaction, with stored names that differ only in spacing or punctuation
+- ingest_statement says what to do with a picture, another bank's export or a path outside the statements folder
+- Rent, hydro, utilities and "... LOAN" lines are categorized without a rule
 - get_recurring_charges finds regular bills whose amount changes (electricity, gas: amount_varies), no longer reports
   chance look-alikes at shops visited often, and says when a merchant kept charging after a series ended (later_charges)
 - query_transactions: merchant_contains ignores punctuation and spaces ("mcdonalds" found nothing before)

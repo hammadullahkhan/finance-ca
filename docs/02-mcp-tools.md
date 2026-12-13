@@ -577,7 +577,13 @@ is `true`; counts and totals remain.
 A new category whose name equals an existing one but for case or spacing
 (`groceries`, `Groceries `) is refused: it would split one kind of spending
 across two names. A merely similar name (`Grocery`) is created, and the answer
-lists `similar_existing_categories`.
+lists `similar_existing_categories`. Without `create_category`, the error for an
+unknown name lists the existing ones.
+
+A rule that matches no stored transaction is kept for later statements, with a
+`note` saying so and `similar_merchants`: at most 5 stored names that differ from
+the pattern only in spacing or punctuation. Rows whose text is hidden are neither
+searched nor named.
 
 ### `remove_category_rule`
 Removes a rule added with `set_category_rule`; `list_categories` lists them
@@ -636,8 +642,11 @@ counts recorded balances only.
 ```
 
 `scheduled_balance_today_cents` is the balance on file less the payments
-scheduled since, assuming each was made: arithmetic, not a lender's figure. A
-note says when the stored term has ended.
+scheduled since, assuming each was made: arithmetic, not a lender's figure.
+`amortization_months_remaining`, `interest_to_term_end_cents` and
+`total_interest_remaining_cents` likewise count from the last payment scheduled
+up to today, however old the balance on file is. A note says when the stored
+term has ended.
 
 ### `project_mortgage`
 Deterministic amortization math. No recommendation.

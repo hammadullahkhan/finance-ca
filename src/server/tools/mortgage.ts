@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { getFacts } from '../../facts/repository.js';
 import { principalFromPayment, project, scheduledPayment, yearlySummary, PAYMENTS_PER_YEAR, type Compounding, type Frequency, type MortgageTerms, type Projection } from '../../mortgage/engine.js';
-import { applyPercent } from '../../money.js';
+import { applyPercent, sumCents } from '../../money.js';
 import { latestBalance } from '../../store/repositories/balances.js';
 import type { AppContext } from '../context.js';
 import { defineTool, ToolError } from '../tool.js';
@@ -146,7 +146,7 @@ export const getMortgageSummaryTool = defineTool({
   name: 'get_mortgage_summary',
   description:
     'Returns the stored mortgage terms (entered with upsert_account_facts), the latest balance on file and its date, ' +
-    'scheduled_balance_today_cents (that balance after the payments scheduled since, assuming each was made), the payment, and what the current payment implies if nothing changes: payoff date, months remaining, interest to the ' +
+    'scheduled_balance_today_cents (that balance after the payments scheduled since, assuming each was made), the payment, and what the current payment implies if nothing changes: payoff date and, counted from today, months remaining and interest still to pay to the ' +
     'end of the term and in total, and the annual prepayment privilege in cents. Missing terms are listed in ' +
     'requires_user_input. Canadian fixed-rate mortgages compound semi-annually; that is the default. account_id may also name a ' +
     'loan (car, personal): its balance can be worked out from the payment, rate, length and start date when nothing else is known.',
@@ -156,6 +156,10 @@ export const getMortgageSummaryTool = defineTool({
     const p = m.terms ? project(m.terms) : null;
     const today = localDate(ctx.clock());
     const paidToDate = p?.schedule.filter((r) => r.date <= today) ?? [];
+    // What is left counts from the last payment scheduled up to today, not from the date of the balance on file.
+    const since = (end: string | null): number => sumCents(paidToDate.filter((r) => end === null || r.date <= end).map((r) => r.interest_cents));
+    const left = (total: number | null | undefined, end: string | null): number | null => (total === null || total === undefined ? null : total - since(end));
+    const monthsPaid = m.terms ? Math.round((paidToDate.length * 12) / PAYMENTS_PER_YEAR[m.terms.frequency]) : 0;
     const principal = typeof m.facts.original_principal_cents === 'number' ? m.facts.original_principal_cents : null;
     const privilege = typeof m.facts.prepayment_privilege_percent === 'number' ? m.facts.prepayment_privilege_percent : null;
     return {
@@ -175,11 +179,11 @@ export const getMortgageSummaryTool = defineTool({
       payment_frequency: m.terms?.frequency ?? null,
       payments_per_year: m.terms ? PAYMENTS_PER_YEAR[m.terms.frequency] : null,
       term_end_date: m.terms?.term_end_date ?? null,
-      amortization_months_remaining: p?.months_to_payoff ?? null,
+      amortization_months_remaining: p?.months_to_payoff == null ? null : Math.max(0, p.months_to_payoff - monthsPaid),
       payoff_date: p?.payoff_date ?? null,
-      interest_to_term_end_cents: p?.total_interest_to_term_cents ?? null,
+      interest_to_term_end_cents: left(p?.total_interest_to_term_cents, m.terms?.term_end_date ?? null),
       balance_at_term_end_cents: p?.balance_at_term_end_cents ?? null,
-      total_interest_remaining_cents: p?.total_interest_cents ?? null,
+      total_interest_remaining_cents: left(p?.total_interest_cents, null),
       prepayment_privilege_percent: privilege,
       prepayment_privilege_annual_cents: principal !== null && privilege !== null ? applyPercent(principal, privilege) : null,
       negative_amortization: p?.negative_amortization ?? null,

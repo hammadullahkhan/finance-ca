@@ -61,8 +61,11 @@ const WIDE_KEYWORDS: readonly [string, string, string][] = [
   ['wide_insurance_auto', `^(?!.*\\b(HOME|HABITATION)\\b).*(\\b(AUTO|CAR|VEHICLE|MOTOR)\\b.*${INSURANCE}|${INSURANCE}.*\\bAUTO(MOBILE)?\\b)`, 'Auto Insurance'],
   ['wide_insurance_home', `^(?!.*\\b(AUTO|AUTOMOBILE|CAR)\\b).*(\\b(HOME|HOUSE|PROPERTY|TENANTS?|CONDO)\\b.*${INSURANCE}|${INSURANCE}.*\\b(HABITATION|LOCATAIRES?)\\b)`, 'Home Insurance'],
   ['wide_insurance_other', `${INSURANCE}|\\bBELAIR ?DIRECT\\b|\\bWAWANESA\\b|\\bALLSTATE\\b`, 'Insurance'],
+  // Not a car, a tool or a hall for a day, nor rent a tenant sends the user.
+  ['wide_rent', '^(?!.*(\\bRENT[- ]?A\\b|\\b(CAR|AUTO|TRUCK|TOOLS?|EQUIPMENT|STORAGE|DEPOSIT|D[EÉ]P[OÔ]T|E-?TFR|E-?TRANSFER|VIREMENT)\\b)).*\\b(RENT|LOYER)\\b', 'Mortgage/Rent'],
+  ['wide_utilities', '\\bHYDRO\\b|\\bUTILIT(Y|IES)\\b|\\bNATURAL GAS\\b|\\bELECTRICITY\\b|\\b[EÉ]LECTRICIT', 'Utilities'],
   // Money lent to the user is not a payment, nor is a lender's other business.
-  ['wide_loan', '^(?!.*\\b(ADVANCE|PROCEEDS|DEPOSIT|D[EÉ]P[OÔ]T|AVANCE)\\b).*(\\bLN PYMT\\b|\\bLOAN (PAYMENT|PYMT|PMT|PAY)\\b|\\b(CAR|AUTO|PERSONAL|STUDENT|VEHICLE|SPL) +LOAN\\b|\\bNSLSC\\b|\\b(PAIEMENT|REMB\\w*)( DE| DU)? PR[EÊ]T\\b|\\bPR[EÊ]T (AUTO|PERSONNEL|[EÉ]TUDIANT)\\b)', 'Loan Payment'],
+  ['wide_loan', '^(?!.*\\b(ADVANCE|PROCEEDS|DEPOSIT|D[EÉ]P[OÔ]T|AVANCE)\\b).*(\\bLN PYMT\\b|\\bLOAN (PAYMENT|PYMT|PMT|PAY)\\b|\\bLOAN$|\\bAUTO FINANCE\\b|\\b(CAR|AUTO|PERSONAL|STUDENT|VEHICLE|SPL) +LOAN\\b|\\bNSLSC\\b|\\b(PAIEMENT|REMB\\w*)( DE| DU)? PR[EÊ]T\\b|\\bPR[EÊ]T (AUTO|PERSONNEL|[EÉ]TUDIANT)\\b)', 'Loan Payment'],
 ];
 
 /**
