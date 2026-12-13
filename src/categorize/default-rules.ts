@@ -29,7 +29,7 @@ const KEYWORDS: readonly [string, string, string][] = [
   ['kw_fees', '\\bMONTHLY (ACCOUNT |PLAN )?FEE\\b|\\bSERVICE CHARGE\\b|\\bNSF\\b|\\bOVERDRAFT\\b|\\bANNUAL FEE\\b|\\bFRAIS (MENSUELS|ANNUELS|DE SERVICE|BANCAIRES|DE TENUE DE COMPTE|DE TRANSACTION|DU PLAN|DE D[EÉ]COUVERT)|\\bPROVISION INSUFFISANTE\\b', 'Bank Fees'],
   ['kw_cash', '\\bATM\\b|\\bABM\\b|\\bCASH WITHDRAWAL\\b|\\bGAB\\b|\\bGUICHET AUTOMATIQUE\\b|\\bRETRAIT (AU GUICHET|D.ARGENT|EN ESP[EÈ]CES)', 'Cash Withdrawal'],
   ['kw_card_payment', '\\b(VISA|MASTERCARD|MC|AMEX) PAYMENT\\b|\\bPAYMENT - THANK YOU\\b|\\bPAYMENT THANK YOU\\b|\\bPAYMENT RECEIVED\\b|\\bPAIEMENT (VISA|MASTERCARD|MC|AMEX|CARTE DE CR[EÉ]DIT)\\b|\\bPAIEMENT -? ?MERCI\\b|\\bPAIEMENT RE[CÇ]U\\b', 'Credit Card Payment'],
-  ['kw_transfer', '\\bTFR-(TO|FR)\\b|\\bTRANSFER (TO|FROM)\\b|\\bONLINE TRANSFER\\b|\\bVIREMENT (ENTRE COMPTES|EN LIGNE|[AÀ] |DE |DU |AU |VERS )|\\bTRANSFERT (ENTRE COMPTES|[AÀ] |DE |DU |AU )', 'Transfers'],
+  ['kw_transfer', '\\bTFR-(TO|FR)\\b|(^|[^-\\w])TRANSFER (TO|FROM)\\b|\\bONLINE TRANSFER\\b|\\bVIREMENT (ENTRE COMPTES|EN LIGNE|[AÀ] |DE |DU |AU |VERS )|\\bTRANSFERT (ENTRE COMPTES|[AÀ] |DE |DU |AU )', 'Transfers'],
   ['kw_registered', '\\b(RRSP|TFSA|RESP|FHSA) (CONTRIB|DEPOSIT)|\\bCOTISATION (AU |[AÀ] )?(REER|CELI|REEE|CELIAPP)\\b|\\b(REER|CELI|REEE|CELIAPP) (COTIS|D[EÉ]P[OÔ]T)', 'Investments'],
   ['kw_mortgage', '\\bMORTGAGE\\b|\\bMTG\\b|\\bHYPOTH[EÉ]', 'Mortgage/Rent'],
   ['kw_property_tax', '\\bPROPERTY TAX\\b|\\bPROP TAX\\b|\\bTAXES? MUNICIPALES?\\b|\\bTAXES? FONCI[EÈ]RES?\\b|\\bIMP[OÔ]TS? FONCIERS?\\b', 'Property Tax'],

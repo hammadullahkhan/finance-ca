@@ -40,10 +40,10 @@ export function insertTransaction(db: DB, t: NewTransaction): boolean {
 }
 
 /** Natural keys already stored for the account with txn_date in [from, to]. */
-export function naturalKeysInRange(db: DB, accountId: string, from: IsoDate, to: IsoDate): Set<string> {
+export function naturalKeysInRange(db: DB, accountId: string, from: IsoDate, to: IsoDate, exceptBatchId = ''): Set<string> {
   const rows = db
-    .prepare(`SELECT natural_key FROM transactions WHERE account_id = ? AND txn_date BETWEEN ? AND ?`)
-    .all(accountId, from, to) as { natural_key: string }[];
+    .prepare(`SELECT natural_key FROM transactions WHERE account_id = ? AND txn_date BETWEEN ? AND ? AND batch_id <> ?`)
+    .all(accountId, from, to, exceptBatchId) as { natural_key: string }[];
   return new Set(rows.map((r) => r.natural_key));
 }
 

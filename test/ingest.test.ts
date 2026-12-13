@@ -171,7 +171,7 @@ describe('ingest_statement', () => {
 
   it('asks instead of guessing when chequing and card both fit', async () => {
     const h = await createHarness();
-    const path = h.putStatement('export.csv', typical); // same shape for both; no filename hint
+    const path = h.putStatement('export.csv', slice(0, 2)); // same shape for both; no filename hint, too few rows for the balance to tell
     const r = (await h.call('ingest_statement', { path })) as Extract<IngestResult, { status: 'needs_bank' }>;
     expect(r.status).toBe('needs_bank');
     expect(r.candidates.map((c) => c.format).sort()).toEqual(['chequing_csv', 'credit_card_csv']);
@@ -268,7 +268,7 @@ describe('list_pending_statements', () => {
     const path = h.putStatement('inbox/td-chequing-2026-11.csv', typical);
     const before = (await h.call('list_pending_statements')) as { pending: { path: string; detected_bank: string; detection_confidence: number }[]; already_ingested_count: number };
     expect(before.pending).toEqual([
-      expect.objectContaining({ path: 'statements/inbox/td-chequing-2026-11.csv', detected_bank: 'TD', detection_confidence: 0.9 }),
+      expect.objectContaining({ path: 'statements/inbox/td-chequing-2026-11.csv', detected_bank: 'TD', detection_confidence: 0.95 }),
     ]);
     await h.call('ingest_statement', { path });
     const after = (await h.call('list_pending_statements')) as { pending: unknown[]; already_ingested_count: number };

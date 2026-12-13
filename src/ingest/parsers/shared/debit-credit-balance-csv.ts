@@ -56,9 +56,33 @@ function readRecords(input: ParserInput): CsvRecord[] {
   }) as unknown as CsvRecord[]; // `raw` + `info` change the record shape; csv-parse's types don't model that.
 }
 
+/**
+ * Which way the balance moves in these records: a debit lowers a bank account's
+ * balance ('asset') and raises what a card owes ('owed'). null unless every
+ * step fits exactly one of the two, in one row order, over at least two steps.
+ */
+function balanceDirection(records: readonly CsvRecord[]): 'asset' | 'owed' | null {
+  const rows: { amount: number; balance: number }[] = [];
+  for (const { record: r } of records) {
+    try {
+      const debit = (r[2] ?? '').trim();
+      rows.push({ amount: debit !== '' ? -parseStatementAmount(debit) : parseStatementAmount((r[3] ?? '').trim()), balance: parseStatementAmount(r[4] ?? '') });
+    } catch {
+      return null;
+    }
+  }
+  if (rows.length < 3) return null;
+  const fits = (sign: 1 | -1): boolean =>
+    [rows, [...rows].reverse()].some((order) => order.every((r, i) => { const prev = order[i - 1]; return prev === undefined || prev.balance + sign * r.amount === r.balance; }));
+  const asset = fits(1);
+  const owed = fits(-1);
+  return asset === owed ? null : asset ? 'asset' : 'owed';
+}
+
 /** Shape-only detection, shared by the parsers that use this format. */
-export function detectShape(input: ParserInput): DetectionResult {
-  if (!input.filename.toLowerCase().endsWith('.csv')) return { confidence: 0, reason: 'not a .csv file' };
+export function detectShape(input: ParserInput): DetectionResult & { balance: 'asset' | 'owed' | null } {
+  const none = { confidence: 0, balance: null };
+  if (!input.filename.toLowerCase().endsWith('.csv')) return { ...none, reason: 'not a .csv file' };
   let records: CsvRecord[];
   try {
     // Rows of empty cells (Excel leaves ",,,," after the data) are skipped by parse, so not sampled here.
@@ -66,7 +90,7 @@ export function detectShape(input: ParserInput): DetectionResult {
       .filter((r) => r.record.some((c) => c.trim() !== ''))
       .slice(0, 8);
   } catch {
-    return { confidence: 0, reason: 'not parseable as CSV' };
+    return { ...none, reason: 'not parseable as CSV' };
   }
   // The 4 KB slice may cut the last record; ignore it.
   const sample = records.slice(0, Math.max(1, records.length - 1));
@@ -74,9 +98,9 @@ export function detectShape(input: ParserInput): DetectionResult {
     (r) => r.record.length === COLUMNS && parseExportDateEither(r.record[0] ?? '') !== null && isAmount(r.record[4] ?? ''),
   );
   if (sample.length === 0 || matching.length / sample.length < 0.8) {
-    return { confidence: 0, reason: 'not date,description,debit,credit,balance' };
+    return { ...none, reason: 'not date,description,debit,credit,balance' };
   }
-  return { confidence: 0.75, reason: 'headerless date,description,debit,credit,balance CSV' };
+  return { confidence: 0.75, reason: 'headerless date,description,debit,credit,balance CSV', balance: balanceDirection(matching) };
 }
 
 function chainBreaks(rows: readonly ParsedRow[]): number[] {

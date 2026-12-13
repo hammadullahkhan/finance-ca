@@ -17,6 +17,7 @@ import { upsertStatementBalance } from '../store/repositories/balances.js';
 import { insertTransaction, naturalKeysInRange } from '../store/repositories/transactions.js';
 import { sumCents } from '../money.js';
 import type { DateRange, Institution, StatementFormat } from '../types.js';
+import { continuesStoredBatches } from './continues.js';
 import { naturalKeys, sha256 } from './natural-key.js';
 import { boundParseResult, MAX_FAILED_ROWS_KEPT } from './bounds.js';
 import { addDays, localDate } from './dates.js';
@@ -263,7 +264,7 @@ export async function ingestStatement(
       }
 
       // 4. Overlap guard (doc 02 "Period overlap", doc 03 "Known limitation").
-      const keys = naturalKeys(parsed.rows);
+      let keys = naturalKeys(parsed.rows);
       let skipKeys = new Set<string>();
       const warnings: ParserWarning[] = [...parsed.warnings];
 
@@ -297,7 +298,19 @@ export async function ingestStatement(
           const overlap: DateRange = { from: minDate(...windows.map((w) => w.from)), to: maxDate(...windows.map((w) => w.to)) };
           const onlyInFile = [...inFile].filter((k) => !stored.has(k)).length;
           const onlyStored = [...stored].filter((k) => !inFile.has(k)).length;
-          if (onlyInFile > 0 || onlyStored > 0) {
+          if (onlyInFile === 0 && onlyStored === 0) {
+            skipKeys = inFile;
+            warnings.push({
+              code: 'period_overlap_deduplicated',
+              message: `${inFile.size} rows from ${overlap.from} to ${overlap.to} were already stored and were skipped.`,
+            });
+          } else if (continuesStoredBatches(ctx.db, parsed, overlapping)) {
+            keys = naturalKeys(parsed.rows, naturalKeysInRange(ctx.db, accountId, period.from, period.to, req.replaceBatchId));
+            warnings.push({
+              code: 'continues_stored_statement',
+              message: `This file shares dates with a stored one (${overlap.from} to ${overlap.to}), but its balance carries on exactly from it, so these are different transactions (bought in one statement cycle, posted in the next). All were stored.`,
+            });
+          } else {
             return {
               status: 'period_overlap',
               account_id: accountId,
@@ -308,11 +321,6 @@ export async function ingestStatement(
                 'This export overlaps stored data and the overlapping dates do not match row for row. Nothing was written. To replace a stored batch, call again with replace_batch_id. If this file is a different account (one without an account number in its export), call again with account_id set to a new id instead: replace_batch_id would delete the stored batch.',
             };
           }
-          skipKeys = inFile;
-          warnings.push({
-            code: 'period_overlap_deduplicated',
-            message: `${inFile.size} rows from ${overlap.from} to ${overlap.to} were already stored and were skipped.`,
-          });
         }
       }
 

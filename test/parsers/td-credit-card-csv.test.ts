@@ -72,10 +72,19 @@ describe('td-credit-card-csv: malformed', () => {
 describe('td-credit-card-csv: detect', () => {
   const bytes = readFileSync(join(FIXTURES, 'typical.csv'));
   it.each([
+    ['cc-statement-1.csv', 0.95],
+    ['td-chequing.csv', 0.95], // the balance rises with each debit, whatever the name says
+  ])('%s → %d', (filename, confidence) => {
+    expect(tdCreditCardCsv.detect({ bytes, filename }).confidence).toBe(confidence);
+  });
+
+  // Two rows are too few to tell the balance's direction: the filename decides.
+  it.each([
     ['td-visa-2026-11.csv', 0.9],
     ['export.csv', 0.75],
     ['td-chequing.csv', 0.35],
-  ])('%s → %d', (filename, confidence) => {
-    expect(tdCreditCardCsv.detect({ bytes, filename }).confidence).toBe(confidence);
+  ])('too few rows, %s → %d', (filename, confidence) => {
+    const short = Buffer.from('11/02/2026,SAMPLE COFFEE CO,4.50,,104.50\n11/03/2026,FAKE GROCER,10.00,,114.50\n');
+    expect(tdCreditCardCsv.detect({ bytes: short, filename }).confidence).toBe(confidence);
   });
 });

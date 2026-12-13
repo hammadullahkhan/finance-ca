@@ -19,7 +19,8 @@ First public version. Local only: no network access at runtime.
 - Overview: `get_net_worth`
 
 ### Statement formats
-- TD chequing CSV, TD Visa CSV, TD Visa PDF
+- TD chequing CSV, TD Visa CSV, TD Visa PDF; the two CSVs are told apart by their balance column.
+  Back-to-back card files that share a few dates are both stored in full
 - RBC, Scotiabank, BMO, CIBC chequing and card CSV; Tangerine chequing CSV (also read for
   savings exports, as chequing)
 - Generic OFX / QFX (any institution, any account kind)

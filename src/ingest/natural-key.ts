@@ -24,13 +24,16 @@ export function normalizeDescription(raw: string): string {
  *
  * occurrence_index is the 0-based index of this exact tuple within its source
  * file, so two identical same-day charges are two transactions and re-ingesting
- * the same file reproduces the same keys.
+ * the same file reproduces the same keys. `taken` holds keys already stored
+ * by a file this one continues (continues.ts): an identical purchase there is
+ * a different one, so the index carries on after it.
  */
-export function naturalKeys(rows: readonly ParsedRow[]): string[] {
+export function naturalKeys(rows: readonly ParsedRow[], taken: ReadonlySet<string> = new Set()): string[] {
   const seen = new Map<string, number>();
   return rows.map((r) => {
     const tuple = `${r.txnDate}|${r.amountCents}|${normalizeDescription(r.rawDescription)}`;
-    const idx = seen.get(tuple) ?? 0;
+    let idx = seen.get(tuple) ?? 0;
+    while (taken.has(sha256(`${tuple}|${idx}`))) idx++;
     seen.set(tuple, idx + 1);
     return sha256(`${tuple}|${idx}`);
   });

@@ -23,6 +23,7 @@ export const tdCreditCardCsv: StatementParser = {
   detect(input) {
     const shape = detectShape(input);
     if (shape.confidence === 0) return shape;
+    if (shape.balance !== null) return shape.balance === 'owed' ? { confidence: 0.95, reason: `${shape.reason}; the balance rises with each debit, as a card’s does` } : { confidence: 0.2, reason: `${shape.reason}; the balance falls with each debit, so this is not a card` };
     if (CARD_HINT.test(input.filename)) return { confidence: 0.9, reason: `${shape.reason}; filename suggests a card` };
     if (DEPOSIT_HINT.test(input.filename)) return { confidence: 0.35, reason: `${shape.reason}; filename suggests chequing` };
     return shape;

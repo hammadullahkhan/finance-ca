@@ -8,6 +8,10 @@
  * Safeguards against false pairs:
  *   - at least one side must look like a transfer: a transfer category from a
  *     rule, or transfer wording in the bank description;
+ *   - a row a rule put in a spending or income category is never paired: a
+ *     purchase does not become a transfer because a friend e-transferred the
+ *     same amount that week. Nor is money out of a credit card, unless its own
+ *     wording or category says transfer (a cash advance or balance transfer);
  *   - the match must be unique in both directions; ambiguous candidates are
  *     left alone and counted, never guessed (no "same bank" or "nearest date"
  *     tie-break: an unpaired transfer is still excluded from spending by its
@@ -75,8 +79,12 @@ function pairAll(db: DB): TransferReport {
     .all() as Row[];
 
   const looksLikeTransfer = (r: Row): boolean => r.is_transfer === 1 || TRANSFER_WORDING.test(r.raw_description);
+  // undoPairs() ran first, so a category here came from a rule.
+  const canPair = (r: Row): boolean =>
+    (r.category === null || r.is_transfer === 1) && (r.kind !== 'credit_card' || r.amount_cents > 0 || looksLikeTransfer(r));
   const byMagnitude = new Map<number, { out: Row[]; in: Row[] }>();
   for (const r of rows) {
+    if (!canPair(r)) continue;
     const key = Math.abs(r.amount_cents);
     const g = byMagnitude.get(key) ?? { out: [], in: [] };
     (r.amount_cents < 0 ? g.out : g.in).push(r);

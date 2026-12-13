@@ -145,6 +145,13 @@ nothing written, call again with `bank` and `format`).
   account whose export carries no account number (two TD chequing CSVs both
   become `td-chequing`): then call again with `account_id` set to a new id, not
   `replace_batch_id`, which would delete the other account's batch.
+- **Back-to-back exports.** A card download is cut by posting date but lists
+  the purchase date, so consecutive files share a few dates and no
+  transactions. When the file's opening balance is exactly the stored batch's
+  closing balance (or the reverse), both reconcile, and they share at most 10
+  days, the file continues the batch: every row is stored, with a
+  `continues_stored_statement` warning. At a zero balance, which proves less,
+  any same-day same-amount row in both keeps the refusal.
 
 **No readable row.** A file where every row failed is refused with an error
 (the count and the first reasons, quoted field text withheld) and nothing is

@@ -237,7 +237,9 @@ twice, once as a chequing outflow and once as each purchase on the card.
    Ambiguous matches (more than one candidate) are left unpaired and reported.
    The window is 3 days. At least one side must look like a transfer — a
    transfer category from a rule, or wording such as PAYMENT, TRANSFER, TFR —
-   so two unrelated equal amounts are never paired. A pair takes the category
+   so two unrelated equal amounts are never paired. A row a rule put in a
+   spending or income category is never paired, and neither is money out of a
+   credit card unless its own wording or category says transfer. A pair takes the category
    Credit Card Payment when either side is a card, else Transfers, unless a
    rule already categorized it. Pairing re-runs after every ingest and every
    applied rule; replacing a batch unpairs its partners first. Each run undoes

@@ -107,12 +107,26 @@ describe('td-chequing-csv: malformed', () => {
 describe('td-chequing-csv: detect', () => {
   const bytes = readFileSync(join(FIXTURES, 'typical.csv'));
   it.each([
-    ['export.csv', 0.75],
-    ['td-chequing-2026-11.csv', 0.9],
-    ['td-visa-2026-11.csv', 0.35],
+    ['export.csv', 0.95],
+    ['td-visa-2026-11.csv', 0.95], // the balance falls with each debit, whatever the name says
     ['typical.txt', 0],
   ])('%s → %d', (filename, confidence) => {
     expect(tdChequingCsv.detect({ bytes, filename }).confidence).toBe(confidence);
+  });
+
+  it('a card file is not chequing, whatever its name', () => {
+    const card = readFileSync(join(FIXTURES, '..', 'td-credit-card-csv', 'typical.csv'));
+    expect(tdChequingCsv.detect({ bytes: card, filename: 'td-chequing.csv' }).confidence).toBe(0.2);
+  });
+
+  // Two rows are too few to tell the balance's direction: the filename decides.
+  it.each([
+    ['export.csv', 0.75],
+    ['td-chequing-2026-11.csv', 0.9],
+    ['td-visa-2026-11.csv', 0.35],
+  ])('too few rows, %s → %d', (filename, confidence) => {
+    const short = Buffer.from('11/02/2026,SAMPLE COFFEE CO,4.50,,995.50\n11/03/2026,FAKE GROCER,10.00,,985.50\n');
+    expect(tdChequingCsv.detect({ bytes: short, filename }).confidence).toBe(confidence);
   });
 
   it('rejects a CSV of a different shape', () => {
