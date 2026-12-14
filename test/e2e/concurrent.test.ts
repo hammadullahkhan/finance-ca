@@ -88,7 +88,10 @@ describe('several processes on one database', () => {
     const raw = new Database(join(home, 'data', 'finance.db'));
     raw.pragma('foreign_keys = ON');
     raw.exec('CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT');
-    for (const m of MIGRATIONS) if (m.version <= old) raw.exec(m.sql);
+    // One transaction: a disk sync per statement took over 5 s on a slow CI disk.
+    raw.transaction(() => {
+      for (const m of MIGRATIONS) if (m.version <= old) raw.exec(m.sql);
+    })();
     raw.prepare("INSERT INTO schema_meta (key, value) VALUES ('schema_version', ?)").run(String(old));
     raw.close();
 

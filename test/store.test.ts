@@ -85,7 +85,10 @@ describe('schema', () => {
     const raw = new Database(file);
     raw.pragma('foreign_keys = ON');
     raw.exec(`CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT`);
-    for (const m of MIGRATIONS) if (m.version <= old) raw.exec(m.sql);
+    // One transaction: a disk sync per statement took over 5 s on a slow CI disk.
+    raw.transaction(() => {
+      for (const m of MIGRATIONS) if (m.version <= old) raw.exec(m.sql);
+    })();
     raw.prepare(`INSERT INTO schema_meta (key, value) VALUES ('schema_version', ?)`).run(String(old));
     raw.close();
 
@@ -108,7 +111,10 @@ describe('schema', () => {
     const raw = new Database(file);
     raw.pragma('foreign_keys = ON');
     raw.exec(`CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT`);
-    for (const m of MIGRATIONS) if (m.version <= 7) raw.exec(m.sql);
+    // One transaction: a disk sync per statement took over 5 s on a slow CI disk.
+    raw.transaction(() => {
+      for (const m of MIGRATIONS) if (m.version <= 7) raw.exec(m.sql);
+    })();
     raw.prepare(`INSERT INTO schema_meta (key, value) VALUES ('schema_version', '7')`).run();
     raw.exec(`INSERT INTO accounts VALUES ('a1', 'TD', 'chequing', 'Main', 'CAD', '0001', '2020-01-01', NULL, 'x');
       INSERT INTO balances VALUES ('a1', '2026-11-30', 100, 'user_stated', NULL);

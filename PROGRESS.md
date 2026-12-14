@@ -198,6 +198,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.131 Tool list measured as a client receives it: 46 → 40 KB a chat (descriptions 21 → 15 KB; ceiling in `test/tool-list-size.test.ts`); the fact guide in `upsert_account_facts` is generated from `FACT_KEYS` and now gives enum values and signs
 - [x] 5.132 A household of two (`test/two-people.test.ts`, migration 12 `income_slips.person`): room was worked out from the newest CRA figure of either person less both people's contributions; now per `person`, refused or null when whose it is is unknown. One child on two RESPs gets a note that grant room is shared
 - [x] 5.133 Claude Desktop extension (`scripts/build-extension.mjs`, `test/e2e/extension.test.ts`): 6 MB `.mcpb` for the system it is built on, from the lockfile's production packages, no new dependency (the official packer has advisories with no fix; its `validate`, `info` and `unpack` accept the file, checked by hand 2026-12-14). Claude Desktop 19.9903 has Electron 45.7 / Node 24.23. pdfjs refuses every PDF in an Electron utility process: `layout.ts` now loads its worker and fonts itself. **Not yet installed in a real Claude Desktop**
+- [x] 5.134 CI failed once on Windows/Node 24: two tests built an old database one synced statement at a time (0.9–5.4 s there, limit 5 s). They now use one transaction, and the suite's limit is 20 s. No product change. The extension (5.133) was installed in Claude Desktop and answered from the real data folder.
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user
@@ -209,7 +210,6 @@ Run `npm run check` first after any break: it must be green.
 | 3.6 | A page of your lender's amortization schedule (balance, rate, payment) |
 | 4.2–4.5 | 2–3 altered lines of each bank export you use (RBC/Scotia/BMO/CIBC/Tangerine CSV, a TD Visa PDF page's transaction lines) |
 | 5.2 | README screenshots (Claude Desktop with synthetic data) |
-| 5.133 | Install the `.mcpb` in Claude Desktop and ask a question in a normal chat |
 | 5.4 | OK to `npm publish` (after 3.2 and parser confirmations) |
 
 ## Decisions made during the build
