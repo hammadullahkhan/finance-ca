@@ -63,7 +63,7 @@ implementation detail.
   that does not settle it counts (unknown, or zero on both sides).
   `failed_rows` names batches stored with rows that could not be read: such a
   batch can reconcile over the rows it kept, yet totals lack the failed ones:
-  `{ codes: ["no_coverage"|"unreconciled_batches"|"failed_rows"|"missing_months"|"partial_months"|"balance_breaks"], message, batches: [...], failed_rows: [{ batch_id, account_id, rows_failed }], missing_months: [{ account_id, months }], uncovered_days: [{ account_id, days: [{ from, to }] }], balance_breaks: [...] }`.
+  `{ codes: ["no_coverage"|"unreconciled_batches"|"failed_rows"|"missing_months"|"partial_months"|"balance_breaks"|"balances_left_out"], message, batches: [...], failed_rows: [{ batch_id, account_id, rows_failed }], missing_months: [{ account_id, months }], uncovered_days: [{ account_id, days: [{ from, to }] }], balance_breaks: [...] }`.
   Which data each tool checks: tools that sum transactions check their range
   (and account filter); `get_registered_room` and `get_resp_status` check every
   account, since a chequing row naming the plan counts as a contribution and a
@@ -660,6 +660,12 @@ supplies scenarios to compare), `schedule?` ∈ `none`|`yearly`|`full`
 **Returns:** `{ balance_at_term_end_cents, total_interest_to_term_cents,
 months_saved_vs_baseline, interest_saved_vs_baseline_cents, schedule: [...] }`
 
+The schedule starts at the balance on file (`inputs.balance_as_of`). Everything
+counted is counted from today (`counted_from`), as in `get_mortgage_summary`:
+`months_to_payoff`, `payments`, `total_interest_to_term_cents` and
+`total_interest_cents` leave out the payments already due, and
+`extra_monthly_cents` goes only on payments after today.
+
 A `lump_sum_date` before the balance the projection starts from is refused.
 The scenario reports `lump_sum_applied_cents`: capped at the balance, `0` when
 the date falls after payoff. Under negative amortization (the payment no
@@ -884,8 +890,13 @@ number is getting stale.
 **Input:** `as_of?` (today or earlier; a later date is refused, since
 balances are recorded figures and a later total would be a projection)
 **Returns:** assets and liabilities by account, total, and
-`excluded_accounts` — accounts closed by `as_of`, or with no balance within 62
-days before it, each with its `reason`, listed explicitly so a missing account never silently deflates the total.
+`excluded_accounts` — accounts closed by `as_of`, or with no recent balance,
+each with its `reason`. Recent is 62 days before `as_of` for chequing, savings,
+cards and lines of credit, which have a statement a month, and 400 for
+mortgages, loans, investments and other accounts, whose balance may come once a
+year. `coverage_warning` (`balances_left_out`) names the accounts left out, and
+says the total is too high when one of them is money owed: a property counts
+however old its value is, so a mortgage must not drop out unnoticed.
 Balances come from statements and from `balance_cents` stated with
 `upsert_account_facts`; `property_assessed_value_cents` counts as an asset.
 `accounts_not_on_file` (as in `get_coverage_gaps`, to `as_of`) names loans,

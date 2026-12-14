@@ -1,6 +1,6 @@
 {
   "tax_year": 2026,
-  "data_version": "2026.3",
+  "data_version": "2026.4",
   "status": "verified",
   "retrieved_from": "canada.ca (CRA and ESDC pages listed in sources)",
   "retrieved_on": "2026-12-10",
@@ -42,9 +42,9 @@
       "retrieved_on": "2026-12-10"
     },
     {
-      "topic": "Ontario Health Premium bands (V2 formula). Taken from the T4127 124th edition effective January 1, 2027: no 2026-dated CRA source with the table was found",
-      "url": "https://www.canada.ca/en/revenue-agency/services/forms-publications/payroll/t4127-payroll-deductions-formulas/t4127-jan/t4127-jan-payroll-deductions-formulas-computer-programs.html",
-      "retrieved_on": "2026-12-10"
+      "topic": "Ontario Health Premium bands and surtax for 2026 (T4032-ON, January 2026)",
+      "url": "https://www.canada.ca/en/revenue-agency/services/forms-publications/payroll/t4032-payroll-deductions-tables/t4032on-jan/t4032on-january-general-information.html",
+      "retrieved_on": "2026-12-13"
     },
     {
       "topic": "FHSA: $8,000 participation room, $40,000 in the room formula, carryforward capped at $8,000",

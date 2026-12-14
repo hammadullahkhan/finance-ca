@@ -1,0 +1,205 @@
+{
+  "tax_year": 2025,
+  "data_version": "2025.1",
+  "status": "verified",
+  "retrieved_from": "canada.ca (CRA and ESDC pages listed in sources)",
+  "retrieved_on": "2026-12-13",
+  "verified_by": "Read from the canada.ca pages in sources by Claude Code on 2026-12-13; owner review pending",
+  "sources": [
+    {
+      "topic": "Federal and Ontario 2025 tax brackets and rates. The lowest federal rate went from 15% to 14% on July 1, 2025, so it is 14.5% for the year; it is also the credit rate",
+      "url": "https://www.canada.ca/en/revenue-agency/services/tax/individuals/tax-rates-brackets/last-year.html",
+      "retrieved_on": "2026-12-13"
+    },
+    {
+      "topic": "2025 indexed amounts: federal basic personal amount (max $16,129, min $14,538; phase-out between the 29% and 33% bracket thresholds), Canada employment amount, medical expense 3% ceiling",
+      "url": "https://www.canada.ca/en/revenue-agency/services/tax/individuals/frequently-asked-questions-individuals/adjustment-personal-income-tax-benefit-amounts.html",
+      "retrieved_on": "2026-12-13"
+    },
+    {
+      "topic": "RRSP dollar limit 2025; TFSA annual limit 2025",
+      "url": "https://www.canada.ca/en/revenue-agency/services/tax/registered-plans-administrators/pspa/mp-rrsp-dpsp-tfsa-limits-ympe.html",
+      "retrieved_on": "2026-12-13"
+    },
+    {
+      "topic": "RRSP contribution deadline for the 2024 tax year: March 3, 2025 (prior_year_contribution_deadline)",
+      "url": "https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/completing-slips-summaries/financial-slips-summaries/rrsp-contribution-receipt-return/contribution-year.html",
+      "retrieved_on": "2026-12-13"
+    },
+    {
+      "topic": "RRSP: 18% of previous-year earned income",
+      "url": "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/rrsps-related-plans/contributing-a-rrsp-prpp/contributions-affect-your-rrsp-prpp-deduction-limit.html",
+      "retrieved_on": "2026-12-13"
+    },
+    {
+      "topic": "CPP 2025: rate 5.95%, maximum employee contribution $4,034.10",
+      "url": "https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/payroll/payroll-deductions-contributions/canada-pension-plan-cpp/cpp-contribution-rates-maximums-exemptions.html",
+      "retrieved_on": "2026-12-13"
+    },
+    {
+      "topic": "CPP2 2025: maximum employee contribution $396",
+      "url": "https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/payroll/calculating-deductions/making-deductions/second-additional-cpp-contribution-rates-maximums.html",
+      "retrieved_on": "2026-12-13"
+    },
+    {
+      "topic": "EI 2025: maximum employee premium $1,077.48",
+      "url": "https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/payroll/payroll-deductions-contributions/employment-insurance-ei/ei-premium-rates-maximums.html",
+      "retrieved_on": "2026-12-13"
+    },
+    {
+      "topic": "Ontario 2025 basic personal amount and surtax (T4127 121st edition, effective July 1, 2025, Table 8.2); base CPP and EI are credits (K2, base part 0.0495/0.0595), first additional CPP and CPP2 are deductions (F5)",
+      "url": "https://www.canada.ca/en/revenue-agency/services/forms-publications/payroll/payroll-deductions-t4127-payroll-deductions-formulas/t4127-jul-121st-edition-effective-july-1-2025/t4127-jul-payroll-deductions-formulas.html",
+      "retrieved_on": "2026-12-13"
+    },
+    {
+      "topic": "Ontario Health Premium bands and surtax for 2025 (T4032-ON, July 2025)",
+      "url": "https://www.canada.ca/en/revenue-agency/services/forms-publications/payroll/t4032-payroll-deductions-tables-previous-years/t4032on-july-2025/t4032on-july-general-information.html",
+      "retrieved_on": "2026-12-13"
+    },
+    {
+      "topic": "Additional CESG 2025 family income brackets (ESDC notice #1068)",
+      "url": "https://www.canada.ca/en/employment-social-development/services/student-financial-aid/education-savings/resp/resp-promoters/bulletin/notice-2024-1068.html",
+      "retrieved_on": "2026-12-13"
+    },
+    {
+      "topic": "FHSA: $8,000 participation room, $40,000 in the room formula, carryforward capped at $8,000",
+      "url": "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/first-home-savings-account/contributing-your-fhsa.html",
+      "retrieved_on": "2026-12-10"
+    },
+    {
+      "topic": "RESP lifetime contribution limit per beneficiary (2007 and later)",
+      "url": "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/registered-education-savings-plans-resps/resp-contributions.html",
+      "retrieved_on": "2026-12-10"
+    },
+    {
+      "topic": "CESG: 20% to $500/year ($1,000 with unused room), $7,200 lifetime, room since 1998, paid to the end of the year the child turns 17, conditions at 16 and 17",
+      "url": "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/registered-education-savings-plans-resps/canada-education-savings-programs-cesp/canada-education-savings-grant-cesg.html",
+      "retrieved_on": "2026-12-10"
+    }
+  ],
+  "registered": {
+    "rrsp": {
+      "dollar_limit_cents": 3249000,
+      "earned_income_percent": 18,
+      "prior_year_contribution_deadline": "2025-03-03"
+    },
+    "tfsa": {
+      "annual_limit_cents": 700000
+    },
+    "fhsa": {
+      "annual_limit_cents": 800000,
+      "lifetime_limit_cents": 4000000,
+      "carry_forward_max_cents": 800000
+    },
+    "resp": {
+      "lifetime_contribution_limit_cents": 5000000,
+      "cesg_basic_rate_percent": 20,
+      "cesg_annual_eligible_contribution_cents": 250000,
+      "cesg_annual_max_grant_cents": 100000,
+      "cesg_lifetime_max_cents": 720000,
+      "cesg_accrual_start_year": 1998,
+      "cesg_last_eligible_age": 17,
+      "cesg_conditional_ages": [16, 17],
+      "cesg_condition": {
+        "min_total_before_cents": 200000,
+        "min_annual_cents": 10000,
+        "min_years": 4,
+        "before_age": 16
+      },
+      "additional_cesg": [
+        {
+          "max_family_income_cents": 5737500,
+          "extra_rate_percent": 20,
+          "on_first_contribution_cents": 50000
+        },
+        {
+          "max_family_income_cents": 11475000,
+          "extra_rate_percent": 10,
+          "on_first_contribution_cents": 50000
+        }
+      ],
+      "provincial_programs": {
+        "ON": {}
+      }
+    }
+  },
+  "tax": {
+    "payroll": {
+      "cpp_rate_percent": 5.95,
+      "cpp_first_additional_rate_percent": 1,
+      "max_cpp_cents": 403410,
+      "max_cpp2_cents": 39600,
+      "max_ei_cents": 107748
+    },
+    "federal": {
+      "brackets": [
+        { "up_to_cents": 5737500, "rate_percent": 14.5 },
+        { "up_to_cents": 11475000, "rate_percent": 20.5 },
+        { "up_to_cents": 17788200, "rate_percent": 26 },
+        { "up_to_cents": 25341400, "rate_percent": 29 },
+        { "up_to_cents": null, "rate_percent": 33 }
+      ],
+      "credit_rate_percent": 14.5,
+      "basic_personal_amount": {
+        "max_cents": 1612900,
+        "min_cents": 1453800,
+        "phase_out_from_cents": 17788200,
+        "phase_out_to_cents": 25341400
+      },
+      "employment_amount_cents": 147100
+    },
+    "provincial": {
+      "ON": {
+        "brackets": [
+          { "up_to_cents": 5288600, "rate_percent": 5.05 },
+          { "up_to_cents": 10577500, "rate_percent": 9.15 },
+          { "up_to_cents": 15000000, "rate_percent": 11.16 },
+          { "up_to_cents": 22000000, "rate_percent": 12.16 },
+          { "up_to_cents": null, "rate_percent": 13.16 }
+        ],
+        "credit_rate_percent": 5.05,
+        "basic_personal_amount": {
+          "max_cents": 1274700
+        },
+        "surtax": [
+          { "over_basic_tax_cents": 571000, "rate_percent": 20 },
+          { "over_basic_tax_cents": 730700, "rate_percent": 36 }
+        ],
+        "health_premium": [
+          { "over_income_cents": 2000000, "base_cents": 0, "rate_percent": 6, "max_cents": 30000 },
+          { "over_income_cents": 3600000, "base_cents": 30000, "rate_percent": 6, "max_cents": 45000 },
+          { "over_income_cents": 4800000, "base_cents": 45000, "rate_percent": 25, "max_cents": 60000 },
+          { "over_income_cents": 7200000, "base_cents": 60000, "rate_percent": 25, "max_cents": 75000 },
+          { "over_income_cents": 20000000, "base_cents": 75000, "rate_percent": 25, "max_cents": 90000 }
+        ]
+      }
+    }
+  },
+  "deductions": [
+    {
+      "key": "childcare",
+      "categories": ["Childcare"],
+      "cra_line": "21400",
+      "description": "Child care expenses",
+      "url": "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/deductions-credits-expenses/line-21400-child-care-expenses.html"
+    },
+    {
+      "key": "medical",
+      "categories": ["Pharmacy", "Dental", "Vision", "Practitioners"],
+      "cra_line": "33099",
+      "description": "Eligible medical expenses (line 33199 for other dependants)",
+      "url": "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/deductions-credits-expenses/lines-33099-33199-eligible-medical-expenses-you-claim-on-your-tax-return.html"
+    },
+    {
+      "key": "donations",
+      "categories": ["Donations"],
+      "cra_line": "34900",
+      "description": "Donations and gifts",
+      "url": "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/deductions-credits-expenses/line-34900-donations-gifts.html"
+    }
+  ],
+  "medical_expense_threshold": {
+    "percent_of_net_income": 3,
+    "max_cents": 283400
+  }
+}

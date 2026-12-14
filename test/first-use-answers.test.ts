@@ -1,7 +1,7 @@
 /**
  * What a new user runs into: a category named a little differently, a rule
  * that matches nothing, a file that is not a statement, and a loan part-way
- * through. Merchants and amounts are invented; the test clock is 2026-12-09.
+ * through. Merchants and amounts are invented; the test clock is 2026-12-10.
  */
 import { describe, expect, it } from 'vitest';
 import { Categorizer } from '../src/categorize/engine.js';
@@ -76,14 +76,20 @@ it('what is left of a loan counts from today, not from the day it was taken out'
     create_account: { institution: 'Other', kind: 'loan' },
     facts: { original_principal_cents: 1200000, rate_percent: 0, payment_frequency: 'monthly', amortization_months: 60, term_start_date: '2026-06-01', term_end_date: '2031-06-01' },
   });
-  // Six payments of 200.00 made, July to December.
+  // Six payments of 200.00 made, July to December. Doubling the 54 left halves them; the six made are not doubled.
+  expect(await h.call('project_mortgage', { account_id: 'car', extra_monthly_cents: 20000, schedule: 'none' })).toMatchObject({
+    counted_from: '2026-12-10',
+    baseline: { months_to_payoff: 54, payments: 54, payoff_date: '2031-06-01' },
+    scenario: { months_to_payoff: 27, payments: 27, payoff_date: '2029-03-01' },
+    months_saved_vs_baseline: 27,
+  });
   expect(await h.call('get_mortgage_summary', { account_id: 'car' })).toMatchObject({ scheduled_balance_today_cents: -1080000, amortization_months_remaining: 54, total_interest_remaining_cents: 0 });
   await h.call('upsert_account_facts', { account_id: 'car', facts: { rate_percent: 6 } });
   const s = (await h.call('get_mortgage_summary', { account_id: 'car' })) as { total_interest_remaining_cents: number; interest_to_term_end_cents: number };
   const p = (await h.call('project_mortgage', { account_id: 'car', schedule: 'full' })) as { baseline: { total_interest_cents: number; schedule: { date: string; interest_cents: number }[] } };
-  const paid = p.baseline.schedule.filter((r) => r.date <= '2026-12-09').reduce((n, r) => n + r.interest_cents, 0);
-  expect(paid).toBeGreaterThan(0);
-  expect(s.total_interest_remaining_cents).toBe(p.baseline.total_interest_cents - paid);
+  const toPay = p.baseline.schedule.filter((r) => r.date > '2026-12-10').reduce((n, r) => n + r.interest_cents, 0);
+  expect(p.baseline.schedule).toHaveLength(60);
+  expect([s.total_interest_remaining_cents, p.baseline.total_interest_cents]).toEqual([toPay, toPay]);
   expect(s.interest_to_term_end_cents).toBe(s.total_interest_remaining_cents);
 });
 

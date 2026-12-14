@@ -46,7 +46,7 @@ Run `npm run check` first after any break: it must be green.
 
 ### Phase 3 — Canadian rules (in progress)
 - [x] 3.1 Rules schema (`src/rules/schema.ts`), loader (`src/rules/loader.ts`), `rules_data_*` meta incl. `missing`; build copies data files
-- [x] 3.2 `src/rules/data/2026.json` from canada.ca (10 sources, retrieved 2026-12-10), `test/rules-data-2026.test.ts` worked example — owner spot-check pending. Caveat: Ontario Health Premium bands come from the 2027 T4127 edition (no 2026-dated CRA table found)
+- [x] 3.2 `src/rules/data/2026.json` from canada.ca (10 sources, retrieved 2026-12-10), `test/rules-data-2026.test.ts` worked example — owner spot-check pending.
 - [x] 3.2b `src/rules/data/2027.json` from canada.ca (2026-12-10): indexation page 2027 column, T4127 124th ed. (Jan 2027) Tables 8.1–8.2, RRSP $35,390 / TFSA $7,500. Additional CESG 2027 bands derived per the ESDC user guide footnote (first two federal thresholds) — ESDC's own 2027 table not yet published. `test/rules-data-2027.test.ts` worked example matches to the cent
 - [x] Release checklist (doc 07) audited 2026-12-10 — all 11 gates pass. README now lists every unmitigated threat from doc 06 §6; the `src/rules/data/` exemption is written into doc 06 and CLAUDE.md
 - [x] 3.3 `upsert_account_facts`, closed fact registry (`src/facts/keys.ts`), RESP beneficiaries; migration 2
@@ -184,6 +184,8 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.117 Built-in Insurance and Loan Payment categories (`test/loan-insurance-health.test.ts`); privacy fix found on the way: merchants filed under Health itself or a sub-category added to it were not redacted
 - [x] 5.118 Everyday questions asked on real data (`test/regular-bills.test.ts`): recurring bills with changing amounts, chance look-alikes, restarted instalments, search without punctuation, pay filed under Income itself
 - [x] 5.119 New-user walkthrough from an empty folder (`test/first-use-answers.test.ts`): what is left of a loan counts from today, helpful errors for unknown categories, rules that match nothing and files that are not statements; rent, hydro and loan wording
+- [x] 5.120 What changes with time, tried with the clock set to January–March 2027: net worth no longer drops a mortgage after 62 days while its home stays in (`test/net-worth-over-time.test.ts`); `project_mortgage` extras start today
+- [x] 5.121 `src/rules/data/2025.json` from canada.ca (2026-12-13), `test/rules-data-2025.test.ts`; the 2026 estimate agrees with CRA's T4032-ON example; 2026 Ontario Health Premium now cites a 2026-dated page (2026.4). Owner spot-check pending
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user

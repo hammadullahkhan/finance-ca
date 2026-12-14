@@ -110,7 +110,7 @@ function expandCategories(ctx: AppContext, names: readonly string[] | undefined,
 }
 
 export interface CoverageWarning {
-  codes: ('no_coverage' | 'unreconciled_batches' | 'failed_rows' | 'missing_months' | 'partial_months' | 'balance_breaks')[];
+  codes: ('no_coverage' | 'unreconciled_batches' | 'failed_rows' | 'missing_months' | 'partial_months' | 'balance_breaks' | 'balances_left_out')[];
   message: string;
   /** Batches in range that did not reconcile (opening + transactions ≠ closing). */
   batches: { batch_id: string; account_id: string; period: { from: string | null; to: string | null } }[];

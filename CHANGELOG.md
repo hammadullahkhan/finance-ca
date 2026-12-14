@@ -38,6 +38,12 @@ First public version. Local only: no network access at runtime.
   payment is found as recurring and as one bill
 - find_anomalies no longer flags everyday small purchases, two branches of a chain, or a recurring charge at its usual price
 - annualized_cost_cents is null for a recurring charge that has ended
+- Rules data for 2025 (limits, brackets, credits, CPP and EI, RESP income bands), so tax, deduction and room questions
+  about 2025 are answered; the 2026 estimate is checked against an example CRA publishes
+- get_net_worth keeps a mortgage, loan or investment balance for 400 days instead of 62 (the home stayed in the total
+  after its mortgage dropped out), and coverage_warning says when money owed is left out (balances_left_out)
+- project_mortgage applies extra monthly payments after today only, not from the date of the balance on file, which
+  overstated the months and interest saved; its months and interest count from today (counted_from)
 - get_mortgage_summary: months and interest remaining count from today, not from the date of the balance on file
 - set_category_rule lists the existing categories when the name is not one of them, and says when a rule matches no stored
   transaction, with stored names that differ only in spacing or punctuation

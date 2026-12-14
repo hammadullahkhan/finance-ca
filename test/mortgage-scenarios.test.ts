@@ -45,7 +45,9 @@ describe('project_mortgage scenarios', () => {
     const p = (await h.call('project_mortgage', { rate_at_renewal_percent: 100, schedule: 'none' })) as Projection;
     expect(p.baseline).toMatchObject({ negative_amortization: true, payoff_date: null, total_interest_cents: null, total_interest_display: null });
     expect(p.baseline.balance_at_term_end_cents).toBe(45880922);
-    expect(p.baseline.total_interest_to_term_cents).toBe(11866242);
+    const start = (await h.call('project_mortgage', { schedule: 'full' })) as { baseline: { schedule: { date: string; interest_cents: number }[] } };
+    const alreadyPaid = start.baseline.schedule.filter((r) => r.date <= '2026-12-10').reduce((s, r) => s + r.interest_cents, 0);
+    expect(p.baseline.total_interest_to_term_cents).toBe(11866242 - alreadyPaid);
     expect(p.interest_saved_vs_baseline_cents).toBeNull();
   });
 

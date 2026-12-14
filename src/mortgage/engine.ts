@@ -90,6 +90,8 @@ export interface MortgageTerms {
 export interface Scenario {
   /** Extra per month, spread evenly over each payment. */
   extra_monthly_cents?: number | undefined;
+  /** The extra goes on payments after this date: those already made were made without it. */
+  extra_after?: string | undefined;
   lump_sum_cents?: number | undefined;
   lump_sum_date?: string | undefined;
   rate_at_renewal_percent?: number | undefined;
@@ -182,7 +184,8 @@ export function project(terms: MortgageTerms, s: Scenario = {}): Projection {
     const due = left <= 0 || (schedule.length + 1 === terms.final_payment_number && left <= prorate(payment, 1, 50)) ? balance + interest : payment;
     const principal = due - interest;
     const after = balance - principal;
-    const extraApplied = Math.min(extra + extraPer, Math.max(0, after));
+    const regularExtra = s.extra_after === undefined || date > s.extra_after ? extraPer : 0;
+    const extraApplied = Math.min(extra + regularExtra, Math.max(0, after));
     balance = after - extraApplied;
     if (extra > 0) lumpApplied = Math.min(extra, extraApplied);
     interestTotal += interest;
@@ -202,6 +205,28 @@ export function project(terms: MortgageTerms, s: Scenario = {}): Projection {
     lump_sum_applied_cents: lumpApplied,
     schedule,
     negative_amortization: false,
+  };
+}
+
+export interface Remaining {
+  balance_cents: number;
+  payments: number;
+  months: number | null;
+  interest_to_term_cents: number | null;
+  interest_cents: number | null;
+}
+
+/** What is left of a projection after the payments scheduled up to `today`. Its own totals start at the balance on file, which may be months old. */
+export function remainingFrom(p: Projection, terms: MortgageTerms, today: string): Remaining {
+  const paid = p.schedule.filter((r) => r.date <= today);
+  const end = terms.term_end_date;
+  const interest = (rows: readonly ScheduleRow[]): number => rows.reduce((s, r) => s + r.interest_cents, 0);
+  return {
+    balance_cents: paid.at(-1)?.balance_cents ?? terms.balance_cents,
+    payments: p.payments - paid.length,
+    months: p.months_to_payoff === null ? null : Math.max(0, p.months_to_payoff - Math.round((paid.length * 12) / PAYMENTS_PER_YEAR[terms.frequency])),
+    interest_to_term_cents: p.total_interest_to_term_cents === null ? null : p.total_interest_to_term_cents - interest(paid.filter((r) => end === null || r.date <= end)),
+    interest_cents: p.total_interest_cents === null ? null : p.total_interest_cents - interest(paid),
   };
 }
 

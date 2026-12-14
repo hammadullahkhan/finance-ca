@@ -220,7 +220,7 @@ threat model.
 Version 0.1.0, pre-release. Phases 1–5 of [the roadmap](./docs/07-roadmap.md)
 are code-complete. Before 1.0:
 
-- The rules data for 2026 and 2027 was fetched from canada.ca, with the URL and
+- The rules data for 2025, 2026 and 2027 was fetched from canada.ca, with the URL and
   retrieval date of every figure, and awaits an owner's spot-check.
 - TD's card PDF and the other banks' layouts need confirming against real files.
 

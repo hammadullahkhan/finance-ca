@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { getFacts } from '../../facts/repository.js';
-import { principalFromPayment, project, scheduledPayment, yearlySummary, PAYMENTS_PER_YEAR, type Compounding, type Frequency, type MortgageTerms, type Projection } from '../../mortgage/engine.js';
-import { applyPercent, sumCents } from '../../money.js';
+import { principalFromPayment, project, remainingFrom, scheduledPayment, yearlySummary, PAYMENTS_PER_YEAR, type Compounding, type Frequency, type MortgageTerms, type Projection } from '../../mortgage/engine.js';
+import { applyPercent } from '../../money.js';
 import { latestBalance } from '../../store/repositories/balances.js';
 import type { AppContext } from '../context.js';
 import { defineTool, ToolError } from '../tool.js';
@@ -130,17 +130,21 @@ const monthsBetween = (from: string, to: string): number | undefined => {
   return n > 0 ? n : undefined;
 };
 
-const summaryOf = (p: Projection): Record<string, unknown> => ({
-  payoff_date: p.payoff_date,
-  months_to_payoff: p.months_to_payoff,
-  payments: p.payments,
-  balance_at_term_end_cents: p.balance_at_term_end_cents,
-  total_interest_to_term_cents: p.total_interest_to_term_cents,
-  total_interest_cents: p.total_interest_cents,
-  total_interest_display: p.total_interest_cents === null ? null : display(p.total_interest_cents),
-  payment_after_renewal_cents: p.payment_after_renewal_cents,
-  negative_amortization: p.negative_amortization,
-});
+/** Counted from today, like get_mortgage_summary: the balance a projection starts from may be months old. */
+const summaryOf = (p: Projection, terms: MortgageTerms, today: string): Record<string, unknown> => {
+  const left = remainingFrom(p, terms, today);
+  return {
+    payoff_date: p.payoff_date,
+    months_to_payoff: left.months,
+    payments: left.payments,
+    balance_at_term_end_cents: p.balance_at_term_end_cents,
+    total_interest_to_term_cents: left.interest_to_term_cents,
+    total_interest_cents: left.interest_cents,
+    total_interest_display: left.interest_cents === null ? null : display(left.interest_cents),
+    payment_after_renewal_cents: p.payment_after_renewal_cents,
+    negative_amortization: p.negative_amortization,
+  };
+};
 
 export const getMortgageSummaryTool = defineTool({
   name: 'get_mortgage_summary',
@@ -154,12 +158,8 @@ export const getMortgageSummaryTool = defineTool({
   handler: (ctx, a) => {
     const m = loadMortgage(ctx, a.account_id);
     const p = m.terms ? project(m.terms) : null;
-    const today = localDate(ctx.clock());
-    const paidToDate = p?.schedule.filter((r) => r.date <= today) ?? [];
     // What is left counts from the last payment scheduled up to today, not from the date of the balance on file.
-    const since = (end: string | null): number => sumCents(paidToDate.filter((r) => end === null || r.date <= end).map((r) => r.interest_cents));
-    const left = (total: number | null | undefined, end: string | null): number | null => (total === null || total === undefined ? null : total - since(end));
-    const monthsPaid = m.terms ? Math.round((paidToDate.length * 12) / PAYMENTS_PER_YEAR[m.terms.frequency]) : 0;
+    const left = p && m.terms ? remainingFrom(p, m.terms, localDate(ctx.clock())) : null;
     const principal = typeof m.facts.original_principal_cents === 'number' ? m.facts.original_principal_cents : null;
     const privilege = typeof m.facts.prepayment_privilege_percent === 'number' ? m.facts.prepayment_privilege_percent : null;
     return {
@@ -173,17 +173,17 @@ export const getMortgageSummaryTool = defineTool({
       current_balance_cents: m.owed === null ? null : -m.owed,
       balance_as_of: m.owed_as_of,
       // Where the schedule puts the balance now, when the one on file is older: arithmetic, not a lender's figure.
-      scheduled_balance_today_cents: m.terms ? 0 - (paidToDate.at(-1)?.balance_cents ?? m.terms.balance_cents) : null,
+      scheduled_balance_today_cents: left ? 0 - left.balance_cents : null,
       balance_source: m.balance_source,
       payment_cents: m.terms ? -m.terms.payment_cents : null,
       payment_frequency: m.terms?.frequency ?? null,
       payments_per_year: m.terms ? PAYMENTS_PER_YEAR[m.terms.frequency] : null,
       term_end_date: m.terms?.term_end_date ?? null,
-      amortization_months_remaining: p?.months_to_payoff == null ? null : Math.max(0, p.months_to_payoff - monthsPaid),
+      amortization_months_remaining: left?.months ?? null,
       payoff_date: p?.payoff_date ?? null,
-      interest_to_term_end_cents: left(p?.total_interest_to_term_cents, m.terms?.term_end_date ?? null),
+      interest_to_term_end_cents: left?.interest_to_term_cents ?? null,
       balance_at_term_end_cents: p?.balance_at_term_end_cents ?? null,
-      total_interest_remaining_cents: left(p?.total_interest_cents, null),
+      total_interest_remaining_cents: left?.interest_cents ?? null,
       prepayment_privilege_percent: privilege,
       prepayment_privilege_annual_cents: principal !== null && privilege !== null ? applyPercent(principal, privilege) : null,
       negative_amortization: p?.negative_amortization ?? null,
@@ -200,11 +200,11 @@ export const projectMortgageTool = defineTool({
   name: 'project_mortgage',
   description:
     'Deterministic amortization of the stored mortgage, or of the loan account_id names: a baseline and a scenario side by side. The scenario may add ' +
-    'extra_monthly_cents (spread over each payment), a lump sum on a date, and a rate at renewal (the caller supplies ' +
+    'extra_monthly_cents (spread over each payment after today), a lump sum on a date, and a rate at renewal (the caller supplies ' +
     'the rate; the server never predicts one). At renewal both baseline and scenario re-amortize over the baseline ' +
-    'remaining amortization. Returns balance at term end, interest to term end and in total, payoff date, months ' +
+    'remaining amortization. Returns balance at term end, payoff date and, counted from today, months to payoff, payments left and interest to term end and in total; months ' +
     'saved and interest saved vs baseline, whether the lump sum exceeds the annual prepayment privilege, and a ' +
-    'schedule (yearly by default; full per-payment on request, at most 520 rows each). Amounts owed are positive in this tool’s ' +
+    'schedule from the balance on file (yearly by default; full per-payment on request, at most 520 rows each). Amounts owed are positive in this tool’s ' +
     'schedule. lump_sum_applied_cents says how much of the lump sum applied (0 if dated after payoff). Under ' +
     'negative_amortization total interest is null: the loan never ends.',
   inputSchema: {
@@ -222,12 +222,13 @@ export const projectMortgageTool = defineTool({
     if (a.lump_sum_date !== undefined && a.lump_sum_date < m.terms.balance_as_of) {
       throw new ToolError(`lump_sum_date ${a.lump_sum_date} is before the balance this projection starts from (${m.terms.balance_as_of})`);
     }
+    const today = localDate(ctx.clock());
     const noRenewal = project(m.terms);
     const renewal = { rate_at_renewal_percent: a.rate_at_renewal_percent, renewal_amortization_end: noRenewal.payoff_date ?? undefined };
     const baseline = project(m.terms, renewal);
     const scenario = project(
       m.terms,
-      { ...renewal, extra_monthly_cents: a.extra_monthly_cents, lump_sum_cents: a.lump_sum_cents, lump_sum_date: a.lump_sum_date },
+      { ...renewal, extra_monthly_cents: a.extra_monthly_cents, extra_after: today, lump_sum_cents: a.lump_sum_cents, lump_sum_date: a.lump_sum_date },
     );
     const principal = typeof m.facts.original_principal_cents === 'number' ? m.facts.original_principal_cents : null;
     const privilege = typeof m.facts.prepayment_privilege_percent === 'number' ? m.facts.prepayment_privilege_percent : null;
@@ -240,9 +241,10 @@ export const projectMortgageTool = defineTool({
       a.schedule === 'full' ? { schedule_rows_total: p.schedule.length, schedule_truncated: p.schedule.length > MAX_FULL_ROWS } : {};
     return {
       account_id: m.account_id,
+      counted_from: today,
       inputs: { balance_cents: m.terms.balance_cents, balance_as_of: m.terms.balance_as_of, rate_percent: m.terms.rate_percent, payment_cents: m.terms.payment_cents, payment_frequency: m.terms.frequency, compounding: m.terms.compounding, term_end_date: m.terms.term_end_date },
-      baseline: { ...summaryOf(baseline), schedule: sched(baseline), ...full(baseline) },
-      scenario: { ...summaryOf(scenario), lump_sum_applied_cents: scenario.lump_sum_applied_cents, schedule: sched(scenario), ...full(scenario) },
+      baseline: { ...summaryOf(baseline, m.terms, today), schedule: sched(baseline), ...full(baseline) },
+      scenario: { ...summaryOf(scenario, m.terms, today), lump_sum_applied_cents: scenario.lump_sum_applied_cents, schedule: sched(scenario), ...full(scenario) },
       months_saved_vs_baseline: baseline.months_to_payoff !== null && scenario.months_to_payoff !== null ? baseline.months_to_payoff - scenario.months_to_payoff : null,
       interest_saved_vs_baseline_cents:
         baseline.total_interest_cents === null || scenario.total_interest_cents === null ? null : baseline.total_interest_cents - scenario.total_interest_cents,

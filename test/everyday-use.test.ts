@@ -51,7 +51,7 @@ describe('a car or personal loan', () => {
     const stated = await summary(t);
     expect(stated.balance_source).toBe('original_principal_at_term_start');
     const full = (await h.call('project_mortgage', { account_id: 'car', schedule: 'full' })) as { baseline: { payments: number; schedule: { payment_cents: number }[] } };
-    expect(full.baseline.payments).toBe(60);
+    expect([full.baseline.schedule.length, full.baseline.payments]).toEqual([60, 53]);
     // The last payment also takes the few cents of rounding.
     expect(Math.abs((full.baseline.schedule.at(-1)?.payment_cents ?? 0) - payment)).toBeLessThan(100);
     expect(Math.abs((stated.scheduled_balance_today_cents ?? 0) - (s.scheduled_balance_today_cents ?? 1e9))).toBeLessThan(60);

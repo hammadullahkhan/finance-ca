@@ -20,7 +20,7 @@ describe('answers over no stored data', () => {
     await h.call('upsert_account_facts', { account_id: 'tfsa', create_account: { institution: 'Other', kind: 'tfsa' }, facts: { balance_cents: 100000 }, as_of_date: '2025-01-01' });
     const r = (await h.call('get_net_worth')) as W & { excluded_accounts: unknown[] };
     expect(r.excluded_accounts).toHaveLength(1);
-    expect(r.coverage_warning?.codes).toEqual(['no_coverage']);
+    expect(r.coverage_warning?.codes).toEqual(['no_coverage', 'balances_left_out']);
   });
 
   it('get_net_worth with a recent balance has no such warning', async () => {

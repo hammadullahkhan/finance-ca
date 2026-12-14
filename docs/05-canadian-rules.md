@@ -11,9 +11,9 @@ TypeScript guarantees the tool silently gives stale answers every January.
 
 ```
 src/rules/data/
-├── 2024.json
 ├── 2025.json
 ├── 2026.json
+├── 2027.json
 └── README.md       # provenance rules for contributors
 src/rules/schema.ts   # zod shape of a data file, no values
 src/rules/loader.ts   # loads + validates; malformed files are reported, not used
@@ -257,8 +257,8 @@ yearly schedule by default (`schedule: full` for every payment).
 
 Baseline plus scenario, side by side:
 - Balance at term end
-- Total interest paid to term end
-- Total interest over full amortization
+- Interest still to pay to term end, from today
+- Interest still to pay over the full amortization, from today
 - Months saved vs. baseline
 - Interest saved vs. baseline
 - Whether a proposed lump sum exceeds the remaining annual prepayment privilege
