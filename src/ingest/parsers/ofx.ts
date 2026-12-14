@@ -66,6 +66,17 @@ function institutionOf(org: string | undefined): Institution {
   return INSTITUTIONS.find(([re]) => re.test(org))?.[1] ?? 'Other';
 }
 
+/**
+ * Banks whose files carry no FI block still put the institution number in BANKID: alone ("004") or at the start of an
+ * electronic routing number, 0 + institution + transit ("000412345"). Any other shape says nothing.
+ */
+const INSTITUTION_NUMBERS: Readonly<Record<string, Institution>> = { '001': 'BMO', '002': 'Scotiabank', '003': 'RBC', '004': 'TD', '010': 'CIBC', '614': 'Tangerine' };
+
+function institutionOfBankId(bankId: string | undefined): Institution {
+  const number = /^(?:0(\d{3})\d{5}|(\d{3}))$/.exec(bankId?.trim() ?? '');
+  return INSTITUTION_NUMBERS[number?.[1] ?? number?.[2] ?? ''] ?? 'Other';
+}
+
 function kindOf(acctType: string | undefined, isCard: boolean): AccountKind {
   if (isCard) return 'credit_card';
   switch ((acctType ?? '').toUpperCase()) {
@@ -89,7 +100,7 @@ const looksLikeOfx = (head: string): boolean => /OFXHEADER\s*:|<\?OFX\b|<OFX>/i.
 
 export const ofx: StatementParser = {
   id: 'ofx',
-  version: 2, // 2: a ledger balance of another day is no longer taken for the closing balance
+  version: 3, // 3: the bank is read from BANKID when no FI block names it; 2: a ledger balance of another day is no longer taken for the closing balance
   institution: 'Other',
   format: 'ofx',
   generic: true,
@@ -131,9 +142,10 @@ export const ofx: StatementParser = {
     const acctId = tag(acctBlock, 'ACCTID');
     const digits = acctId?.replace(/\D/g, '') ?? '';
     const mask = digits.length >= 4 ? digits.slice(-4) : undefined;
-    const institution = institutionOf(tag(raw, 'ORG') ?? tag(raw, 'FID'));
+    const named = institutionOf(tag(raw, 'ORG') ?? tag(raw, 'FID'));
+    const institution = named === 'Other' ? institutionOfBankId(tag(acctBlock, 'BANKID')) : named;
     const kind = kindOf(tag(acctBlock, 'ACCTTYPE'), stmt.isCard);
-    if (institution === 'Other') warnings.push({ code: 'institution_unknown', message: 'The OFX file does not name a known bank (FI/ORG); the account is recorded as "Other".' });
+    if (institution === 'Other') warnings.push({ code: 'institution_unknown', message: 'The OFX file does not name a known bank (FI/ORG or BANKID); pass `bank` to say which it is. Otherwise a new account is recorded as "Other".' });
 
     const rows: ParsedRow[] = [];
     for (const t of blocks(stmt.body, 'STMTTRN')) {

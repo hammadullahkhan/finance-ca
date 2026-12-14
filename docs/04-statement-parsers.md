@@ -151,6 +151,11 @@ OFX `LEDGERBAL` is the balance at download. When its date is not the export's
 last day it is the closing balance only if no row was posted after it; otherwise
 it is stored as the balance of its own date (`balanceAsOf`, warning
 `balance_date_differs`) and the batch has no closing balance (parser version 2).
+The bank of an OFX file comes from its `FI` block or, without one, from `BANKID`
+when that is a Canadian institution number: three digits (`004`), or the
+electronic routing form 0 + institution + transit (`000412345`). Whether the
+banks fill `BANKID` that way is not checked against real files yet.
+
 OFX is generic (`generic: true`): naming a bank does not exclude it. A file
 holding several accounts is refused, never merged.
 

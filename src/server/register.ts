@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import type { AppContext } from './context.js';
+import { INSTRUCTIONS } from './instructions.js';
 import { OUTDATED_NOTICE, watchProgram } from './freshness.js';
 import { ToolError, type ToolDef } from './tool.js';
 import { ALL_TOOLS } from './tools/index.js';
@@ -59,7 +60,7 @@ function checkCategories(ctx: AppContext, names: readonly string[]): void {
 }
 
 export function createServer(ctx: AppContext, tools: readonly ToolDef[] = ALL_TOOLS, outdated: () => boolean = watchProgram()): McpServer {
-  const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION });
+  const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION }, { instructions: INSTRUCTIONS });
   // A second text item, so the JSON of the answer itself stays as documented.
   const notice = (): { type: 'text'; text: string }[] => (outdated() ? [{ type: 'text' as const, text: OUTDATED_NOTICE }] : []);
 

@@ -38,7 +38,7 @@
   "warnings": [
     {
       "code": "institution_unknown",
-      "message": "The OFX file does not name a known bank (FI/ORG); the account is recorded as \"Other\"."
+      "message": "The OFX file does not name a known bank (FI/ORG or BANKID); pass `bank` to say which it is. Otherwise a new account is recorded as \"Other\"."
     },
     {
       "code": "invalid_ledger_balance",

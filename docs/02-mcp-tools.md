@@ -14,6 +14,10 @@ implementation detail.
   handler runs; and every tool refuses an argument it does not take (input
   schemas are strict, listed with `additionalProperties: false`):
   an empty answer would read as "no spending".
+- **Server instructions** (`src/server/instructions.ts`): a short text the client
+  gets on connecting, with the conventions below that no single description can
+  carry. It says how the tools work, never what to do with money, and stays under
+  1,600 characters, since every chat pays for it.
 - **An outdated server says so.** When the program files changed after the
   server started (an update, a rebuild), every answer carries a second text
   item beginning `server_notice:`; the JSON in the first item is unchanged. An
@@ -212,8 +216,16 @@ and `matching_rows`, and nothing is written. Transfers between the user's own
 accounts have opposite signs and never match. `allow_matching_account: true`
 stores the file anyway.
 
+**A file that prints its account number** goes to the stored account of the same
+bank, kind and last 4 digits, whatever that account's id is ("heloc", "joint").
+An OFX file may name no bank; then `bank`, or the account given, says which it
+is, and later files of that account follow it. The same digits on the other kind
+of deposit account (a credit union may number chequing and savings alike) are
+asked about: `account_unclear`.
+
 **An account entered by hand.** When the file would open a new account and one
-created with `upsert_account_facts` at the same bank, of the same kind, has no
+created with `upsert_account_facts` at the same bank (any bank, when the file
+names none), of the same kind, has no
 statement yet, the two may be the same money, stated and then printed. If the
 last 4 digits agree the file goes to that account. If either has none, the
 result is `status: "account_unclear"` with `candidate_accounts` and

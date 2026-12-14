@@ -193,6 +193,8 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.126 Mortgage questions that had no answer (`test/line-of-credit-and-renewal.test.ts`): a HELOC's interest and payoff, a fresh amortization at renewal, another regular payment; a renewal rate was silently ignored without `term_end_date`, and a prepayment privilege without the original principal was null with no reason given
 - [x] 5.127 Answer sizes measured on real data, default arguments: `list_categories` 39 → 3 KB (`include_rules`), `query_transactions` 36 → 25 KB per 100 rows, `get_spending_summary` by merchant 19 → 8 KB
 - [x] 5.128 Category corrections (`test/category-corrections.test.ts`): a misspelt category could never be removed, a re-filed merchant left its old rule behind, and no category could be renamed (`recategorize.rename_category`, no new tool)
+- [x] 5.129 MCP `instructions` sent on connecting (`src/server/instructions.ts`, `test/instructions.test.ts`): the conventions the model had to pick up from 29 descriptions
+- [x] 5.130 Accounts opened twice (`test/ofx-bank-unnamed.test.ts`, OFX parser version 3), found by importing an invented HELOC file: an account with an id of its own got only its first file, the next opened another; an OFX file naming no bank ignored `bank` and did not ask about an account typed in
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user

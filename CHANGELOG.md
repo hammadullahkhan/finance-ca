@@ -56,6 +56,11 @@ First public version. Local only: no network access at runtime.
 - Smaller answers: list_categories lists your rules only with include_rules, get_spending_summary lists 75 merchants by
   default, and rows leave out fields that do not apply (is_transfer, transfer_pair_id, redacted…). query_transactions
   gives user_rule_id in place of category_source
+- A file with an account number goes to the stored account with those last 4 digits even when you named it yourself;
+  the second month used to open a second account. An OFX file that names no bank uses the bank you give, or asks
+  before opening an account beside one you typed in
+- The server sends short instructions on connecting: cents and signs, which tool gives totals, what a
+  coverage_warning and a null mean
 - recategorize can rename or merge a category you made (rename_category); a rule for the same merchant replaces the
   earlier one; a category nothing uses any more is removed with its last rule
 - annualized_cost_cents is null for a recurring charge that has ended

@@ -124,7 +124,8 @@ const DEPOSIT_KINDS: ReadonlySet<AccountKind> = new Set<AccountKind>(['chequing'
 function handEnteredMatches(db: DB, hint: ParseResult['accountHint']): AccountRow[] {
   return listAccounts(db).filter(
     (a) =>
-      a.institution === hint.institution &&
+      // A file that names no bank (institution Other) may be any bank's.
+      (a.institution === hint.institution || hint.institution === 'Other') &&
       sameKind(a.kind, hint.kind) &&
       (a.mask === null || hint.mask === undefined || a.mask === hint.mask) &&
       !db.prepare(`SELECT 1 FROM ingest_batches WHERE account_id = ? LIMIT 1`).get(a.account_id),
@@ -134,6 +135,20 @@ function handEnteredMatches(db: DB, hint: ParseResult['accountHint']): AccountRo
 /** Every bank and format a parser exists for, as "TD chequing_csv, TD credit_card_csv, ...". */
 function supportedList(): string {
   return [...new Set(PARSERS.map((x) => (x.institution === 'Other' ? `${x.format} (any bank)` : `${x.institution} ${x.format}`)))].join(', ');
+}
+
+/**
+ * The stored account a file with an account number belongs to, when its id is not the one the file would be given: one
+ * the user named ("heloc"), or one opened by an OFX file that named no bank. Opened again, its balance would count twice.
+ * Same last 4 digits, at the same bank; or where one side does not say its bank, an account OFX files feed. Only an
+ * account of the very kind is certain: a credit union may give chequing and savings one number.
+ */
+function accountsOfNumber(db: DB, hint: ParseResult['accountHint']): AccountRow[] {
+  if (hint.mask === undefined) return [];
+  const same = listAccounts(db).filter((a) => a.mask === hint.mask && sameKind(a.kind, hint.kind));
+  const atBank = same.filter((a) => a.institution === hint.institution);
+  const readsOfx = db.prepare(`SELECT 1 FROM ingest_batches WHERE account_id = ? AND parser_id LIKE 'ofx@%' LIMIT 1`);
+  return atBank.length > 0 ? atBank : same.filter((a) => (a.institution === 'Other' || hint.institution === 'Other') && readsOfx.get(a.account_id) !== undefined);
 }
 
 /** What to do with a file no parser reads. The file's own kind is the only thing known about it. */
@@ -293,22 +308,31 @@ export async function ingestStatement(
         parsed.period = { from: parsed.period.from, to: lastRow };
       }
 
-      // 3. Account.
+      // 3. Account. The file's own word on its bank comes first, then the caller's, then the account it is put in.
+      const unnamed = parsed.accountHint.institution === 'Other';
+      const bank = unnamed ? (req.bank ?? givenAccount?.institution ?? 'Other') : parsed.accountHint.institution;
+      if (unnamed && (bank !== 'Other' || givenAccount)) {
+        parsed.accountHint.institution = bank;
+        parsed.warnings = parsed.warnings.filter((w) => w.code !== 'institution_unknown');
+      }
       const fileMask = parsed.accountHint.mask;
       let accountId = req.accountId ?? makeAccountId(parsed.accountHint.institution, parsed.accountHint.kind, fileMask);
       let known = getAccount(ctx.db, accountId);
       if (!known && req.accountId === undefined) {
-        const candidates = handEnteredMatches(ctx.db, parsed.accountHint);
-        const exact = fileMask === undefined ? [] : candidates.filter((c) => c.mask === fileMask);
+        const numbered = accountsOfNumber(ctx.db, parsed.accountHint);
+        const byHand = handEnteredMatches(ctx.db, parsed.accountHint);
+        const candidates = [...byHand, ...numbered.filter((a) => !byHand.some((b) => b.account_id === a.account_id))];
+        // Same bank, kind and last 4 digits: the account the user described, or one this account's files already feed.
+        const ofKind = numbered.filter((a) => a.kind === parsed.accountHint.kind);
+        const exact = ofKind.length > 0 ? ofKind : fileMask === undefined ? [] : byHand.filter((c) => c.mask === fileMask);
         if (exact.length === 1 && exact[0]) {
-          // Same bank, kind and last 4 digits: the account the user described.
           known = exact[0];
           accountId = known.account_id;
         } else if (candidates.length > 0) {
           return {
             status: 'account_unclear',
             message:
-              'This file would open a new account, but an account entered by hand at the same bank has no statement yet, and the file does not say whether it is that one. Nothing was written. Call again with account_id set to one of candidate_accounts, or to new_account_id if it is a different account; storing the same account twice would count its balance twice.',
+              'This file would open a new account, but candidate_accounts may be the same one (entered by hand with no statement yet, or with the same last 4 digits), and the file does not say. Nothing was written. Call again with account_id set to one of candidate_accounts, or to new_account_id if it is a different account; storing the same account twice would count its balance twice.',
             candidate_accounts: candidates.map(toCandidate),
             new_account_id: accountId,
           };
@@ -489,6 +513,8 @@ export async function ingestStatement(
         ensureAccount(ctx.db, ctx.clock, { accountId, institution: hint.institution, kind: hint.kind, mask: hint.mask ?? null });
         // An account entered by hand without its last 4 digits gets them from its statement.
         if (hint.mask !== undefined) ctx.db.prepare(`UPDATE accounts SET mask = ? WHERE account_id = ? AND mask IS NULL`).run(hint.mask, accountId);
+        // One opened by a file that named no bank takes the name from the first file that does.
+        if (parser.generic === true) ctx.db.prepare(`UPDATE accounts SET institution = ? WHERE account_id = ? AND institution = 'Other'`).run(hint.institution, accountId);
 
         const batch: BatchRow = {
           batch_id: batchId,
