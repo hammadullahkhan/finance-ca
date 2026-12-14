@@ -78,7 +78,7 @@ database there and, by default, reads statements only from its `statements` fold
 ```
 finance/
   config/settings.json     optional, see config/settings.example.json
-  statements/inbox/        put downloaded statements here
+  statements/inbox/        put downloaded statements here (made on first start)
   data/finance.db          created by the server
 ```
 

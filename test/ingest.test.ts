@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { showPath } from '../src/show-path.js';
 import { ingestStatement, type IngestResult } from '../src/ingest/pipeline.js';
 import { normalizeDescription } from '../src/ingest/natural-key.js';
 import { MAX_STATEMENT_BYTES, type StatementParser } from '../src/ingest/types.js';
@@ -272,7 +273,7 @@ describe('list_pending_statements', () => {
     ]);
     await h.call('ingest_statement', { path });
     const after = (await h.call('list_pending_statements')) as { pending: unknown[]; already_ingested_count: number };
-    expect(after).toEqual({ inbox_problem: null, pending: [], pending_total: 0, truncated: false, already_ingested_count: 1, other_files: [], other_files_count: 0, walk_stopped_early: false });
+    expect(after).toEqual({ inbox_folder: showPath(join(h.home, 'statements', 'inbox')), inbox_problem: null, pending: [], pending_total: 0, truncated: false, already_ingested_count: 1, other_files: [], other_files_count: 0, walk_stopped_early: false });
   });
 
   it('a file over the size cap is listed as too_large and refused by ingest, without being read', async () => {

@@ -8,12 +8,12 @@
  * session stays up, every call answers with the reason, and each call tries
  * again: once the file is put right, the next question works without a restart.
  */
-import { homedir } from 'node:os';
 import { ConfigError } from '../config.js';
+import { showPath } from '../show-path.js';
 import { NewerSchemaError, StorageError } from '../store/db.js';
 
-/** The reason in plain words, or null for an error of any other kind. The home folder is shown as ~: its name is usually the user's. */
+/** The reason in plain words, or null for an error of any other kind. */
 export function startProblem(err: unknown): string | null {
   if (!(err instanceof ConfigError || err instanceof NewerSchemaError || err instanceof StorageError)) return null;
-  return `mcp-canadian-finance cannot use its data: ${err.message.replaceAll(homedir(), '~')}`;
+  return `mcp-canadian-finance cannot use its data: ${showPath(err.message)}`;
 }

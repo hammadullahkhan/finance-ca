@@ -78,9 +78,9 @@ describe('a server that cannot open its data', () => {
     expect(readFileSync(file).equals(before)).toBe(true);
   });
 
-  it('shows the home folder as ~, and leaves other errors to the crash path', () => {
+  it('leaves the home folder name out, and leaves other errors to the crash path', () => {
     const text = startProblem(new ConfigError(`${join(homedir(), 'finance', 'settings.json')} is not valid JSON`));
-    expect(text).toContain(join('~', 'finance', 'settings.json'));
+    expect(text).toContain(join(process.platform === 'win32' ? '%USERPROFILE%' : '~', 'finance', 'settings.json'));
     expect(text).not.toContain(homedir());
     expect(startProblem(new Error('x'))).toBeNull();
   });

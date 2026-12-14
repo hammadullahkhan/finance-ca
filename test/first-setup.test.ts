@@ -1,10 +1,12 @@
 /** Mistakes made while setting the server up: each used to fail obscurely, or to look like an empty inbox. */
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { createApp } from '../src/app.js';
 import { parseCli } from '../src/cli.js';
 import { ConfigError, loadConfig } from '../src/config.js';
+import { showPath } from '../src/show-path.js';
 import { createHarness } from './helpers/harness.js';
 
 const locked = vi.hoisted(() => ({ name: '' }));
@@ -63,6 +65,36 @@ describe('the inbox', () => {
     expect(((await h.call('list_pending_statements')) as Pending).inbox_problem).toMatch(/does not exist/);
     h.putStatement('inbox/a.csv', '11/03/2026,SAMPLE,1.00,,99.00\n');
     expect(await h.call('list_pending_statements')).toMatchObject({ inbox_problem: null, pending_total: 1 });
+  });
+  it('is made for a new data folder, and its place is given without the name of the home folder', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'mcf-new-'));
+    createApp(home).db.close();
+    const inbox = join(home, 'statements', 'inbox');
+    expect(existsSync(inbox)).toBe(true);
+    // Gone later, beside a database that has data: left missing, so it is reported.
+    rmSync(join(home, 'statements'), { recursive: true });
+    createApp(home).db.close();
+    expect(existsSync(inbox)).toBe(false);
+
+    const h = await createHarness();
+    const r = (await h.call('list_pending_statements')) as { inbox_folder: string };
+    expect(r.inbox_folder).toBe(showPath(join(h.home, 'statements', 'inbox')));
+  });
+  it('outside the data folder is not made', () => {
+    const home = mkdtempSync(join(tmpdir(), 'mcf-new-'));
+    const elsewhere = join(mkdtempSync(join(tmpdir(), 'mcf-else-')), 'inbox');
+    mkdirSync(join(home, 'config'));
+    writeFileSync(join(home, 'config', 'settings.json'), JSON.stringify({ inbox_dir: elsewhere }));
+    createApp(home).db.close();
+    expect(existsSync(elsewhere)).toBe(false);
+  });
+  it.each([
+    ['C:\\Users\\sam', 'win32', 'c:\\users\\Sam\\finance and C:\\Users\\samantha\\x', '%USERPROFILE%\\finance and C:\\Users\\samantha\\x'],
+    ['/Users/sam', 'darwin', '/Users/sam/finance, /Users/sam', '~/finance, ~'],
+    ['/home/sam', 'linux', '/home/sam-old/f', '/home/sam-old/f'],
+    ['C:\\Users\\sam', 'win32', 'D:\\finance', 'D:\\finance'],
+  ] as const)('home %s on %s: %s', (own, platform, text, shown) => {
+    expect(showPath(text, own, platform)).toBe(shown);
   });
   it('outside statements_dir is named, since its files would be refused', async () => {
     const h = await createHarness({ inbox_dir: './downloads' });

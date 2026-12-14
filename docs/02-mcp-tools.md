@@ -29,7 +29,7 @@ implementation detail.
 - **A server that cannot start still answers.** A mistake in `settings.json`, a
   data folder that cannot be written, a drive that is not connected, a damaged or
   newer database: the tools are listed, each call is an error with the reason
-  (the user's home folder shown as `~`) and tries again, so it works once the
+  (the user's home folder shown as `%USERPROFILE%` or `~`) and tries again, so it works once the
   problem is fixed. Run in a terminal, the server prints the reason and exits.
 - **Money is integer cents** in every input and output field named `*_cents`.
   Tools additionally return a `*_display` string (e.g. `"$1,204.55"`) for
@@ -120,6 +120,7 @@ Lists files in the configured inbox directory that have not yet been ingested.
       "size_bytes": 184203,
       "too_large": false }
   ],
+  "inbox_folder": "%USERPROFILE%\\finance\\statements\\inbox",
   "inbox_problem": null,
   "pending_total": 1, "truncated": false,
   "already_ingested_count": 37,
@@ -133,6 +134,11 @@ files are counted in `other_files_count` and the first 20 named in
 `other_files`, never opened. Links are not followed, folders more
 than 5 levels deep are not walked, and the walk stops after 10,000 files
 (`walk_stopped_early`).
+
+`inbox_folder` is where the user puts downloaded files, so "where do my CSV
+files go?" has an answer. The home folder is written `%USERPROFILE%` (Windows) or
+`~`, since its name is usually the user's. Starting on a new data folder makes
+the inbox; one missing beside an existing database is reported, not remade.
 
 `inbox_problem` says why an empty list may not mean "nothing new": the folder
 does not exist (a mistyped `--home`), or `inbox_dir` is outside

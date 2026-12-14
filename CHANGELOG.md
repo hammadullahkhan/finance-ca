@@ -156,6 +156,8 @@ First public version. Local only: no network access at runtime.
 - Scanned and password-protected PDFs are refused with what they are and what to download instead
 - list_pending_statements reads only statement file types and lists at most `limit` files
 - Read-only, full-disk and unopenable-path failures are explained in plain words
+- `list_pending_statements` says which folder downloaded files go in, and a new data folder gets its
+  `statements/inbox` on first start
 - A damaged database file stops startup with a plain message and recovery steps, not a stack trace
 - When the server cannot open its data (a settings mistake, a drive that is not connected, a damaged database), it
   stays connected, answers with the reason, and works once that is fixed, without a restart

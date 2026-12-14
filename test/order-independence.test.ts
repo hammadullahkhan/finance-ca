@@ -60,7 +60,10 @@ async function answers(h: Harness): Promise<Record<string, string[]>> {
   const batches = (h.ctx.db.prepare('SELECT batch_id FROM ingest_batches ORDER BY batch_id').all() as { batch_id: string }[]).map((b) => b.batch_id);
   for (const id of batches) calls.push(['get_ingest_report', { batch_id: id }]);
   const out: Record<string, string[]> = {};
-  for (const [tool, args] of calls) (out[tool] ??= []).push(stable(await h.call(tool, args)));
+  for (const [tool, args] of calls) {
+    // Each run has its own data folder, which only inbox_folder names.
+    (out[tool] ??= []).push(stable({ ...((await h.call(tool, args)) as object), inbox_folder: null }));
+  }
   return out;
 }
 

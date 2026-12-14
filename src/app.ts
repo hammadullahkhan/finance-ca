@@ -1,3 +1,5 @@
+import { existsSync, mkdirSync } from 'node:fs';
+import { isAbsolute, relative } from 'node:path';
 import { refreshRecurring } from './analysis/recurring.js';
 import { seedDefaultRules } from './categorize/engine.js';
 import { MERCHANT_FINGERPRINT } from './categorize/merchants.js';
@@ -20,7 +22,12 @@ export function createApp(home: string, opts: { clock?: Clock; dbPath?: string; 
   const config = loadConfig(home);
   const clock = opts.clock ?? systemClock;
   const dbPath = opts.dbPath ?? config.dbPath;
+  const firstRun = opts.dbPath === undefined && !existsSync(dbPath);
   const db = openDatabase(dbPath);
+  // A new data folder gets its inbox. One that is missing beside an existing database is left for
+  // list_pending_statements to report: it was moved or renamed, and an empty new one would hide that.
+  const inbox = relative(config.home, config.inboxDir);
+  if (firstRun && !inbox.startsWith('..') && !isAbsolute(inbox)) mkdirSync(config.inboxDir, { recursive: true });
   try {
     prepare(db, clock, config.settings.sensitive_categories);
   } catch (err) {

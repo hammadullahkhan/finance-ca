@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { z } from 'zod';
 import { IngestError, ingestStatement } from '../../ingest/pipeline.js';
+import { showPath } from '../../show-path.js';
 import { sha256 } from '../../ingest/natural-key.js';
 import { PathError } from '../../ingest/paths.js';
 import { rankParsers } from '../../ingest/registry.js';
@@ -99,9 +100,8 @@ export const getIngestReportTool = defineTool({
 
 /** Why the inbox may look empty, or hold files ingest_statement refuses: null when the folder is fine. */
 function inboxProblem(home: string, inbox: string, statementsDir: string): string | null {
-  // Relative to the data folder: the full path usually holds the user's name. The server's log has it.
   const shown = relative(home, inbox).split(sep).join('/') || '.';
-  if (!existsSync(inbox)) return `the inbox folder ${shown} does not exist in the data folder, so an empty list means unknown, not up to date. The folder is missing, or --home names another data folder (the server's log line "ready" shows which)`;
+  if (!existsSync(inbox)) return `the inbox folder ${shown} does not exist in the data folder, so an empty list means unknown, not up to date. The folder is missing, or the server was set up with another data folder than the user means (inbox_folder shows where it looks)`;
   if (!statSync(inbox).isDirectory()) return `the inbox ${shown} is not a folder`;
   const rel = relative(statementsDir, inbox);
   if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return 'inbox_dir is outside statements_dir in config/settings.json, so ingest_statement refuses its files';
@@ -130,7 +130,7 @@ export const listPendingStatementsTool = defineTool({
   name: 'list_pending_statements',
   description:
     'Lists files in the inbox that have not been ingested yet (compared by content, not name), with the bank and format ' +
-    'each looks like. inbox_problem, when not null, says why an empty list may be wrong. other_files names files of other ' +
+    'each looks like. inbox_folder is where the user puts downloaded files. inbox_problem, when not null, says why an empty list may be wrong. other_files names files of other ' +
     'types, which are never read: figures shown in the conversation instead (a screenshot of balances, a pay stub) are ' +
     'stored with upsert_account_facts or record_income_slip.',
   inputSchema: {
@@ -178,6 +178,7 @@ export const listPendingStatementsTool = defineTool({
       ];
     });
     return {
+      inbox_folder: showPath(ctx.config.inboxDir),
       inbox_problem: problem,
       pending: pending.slice(0, a.limit),
       pending_total: pending.length,
