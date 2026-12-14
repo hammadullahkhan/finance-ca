@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { defineTool, ToolError } from '../tool.js';
-import { addCategories, addRange, categoryListInput, centsInput, idListInput, textInput, coverageWarning, display, excludedTransfers, rangeInput, sensitiveInput, SENSITIVE_SQL, TXN_FROM, Where } from './shared.js';
+import { addCategories, addRange, categoryListInput, centsInput, idListInput, textInput, coverageWarning, display, excludedTransfers, rangeInput, sensitiveInput, SENSITIVE_SQL, TXN_FROM, whenSet, Where } from './shared.js';
 import { foldText, squashText } from '../../categorize/merchants.js';
 import { CARD_CREDIT_SQL, inflowClassifier, REFUND_KINDS } from '../../analysis/inflow.js';
 import type { AppContext } from '../context.js';
@@ -15,7 +15,7 @@ interface Row {
   merchant: string | null;
   category: string | null;
   parent: string | null;
-  category_source: string | null;
+  own_rule: string | null;
   is_transfer: number;
   transfer_pair_id: string | null;
   is_recurring: number;
@@ -64,7 +64,8 @@ export const queryTransactionsTool = defineTool({
     '`truncated: true` means more rows matched than were returned, so the list must not be summed as if complete. ' +
     'Rows in sensitive categories come back with merchant and description set to null unless include_sensitive_detail is true, ' +
     'and merchant_contains does not search them: `rows_not_searched.count` says how many rows in the other filters it skipped, ' +
-    'so 0 matches with rows_not_searched is not "no such purchases".',
+    'so 0 matches with rows_not_searched is not "no such purchases". A row carries is_transfer, transfer_pair_id, is_recurring, ' +
+    'redacted, posted_date (when not the same day) and user_rule_id (the set_category_rule that filed it) only when they apply.',
   inputSchema: {
     ...rangeInput,
     account_ids: idListInput.optional().describe('Omit for all accounts.'),
@@ -137,7 +138,8 @@ export const queryTransactionsTool = defineTool({
     const rows = ctx.db
       .prepare(
         `SELECT t.id, t.account_id, t.txn_date, t.posted_date, t.amount_cents, t.raw_description, t.merchant,
-                t.category, c.parent, t.category_source, t.is_transfer, t.transfer_pair_id,
+                t.category, c.parent, t.is_transfer, t.transfer_pair_id,
+                (SELECT r.rule_id FROM category_rules r WHERE r.is_user_defined = 1 AND t.category_source = 'rule:' || r.rule_id) AS own_rule,
                 EXISTS (SELECT 1 FROM recurring_members m WHERE m.transaction_id = t.id) AS is_recurring,
                 ${SENSITIVE_SQL} AS sensitive
          ${TXN_FROM} ${w.toSql()} ORDER BY ${order} LIMIT ?`,
@@ -155,17 +157,19 @@ export const queryTransactionsTool = defineTool({
           id: r.id,
           account_id: r.account_id,
           date: r.txn_date,
-          posted_date: r.posted_date,
           amount_cents: r.amount_cents,
           amount_display: display(r.amount_cents),
           raw_description: redacted ? null : r.raw_description,
           merchant: redacted ? null : r.merchant,
           category: hideSensitive ? (r.parent ?? r.category) : r.category,
-          category_source: hideSensitive ? null : r.category_source,
-          is_recurring: r.is_recurring === 1,
-          is_transfer: r.is_transfer === 1,
-          transfer_pair_id: r.transfer_pair_id,
-          redacted,
+          ...whenSet({
+            posted_date: r.posted_date === r.txn_date ? null : r.posted_date,
+            user_rule_id: hideSensitive ? null : r.own_rule,
+            is_recurring: r.is_recurring === 1,
+            is_transfer: r.is_transfer === 1,
+            transfer_pair_id: r.transfer_pair_id,
+            redacted,
+          }),
         };
       }),
       total_matching: total,
@@ -201,6 +205,10 @@ function refundsNotCounted(ctx: AppContext, w: Where): { total_cents: number; to
   return { total_cents: total, total_display: display(total), txn_count: rows.reduce((s, x) => s + x.n, 0) };
 }
 
+/** Rows listed when no limit is given: a year has hundreds of merchants, most of them a few dollars, and `other` sums the rest. */
+const MERCHANT_ROWS = 75;
+const OTHER_ROWS = 200; // not-a-figure: rows per call
+
 const GROUP_BY = ['month', 'category', 'merchant', 'account', 'month_category'] as const;
 
 export const getSpendingSummaryTool = defineTool({
@@ -213,12 +221,12 @@ export const getSpendingSummaryTool = defineTool({
     'is the money in that gave back spending in the same range and filters (direction both nets it). ' +
     'A non-null coverage_warning means a statement in the range did not reconcile and the totals may be wrong. ' +
     'Sensitive (health) categories are reported under their parent category unless include_sensitive_detail is true. ' +
-    'At most `limit` rows, the largest totals (month groupings stay in month order); the rest are summed in `other`, so ' +
+    'At most `limit` rows (default 200, merchants 75), the largest totals (month groupings stay in month order); the rest are summed in `other`, so ' +
     'grand_total covers everything. `truncated: true` means `other` holds groups not listed.',
   inputSchema: {
     ...rangeInput,
     group_by: z.enum(GROUP_BY),
-    limit: z.number().int().min(1).max(2000).default(200), // not-a-figure: rows per call
+    limit: z.number().int().min(1).max(2000).optional(), // not-a-figure: rows per call
     categories: categoryListInput.optional().describe('Category or parent-category names. Omit for all.'),
     account_ids: idListInput.optional(),
     direction: z.enum(['in', 'out', 'both']).default('out'),
@@ -230,6 +238,7 @@ export const getSpendingSummaryTool = defineTool({
     addRange(w, a.from, a.to);
     w.in('t.account_id', a.account_ids);
     addCategories(ctx, w, a.categories, a.include_sensitive_detail);
+    const limit = a.limit ?? (a.group_by === 'merchant' ? MERCHANT_ROWS : OTHER_ROWS);
     const refunds = a.direction === 'out' ? refundsNotCounted(ctx, w) : null;
     if (a.direction === 'in') w.add('t.amount_cents > 0');
     if (a.direction === 'out') w.add('t.amount_cents < 0');
@@ -275,7 +284,7 @@ export const getSpendingSummaryTool = defineTool({
 
     const grand = rows.reduce((s, r) => s + r.total_cents, 0);
     // Keep the largest groups (by absolute total), in the query's order; sum the rest.
-    const kept = new Set([...rows].sort((x, y) => Math.abs(y.total_cents) - Math.abs(x.total_cents)).slice(0, a.limit));
+    const kept = new Set([...rows].sort((x, y) => Math.abs(y.total_cents) - Math.abs(x.total_cents)).slice(0, limit));
     const shown = rows.filter((r) => kept.has(r));
     const rest = rows.filter((r) => !kept.has(r));
     const restCents = rest.reduce((s, r) => s + r.total_cents, 0);

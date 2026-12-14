@@ -66,7 +66,7 @@ export const FACT_KEYS: Readonly<Record<string, FactSpec>> = {
   original_principal_cents: { type: 'int_cents', kinds: TERM_LOANS, description: 'Principal at the start of the current term; for a loan, the amount first borrowed.' },
   rate_percent: { type: 'percent', kinds: BORROWED, description: 'Nominal annual interest rate.' },
   compounding: { type: 'enum', kinds: ['mortgage'], values: ['semi_annual', 'monthly'], description: 'Fixed-rate Canadian mortgages compound semi-annually by law.' },
-  payment_cents: { type: 'int_cents', kinds: TERM_LOANS, description: 'Regular payment (principal + interest, excluding property tax).' },
+  payment_cents: { type: 'int_cents', kinds: BORROWED, description: 'Regular payment (principal + interest, excluding property tax); for a line of credit, the amount paid each month if it is always the same.' },
   payment_frequency: {
     type: 'enum',
     kinds: TERM_LOANS,

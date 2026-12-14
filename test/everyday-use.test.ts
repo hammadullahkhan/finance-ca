@@ -87,9 +87,9 @@ describe('a car or personal loan', () => {
   it('is never taken for the mortgage: it has to be named', async () => {
     const h = await createHarness();
     await car(h, { balance_cents: -100 });
-    expect(await h.callError('get_mortgage_summary')).toMatch(/no mortgage account.*Loans are reported when account_id names one: car/);
+    expect(await h.callError('get_mortgage_summary')).toMatch(/no mortgage account.*Loans and lines of credit are reported when account_id names one: car/);
     await h.call('upsert_account_facts', { account_id: 'tfsa', create_account: { institution: 'TD', kind: 'tfsa' }, facts: { balance_cents: 100 } });
-    expect(await h.callError('get_mortgage_summary', { account_id: 'tfsa' })).toMatch(/not a mortgage or loan account/);
+    expect(await h.callError('get_mortgage_summary', { account_id: 'tfsa' })).toMatch(/not a mortgage, loan or line of credit account/);
   });
 });
 

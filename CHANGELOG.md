@@ -49,6 +49,15 @@ First public version. Local only: no network access at runtime.
 - OFX: a missing row shows as a balance break once the statement before it is stored, and a balance dated
   after the export ends is stored under its own date instead of as the closing balance
 - upsert_account_facts can turn an imported chequing account into savings
+- get_mortgage_summary and project_mortgage take a line of credit (HELOC): the monthly interest, and how long a fixed
+  payment takes to clear it. The summary splits the next payment into interest and principal
+- project_mortgage: amortization_months_at_renewal (a fresh 25 years) and payment_cents (another regular payment);
+  a renewal scenario with no term_end_date on file is refused instead of ignored
+- Smaller answers: list_categories lists your rules only with include_rules, get_spending_summary lists 75 merchants by
+  default, and rows leave out fields that do not apply (is_transfer, transfer_pair_id, redacted…). query_transactions
+  gives user_rule_id in place of category_source
+- recategorize can rename or merge a category you made (rename_category); a rule for the same merchant replaces the
+  earlier one; a category nothing uses any more is removed with its last rule
 - annualized_cost_cents is null for a recurring charge that has ended
 - get_resp_status takes the grant on contributions seen since an older statement off the grant room and the lifetime
   remaining (cesg_expected_since_facts_cents); from January it used to offer last year's grant again

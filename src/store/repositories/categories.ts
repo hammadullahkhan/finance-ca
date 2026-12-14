@@ -79,3 +79,36 @@ export function applySensitiveCategories(db: DB, names: readonly string[]): void
 export function listCategories(db: DB): CategoryRow[] {
   return db.prepare(`SELECT * FROM categories ORDER BY COALESCE(parent, name), parent IS NOT NULL, name`).all() as CategoryRow[];
 }
+
+export const isShippedCategory = (name: string): boolean => DEFAULT_CATEGORIES.some((c) => c.name === name);
+
+/**
+ * Drops a category the user made once nothing uses it: no transaction, rule or sub-category, and not named in `keep`
+ * (the sensitive_categories setting, which must name existing ones). A misspelt name would otherwise stay in the list
+ * for good. Its own top-level category goes too when that leaves it empty. Returns the names dropped.
+ */
+export function dropUnusedCategory(db: DB, name: string, keep: readonly string[]): string[] {
+  if (isShippedCategory(name) || keep.some((k) => k.toLowerCase() === name.toLowerCase())) return [];
+  const row = db
+    .prepare(
+      `SELECT parent FROM categories c WHERE name = ? AND NOT EXISTS (SELECT 1 FROM transactions WHERE category = c.name)
+         AND NOT EXISTS (SELECT 1 FROM category_rules WHERE category = c.name) AND NOT EXISTS (SELECT 1 FROM categories k WHERE k.parent = c.name)`,
+    )
+    .get(name) as { parent: string | null } | undefined;
+  if (!row) return [];
+  db.prepare(`DELETE FROM categories WHERE name = ?`).run(name);
+  return [name, ...(row.parent === null ? [] : dropUnusedCategory(db, row.parent, keep))];
+}
+
+/** Moves every transaction, rule and sub-category of `from` to `to`, which is created with the same place and flags if new, and deletes `from`. */
+export function renameCategory(db: DB, from: string, to: string): { transactions: number; rules: number } {
+  db.prepare(
+    `INSERT INTO categories (name, parent, is_discretionary, is_transfer, is_sensitive, cra_line, created_at)
+     SELECT ?, parent, is_discretionary, is_transfer, is_sensitive, cra_line, created_at FROM categories WHERE name = ? ON CONFLICT(name) DO NOTHING`,
+  ).run(to, from);
+  const transactions = db.prepare(`UPDATE transactions SET category = ? WHERE category = ?`).run(to, from).changes;
+  const rules = db.prepare(`UPDATE category_rules SET category = ? WHERE category = ?`).run(to, from).changes;
+  db.prepare(`UPDATE categories SET parent = ? WHERE parent = ?`).run(to, from);
+  db.prepare(`DELETE FROM categories WHERE name = ?`).run(from);
+  return { transactions, rules };
+}

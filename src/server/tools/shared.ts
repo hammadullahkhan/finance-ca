@@ -333,3 +333,12 @@ export function redactor(ctx: AppContext, includeSensitive: boolean): Redactor {
   };
   return Object.assign(fn, { redactAll });
 }
+
+/**
+ * The fields of a list row that say something: null, false and empty lists are left out. A page of 100 rows repeating
+ * "transfer_pair_id":null costs the conversation a third more for nothing. Only for fields whose absence the tool's
+ * description explains; a null that means "unknown" (an uncategorized row, a missing figure) stays in the row.
+ */
+export function whenSet(fields: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== null && v !== undefined && v !== false && !(Array.isArray(v) && v.length === 0)));
+}

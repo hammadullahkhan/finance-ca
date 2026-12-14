@@ -50,7 +50,8 @@ describe('a regular bill with a different amount each time', () => {
   it('is found by its dates, with the average as its yearly cost', async () => {
     const [r, ...rest] = await recurring(await store([...POWER, END]));
     expect(rest).toEqual([]);
-    expect(r).toMatchObject({ merchant: 'Faketown Power', cadence: 'monthly', occurrences: 5, amount_varies: true, typical_amount_cents: -20000, appears_active: true, later_charges: null });
+    expect(r).toMatchObject({ merchant: 'Faketown Power', cadence: 'monthly', occurrences: 5, amount_varies: true, typical_amount_cents: -20000, appears_active: true });
+    expect(r).not.toHaveProperty('later_charges');
     expect(r?.annualized_cost_cents).toBe(-240000); // 1000.00 over 5 charges, 12 times a year
   });
 

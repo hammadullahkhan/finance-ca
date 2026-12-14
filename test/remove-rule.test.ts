@@ -21,28 +21,28 @@ describe('remove_category_rule', () => {
     expect(bad.transactions_affected).toBeGreaterThan(0);
     expect(((await h.call('get_spending_summary', range)) as Summary).grand_total_cents).toBe(0);
 
-    const listed = (await h.call('list_categories')) as { user_rules: { rule_id: string; pattern: string | null }[] };
+    const listed = (await h.call('list_categories', { include_rules: true })) as { user_rules: { rule_id: string; pattern: string | null }[] };
     expect(listed.user_rules).toEqual([expect.objectContaining({ rule_id: bad.rule_id, pattern: '.' })]);
 
     const r = (await h.call('remove_category_rule', { rule_id: bad.rule_id })) as { removed: boolean; transactions_affected: number };
     expect(r).toMatchObject({ removed: true });
     expect(r.transactions_affected).toBe(bad.transactions_affected);
     expect(((await h.call('get_spending_summary', range)) as Summary).grand_total_cents).toBe(before);
-    expect(((await h.call('list_categories')) as { user_rules: unknown[] }).user_rules).toEqual([]);
+    expect(((await h.call('list_categories', { include_rules: true })) as { user_rules: unknown[] }).user_rules).toEqual([]);
   });
 
   it('hides the pattern of a rule for a sensitive category unless asked', async () => {
     const h = await createHarness();
     await h.call('set_category_rule', { match_type: 'merchant_contains', pattern: 'SAMPLE DRUGSTORE', category: 'Pharmacy' });
-    const quiet = (await h.call('list_categories')) as { user_rules: { pattern: string | null; pattern_redacted: boolean }[] };
+    const quiet = (await h.call('list_categories', { include_rules: true })) as { user_rules: { pattern: string | null; pattern_redacted: boolean }[] };
     expect(quiet.user_rules).toEqual([expect.objectContaining({ pattern: null, pattern_redacted: true })]);
-    const shown = (await h.call('list_categories', { include_sensitive_detail: true })) as { user_rules: { pattern: string | null }[] };
+    const shown = (await h.call('list_categories', { include_rules: true, include_sensitive_detail: true })) as { user_rules: { pattern: string | null }[] };
     expect(shown.user_rules[0]?.pattern).toBe('SAMPLE DRUGSTORE');
   });
 
   it('refuses an unknown rule and a built-in one', async () => {
     const h = await createHarness();
-    expect(await h.callError('remove_category_rule', { rule_id: 'r_nope' })).toBe('no rule r_nope; list_categories lists the rules you added');
+    expect(await h.callError('remove_category_rule', { rule_id: 'r_nope' })).toBe('no rule r_nope; list_categories with include_rules lists the rules you added');
     const builtin = h.ctx.db.prepare('SELECT rule_id FROM category_rules WHERE is_user_defined = 0 LIMIT 1').pluck().get() as string;
     expect(await h.callError('remove_category_rule', { rule_id: builtin })).toMatch(/is a built-in default rule and cannot be removed/);
   });

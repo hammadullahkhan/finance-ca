@@ -18,12 +18,12 @@ const CSV = [
 ].join('\n');
 const CARD = '11/06/2026,PAYMENT - THANK YOU,,200.00,0.00\n11/09/2026,SAMPLE BOOKS,20.00,,20.00\n';
 
-interface Txn { id: string; amount_cents: number; category: string | null; is_transfer: boolean; transfer_pair_id: string | null }
+interface Txn { id: string; amount_cents: number; category: string | null; is_transfer?: boolean; transfer_pair_id?: string | null }
 const txns = async (h: Harness): Promise<Txn[]> => ((await h.call('query_transactions', { limit: 100 })) as { transactions: Txn[] }).transactions;
 const byCents = async (h: Harness, cents: number): Promise<Txn> => {
   const t = (await txns(h)).find((x) => x.amount_cents === cents);
   if (!t) throw new Error(`no row of ${String(cents)}`);
-  return t;
+  return { ...t, is_transfer: t.is_transfer ?? false, transfer_pair_id: t.transfer_pair_id ?? null }; // left out of a row when they do not apply
 };
 async function load(): Promise<Harness> {
   let tick = 0; // the newest rule wins, so each needs its own time
@@ -74,7 +74,7 @@ describe('set_category_rule with transaction_id', () => {
     for (const category of ['Groceries', 'Shopping']) await h.call('set_category_rule', { match_type: 'transaction_id', pattern: pay.id, category });
     expect(await byCents(h, -20000)).toMatchObject({ category: 'Shopping', is_transfer: false, transfer_pair_id: null });
     expect(await byCents(h, 20000)).toMatchObject({ category: 'Credit Card Payment', is_transfer: true, transfer_pair_id: null });
-    const rules = (await h.call('list_categories')) as { user_rules: { match_type: string; pattern: string; category: string }[] };
+    const rules = (await h.call('list_categories', { include_rules: true })) as { user_rules: { match_type: string; pattern: string; category: string }[] };
     expect(rules.user_rules.filter((r) => r.match_type === 'transaction_id')).toMatchObject([{ pattern: pay.id, category: 'Shopping' }]);
   });
 

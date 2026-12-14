@@ -121,7 +121,8 @@ describe('query_transactions', () => {
     const probe = (await h.call('query_transactions', { merchant_contains: 'pharmacy' })) as TxnResult;
     expect(probe.total_matching).toBe(0);
     const detail = (await h.call('query_transactions', { merchant_contains: 'pharmacy', include_sensitive_detail: true })) as TxnResult;
-    expect(detail.transactions[0]).toEqual(expect.objectContaining({ raw_description: 'FAKE PHARMACY #3', category: 'Pharmacy', redacted: false }));
+    expect(detail.transactions[0]).toEqual(expect.objectContaining({ raw_description: 'FAKE PHARMACY #3', category: 'Pharmacy' }));
+    expect(detail.transactions[0]).not.toHaveProperty('redacted');
   });
 
   it('redact_merchants hides every merchant and text filters match nothing', async () => {

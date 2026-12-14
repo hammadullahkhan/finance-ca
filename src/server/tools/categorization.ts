@@ -5,9 +5,25 @@ import { cleanDescription, foldText, formerName, normalizeMerchant, squashText }
 import { recategorizeAll, type CategoryChange } from '../../categorize/recategorize.js';
 import { detectTransfers } from '../../categorize/transfers.js';
 import { maskLongNumbers } from '../../ingest/mask.js';
+import { dropUnusedCategory, isShippedCategory, renameCategory } from '../../store/repositories/categories.js';
 import type { AppContext } from '../context.js';
 import { defineTool, ToolError } from '../tool.js';
-import { categoryNameInput, display, idInput, redactor, sensitiveInput, similarNames, textInput } from './shared.js';
+import { categoryNameInput, display, idInput, redactor, sensitiveInput, similarNames, textInput, whenSet } from './shared.js';
+
+/** Refuses a name that would split one kind of spending in two, or carry an account number. */
+function checkNewCategoryName(stored: readonly string[], name: string): void {
+  // A category differing only by case or spacing would split one kind of spending across two names.
+  if (name !== name.trim() || /\s{2}/.test(name)) throw new ToolError(`category name ${JSON.stringify(name)} has stray spaces`);
+  // Rule 8: a category name is a key every later call repeats, so one holding an account number is refused, not
+  // silently masked (the model would go on using the unmasked name).
+  if (maskLongNumbers(name) !== name) {
+    throw new ToolError(`category name ${JSON.stringify(maskLongNumbers(name))} holds a long number; a category name must not carry an account number (the last 4 digits at most)`);
+  }
+  const same = stored.find((s) => s.toLowerCase() === name.toLowerCase());
+  if (same !== undefined) throw new ToolError(`category ${same} already exists; use that name (names are matched exactly)`);
+}
+
+const categoryNames = (ctx: AppContext): string[] => ctx.db.prepare(`SELECT name FROM categories ORDER BY name`).pluck().all() as string[];
 
 /** Change preview with sensitive rows redacted (doc 02 Conventions). */
 function previewOf(ctx: AppContext, changes: readonly CategoryChange[], includeSensitive: boolean, limit: number): unknown[] {
@@ -43,7 +59,7 @@ export const setCategoryRuleTool = defineTool({
     'linear time), or transaction_id (one transaction, by its id from query_transactions: an unusual purchase at a ' +
     'shop, or one e-transfer that was rent), which wins over every other rule. The category must exist unless create_category is ' +
     'true. With apply_to_existing (default), every stored transaction is re-categorized and the number changed is ' +
-    'returned with a preview. Assigning a transfer category (Transfers, Credit Card Payment, Investments) also marks ' +
+    'returned with a preview. A rule with the same match_type and pattern replaces the earlier one. Assigning a transfer category (Transfers, Credit Card Payment, Investments) also marks ' +
     'the transactions as transfers, which removes them from spending totals; any other category puts them back.',
   inputSchema: {
     match_type: z.enum(['merchant_exact', 'merchant_contains', 'description_regex', 'transaction_id']),
@@ -80,16 +96,8 @@ export const setCategoryRuleTool = defineTool({
           .all() as string[];
         throw new ToolError(`category ${a.category} does not exist; the categories are: ${names.join(', ')}. If none of them fits, pass create_category: true (and parent) to create it. Nothing was stored.`);
       }
-      // A category differing only by case or spacing would split one kind of spending across two names.
-      if (a.category !== a.category.trim() || /\s{2}/.test(a.category)) throw new ToolError(`category name ${JSON.stringify(a.category)} has stray spaces`);
-      // Rule 8: a category name is a key every later call repeats, so one holding an account number is refused, not
-      // silently masked (the model would go on using the unmasked name).
-      if (maskLongNumbers(a.category) !== a.category) {
-        throw new ToolError(`category name ${JSON.stringify(maskLongNumbers(a.category))} holds a long number; a category name must not carry an account number (the last 4 digits at most)`);
-      }
-      const stored = ctx.db.prepare(`SELECT name FROM categories ORDER BY name`).pluck().all() as string[];
-      const same = stored.find((s) => s.toLowerCase() === a.category.toLowerCase());
-      if (same !== undefined) throw new ToolError(`category ${same} already exists; use that name (names are matched exactly)`);
+      const stored = categoryNames(ctx);
+      checkNewCategoryName(stored, a.category);
       similar = similarNames(stored, a.category);
       if (a.parent !== undefined) {
         const parent = ctx.db.prepare(`SELECT parent FROM categories WHERE name = ?`).get(a.parent) as { parent: string | null } | undefined;
@@ -107,8 +115,13 @@ export const setCategoryRuleTool = defineTool({
     }
 
     const ruleId = userRuleId(a.match_type, a.pattern, a.category);
-    // One transaction has one category: a new one replaces the rule that set the last.
-    if (oneTransaction) ctx.db.prepare(`DELETE FROM category_rules WHERE match_type = 'transaction_id' AND pattern = ? AND rule_id != ?`).run(a.pattern, ruleId);
+    // The same shop, text or transaction filed again: the rule that said otherwise goes. Left behind, it would never
+    // apply, keep a misspelt category alive, and come back if this one is removed.
+    const before = ctx.db
+      .prepare(`SELECT DISTINCT category FROM category_rules WHERE is_user_defined = 1 AND match_type = ? AND pattern = ? AND rule_id != ?`)
+      .pluck()
+      .all(a.match_type, a.pattern, ruleId) as string[];
+    ctx.db.prepare(`DELETE FROM category_rules WHERE is_user_defined = 1 AND match_type = ? AND pattern = ? AND rule_id != ?`).run(a.match_type, a.pattern, ruleId);
     ctx.db
       .prepare(
         `INSERT INTO category_rules (rule_id, match_type, pattern, category, priority, is_user_defined, created_at)
@@ -122,8 +135,10 @@ export const setCategoryRuleTool = defineTool({
       detectTransfers(ctx.db);
       refreshRecurring(ctx.db, ctx.clock);
     }
+    const dropped = before.flatMap((c) => dropUnusedCategory(ctx.db, c, ctx.config.settings.sensitive_categories));
     return {
       rule_id: ruleId,
+      ...whenSet({ replaced_rule_for: before, unused_categories_removed: dropped }),
       applied: a.apply_to_existing,
       transactions_affected: a.apply_to_existing ? changes.length : 0,
       transactions_that_would_change: changes.length,
@@ -159,17 +174,17 @@ export const removeCategoryRuleTool = defineTool({
   name: 'remove_category_rule',
   writes: true,
   description:
-    'Removes a rule added with set_category_rule (list_categories lists them with their rule_id). With ' +
+    'Removes a rule added with set_category_rule (list_categories with include_rules lists them with their rule_id). With ' +
     'apply_to_existing (default), every stored transaction is re-categorized without it and the number changed is ' +
-    'returned with a preview. Built-in default rules cannot be removed; a user rule overrides them.',
+    'returned with a preview. A category you made that nothing uses any more is removed too. Built-in default rules cannot be removed; a user rule overrides them.',
   inputSchema: {
     rule_id: idInput,
     apply_to_existing: z.boolean().default(true),
     ...sensitiveInput,
   },
   handler: (ctx, a) => {
-    const rule = ctx.db.prepare(`SELECT is_user_defined FROM category_rules WHERE rule_id = ?`).get(a.rule_id) as { is_user_defined: number } | undefined;
-    if (!rule) throw new ToolError(`no rule ${a.rule_id}; list_categories lists the rules you added`);
+    const rule = ctx.db.prepare(`SELECT is_user_defined, category FROM category_rules WHERE rule_id = ?`).get(a.rule_id) as { is_user_defined: number; category: string } | undefined;
+    if (!rule) throw new ToolError(`no rule ${a.rule_id}; list_categories with include_rules lists the rules you added`);
     if (rule.is_user_defined !== 1) throw new ToolError(`${a.rule_id} is a built-in default rule and cannot be removed; add a rule with set_category_rule to override it`);
     const changes = ctx.db.transaction(() => {
       ctx.db.prepare(`DELETE FROM category_rules WHERE rule_id = ?`).run(a.rule_id);
@@ -182,6 +197,7 @@ export const removeCategoryRuleTool = defineTool({
     return {
       rule_id: a.rule_id,
       removed: true,
+      ...whenSet({ unused_categories_removed: dropUnusedCategory(ctx.db, rule.category, ctx.config.settings.sensitive_categories) }),
       applied: a.apply_to_existing,
       transactions_affected: a.apply_to_existing ? changes.length : 0,
       transactions_that_would_change: changes.length,
@@ -190,24 +206,65 @@ export const removeCategoryRuleTool = defineTool({
   },
 });
 
+/** Rolls back a dry run: the rename is tried, counted and taken back. */
+class Undo extends Error {}
+
+function checkRename(ctx: AppContext, { from, to }: { from: string; to: string }): void {
+  const stored = categoryNames(ctx);
+  if (!stored.includes(from)) throw new ToolError(`category ${from} does not exist; list_categories shows the names`);
+  if (isShippedCategory(from)) throw new ToolError(`${from} is a built-in category and keeps its name; set_category_rule files a merchant under another one`);
+  if (from === to) throw new ToolError('from and to are the same name');
+  if (ctx.config.settings.sensitive_categories.some((s) => s.toLowerCase() === from.toLowerCase())) {
+    throw new ToolError(`${from} is named in sensitive_categories in config/settings.json, which must name an existing category: change it there first`);
+  }
+  if (!stored.includes(to)) checkNewCategoryName(stored.filter((s) => s !== from), to);
+  else {
+    const target = ctx.db.prepare(`SELECT parent FROM categories WHERE name = ?`).get(to) as { parent: string | null };
+    const children = ctx.db.prepare(`SELECT COUNT(*) FROM categories WHERE parent = ?`).pluck().get(from) as number;
+    if (children > 0 && target.parent !== null) throw new ToolError(`${from} has sub-categories and ${to} is itself one; categories are two levels deep at most`);
+  }
+}
+
 export const recategorizeTool = defineTool({
   name: 'recategorize',
   writes: true,
   description:
     'Re-runs every categorization rule over all stored transactions. dry_run (default true) returns the changes ' +
-    'without writing them; dry_run false applies them and re-runs transfer pairing.',
+    'without writing them; dry_run false applies them and re-runs transfer pairing. rename_category first renames a category ' +
+    'you made, or merges it into the one that has the new name: its transactions, rules and sub-categories move with it.',
   inputSchema: {
     dry_run: z.boolean().default(true),
+    rename_category: z.object({ from: categoryNameInput, to: categoryNameInput }).strict().optional().describe('A category added with create_category; a built-in one keeps its name.'),
     ...sensitiveInput,
   },
   handler: (ctx, a) => {
-    const changes = recategorizeAll(ctx.db, { dryRun: a.dry_run });
+    if (a.rename_category) checkRename(ctx, a.rename_category);
+    let renamed: Record<string, unknown> | null = null;
+    let changes: CategoryChange[] = [];
+    let preview: unknown[] = [];
+    const run = ctx.db.transaction(() => {
+      if (a.rename_category) {
+        const { from, to } = a.rename_category;
+        const merged = categoryNames(ctx).includes(to);
+        renamed = { from, to, merged_into_existing: merged, ...renameCategory(ctx.db, from, to) };
+      }
+      changes = recategorizeAll(ctx.db, { dryRun: a.dry_run });
+      // Built here: after a dry run is taken back, a new name is unknown, and whether it is sensitive with it.
+      preview = previewOf(ctx, changes, a.include_sensitive_detail, 100);
+      if (a.dry_run) throw new Undo();
+    });
+    try {
+      run.immediate();
+    } catch (err) {
+      if (!(err instanceof Undo)) throw err;
+    }
     const paired = a.dry_run ? null : detectTransfers(ctx.db);
     if (!a.dry_run) refreshRecurring(ctx.db, ctx.clock);
     return {
       dry_run: a.dry_run,
+      ...whenSet({ renamed_category: renamed }),
       changed_count: changes.length,
-      changes: previewOf(ctx, changes, a.include_sensitive_detail, 100),
+      changes: preview,
       changes_truncated: changes.length > 100,
       transfers: paired,
     };

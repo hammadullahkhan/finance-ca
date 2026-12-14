@@ -50,7 +50,7 @@ async function sweep(h: H, secret: RegExp): Promise<string[]> {
     });
     await h.call('upsert_account_facts', { account_id: 'tfsa', create_account: { institution: 'TD', kind: 'tfsa', mask: '0002' }, facts: { cra_reported_room_cents: 100000 }, as_of_date: '2026-01-01' });
 
-    // A user rule whose pattern is the pharmacy's name: list_categories must not show it. And one to remove.
+    // A user rule whose pattern is the pharmacy's name: list_categories with include_rules must not show it. And one to remove.
     await h.call('set_category_rule', { match_type: 'merchant_contains', pattern: 'REXALL', category: 'Pharmacy', apply_to_existing: false });
     const removable = (await h.call('set_category_rule', { match_type: 'merchant_exact', pattern: 'NO SUCH SHOP', category: 'Groceries', apply_to_existing: false })) as { rule_id: string };
 
@@ -63,6 +63,7 @@ async function sweep(h: H, secret: RegExp): Promise<string[]> {
       get_spending_summary: { ...range, group_by: 'merchant' },
       query_transactions: { ...range, limit: 1000 },
       get_coverage_gaps: range,
+      list_categories: { include_rules: true },
       list_accounts: { include_statements: true },
       remove_stored_data: { batch_id: r.batch_id, dry_run: true },
       set_category_rule: { match_type: 'description_regex', pattern: '.', category: 'Pharmacy', apply_to_existing: false },

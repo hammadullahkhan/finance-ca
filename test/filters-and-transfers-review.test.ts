@@ -79,8 +79,8 @@ describe('bills', () => {
 describe('equal transfers close together', () => {
   const savings = { account_id: 'td-savings' };
   const unmatched = async (h: Harness): Promise<string[]> =>
-    ((await h.call('query_transactions', { ...R, min_amount_cents: 70000, max_amount_cents: 70000 })) as { transactions: { raw_description: string; transfer_pair_id: string | null }[] }).transactions
-      .filter((t) => t.transfer_pair_id === null)
+    ((await h.call('query_transactions', { ...R, min_amount_cents: 70000, max_amount_cents: 70000 })) as { transactions: { raw_description: string; transfer_pair_id?: string }[] }).transactions
+      .filter((t) => t.transfer_pair_id === undefined)
       .map((t) => t.raw_description)
       .sort();
 

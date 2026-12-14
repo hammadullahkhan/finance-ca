@@ -21,7 +21,7 @@ describe('set_category_rule', () => {
     const err = await h.callError('set_category_rule', { match_type: 'merchant_contains', pattern: 'Marlow', category: 'Rent' });
     expect(err).toMatch(/category Rent does not exist; the categories are: .*Groceries, .*Mortgage\/Rent, .*If none of them fits, pass create_category/);
     expect(err).not.toMatch(/Uncategorized|Housing/);
-    expect(((await h.call('list_categories')) as { user_rules: unknown[] }).user_rules).toEqual([]);
+    expect(((await h.call('list_categories', { include_rules: true })) as { user_rules: unknown[] }).user_rules).toEqual([]);
   });
 
   it('says when a rule matches nothing, with the stored names that differ only in spacing or punctuation', async () => {

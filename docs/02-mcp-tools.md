@@ -413,9 +413,14 @@ Each transaction:
   "posted_date": "2026-11-16", "amount_cents": -8930,
   "raw_description": "LONGO'S #27 BRAMPTON ON",
   "merchant": "Longo's", "category": "Groceries",
-  "category_source": "rule:r_0007", "is_recurring": false,
-  "is_transfer": false, "transfer_pair_id": null, "redacted": false }
+  "user_rule_id": "r_0007", "is_recurring": true }
 ```
+
+To keep a page small, these are in a row only when they apply: `posted_date`
+(when not the same day as `date`), `user_rule_id` (the rule added with
+`set_category_rule` that filed it), `is_recurring`, `is_transfer`,
+`transfer_pair_id` and `redacted`. `category: null` always shows: no rule
+filed the row.
 
 > `truncated: true` obliges the model to say the list is partial rather than
 > summing it as if complete.
@@ -428,7 +433,7 @@ Pre-aggregated totals. Use this instead of pulling thousands of rows.
 `direction?` (default `out`), `include_transfers?` (default `false`),
 `include_sensitive_detail?` (default `false`; affects `group_by: merchant`,
 where sensitive rows are grouped under their parent category name instead),
-`limit?` (default 200, max 2000: the largest groups are listed, month groupings
+`limit?` (default 200, or 75 for `merchant`; max 2000: the largest groups are listed, month groupings
 in month order, and the rest summed in `other`, so `grand_total_cents` still
 covers everything)
 
@@ -478,7 +483,7 @@ the latest transaction on file, not today. Money-out rows only.
       "first_seen": "2025-12-03", "last_seen": "2026-11-03",
       "amount_changes": [ { "date": "2026-06-03", "from_cents": -1899, "to_cents": -2099 } ],
       "amount_varies": false, "appears_active": true,
-      "days_since_last_seen": 12, "later_charges": null,
+      "days_since_last_seen": 12,
       "annualized_cost_cents": -25188 }
   ]
 }
@@ -507,6 +512,8 @@ exact price (2 cents either way, in two thirds of them) or, from four charges
 on, on one day of the month. `later_charges` (`txn_count`, `last_date`,
 `last_amount_cents`) is set when a series has ended yet its merchant charged
 again outside it, as instalments do when they restart at a new price.
+`later_charges`, `amount_changes` and `redacted` are left out when there is
+nothing to say.
 
 The detected set (default parameters)
 is stored after every write and drives `is_recurring` on transactions.
@@ -517,7 +524,7 @@ the user's own history.
 
 **Input:** `from`, `to`, `sensitivity` ∈ `low`|`medium`|`high`, `limit` (default 100, max 500), `include_transfers` (default `false`), `include_sensitive_detail` (default `false`)
 
-**Returns:** `{ total_flagged, returned, truncated, anomalies: [...] }`, newest first, each transaction with `{ reason, z_score, category_median_cents }`
+**Returns:** `{ total_flagged, returned, truncated, anomalies: [...] }`, newest first, each transaction with a `reason` (and `z_score`, `category_median_cents` and `redacted` where they apply),
 where `reason` ∈ `amount_outlier_for_category` | `new_merchant_large_amount` |
 `possible_duplicate_charge` | `recurring_amount_jump`, plus a `detail` object
 (percentile and cutoff, duplicate-of id, or the price change). Thresholds by
@@ -551,14 +558,17 @@ with no category it is a return or chargeback, so a refund (here, in
 ## D. Categorization
 
 ### `list_categories`
-Returns the category tree with transaction counts, and `user_rules`: the rules
+Returns the category tree with transaction counts and `user_rules_count`. The
+flags `is_discretionary`, `is_transfer` and `is_sensitive`, and `cra_line`, are
+given only where they apply. With `include_rules`, `user_rules` lists the rules
 added with `set_category_rule` (`rule_id`, `match_type`, `pattern`,
-`category`, `created_at`). A rule's pattern is usually a merchant name, so for a
+`category`, `added`); a few hundred of them outweigh the rest of the answer
+many times over. A rule's pattern is usually a merchant name, so for a
 sensitive category it is `null` with `pattern_redacted: true` unless
 `include_sensitive_detail` (default `false`) is set; under `redact_merchants`
 every pattern is.
 
-**Input:** `include_sensitive_detail?`
+**Input:** `include_rules?` (default `false`), `include_sensitive_detail?`
 
 ### `get_uncategorized`
 **Input:** `limit?`
@@ -583,6 +593,10 @@ is `true`; counts and totals remain.
 
 **Returns:** `{ rule_id, transactions_affected, preview: [...] }`
 
+A rule with the same `match_type` and `pattern` as an earlier one replaces it
+(`replaced_rule_for` names the category it filed under). Kept, the earlier one
+would never apply, and would come back once the new one is removed.
+
 A new category whose name equals an existing one but for case or spacing
 (`groceries`, `Groceries `) is refused: it would split one kind of spending
 across two names. A merely similar name (`Grocery`) is created, and the answer
@@ -595,8 +609,8 @@ the pattern only in spacing or punctuation. Rows whose text is hidden are neithe
 searched nor named.
 
 ### `remove_category_rule`
-Removes a rule added with `set_category_rule`; `list_categories` lists them
-with their `rule_id`. Built-in default rules cannot be removed (a user rule
+Removes a rule added with `set_category_rule`; `list_categories` with
+`include_rules` lists them with their `rule_id`. Built-in default rules cannot be removed (a user rule
 overrides them). Without it a mistaken rule (say `.` filed under Transfers,
 which drops every row from spending) could not be undone.
 
@@ -606,9 +620,20 @@ stored transaction without the rule), `include_sensitive_detail` (default
 
 **Returns:** `{ rule_id, removed, applied, transactions_affected, transactions_that_would_change, preview: [...] }`
 
+Here and in `set_category_rule`, a category the user made that no transaction,
+rule, sub-category or `sensitive_categories` entry uses any more is deleted, and
+`unused_categories_removed` names it: a misspelt one does not stay in the list.
+
 ### `recategorize`
-Re-runs the full rule set. **Input:** `dry_run` (default `true`), `include_sensitive_detail` (default `false`; un-redacts the preview).
+Re-runs the full rule set. **Input:** `dry_run` (default `true`), `rename_category?` (`{ from, to }`), `include_sensitive_detail` (default `false`; un-redacts the preview).
 A dry run returns the diff without writing.
+
+`rename_category` renames a category the user made, with its place, flags,
+transactions, rules and sub-categories; when `to` exists, `from` is merged into
+it and the rows take on its flags (a transfer category takes them out of
+spending). `renamed_category` gives `merged_into_existing`, `transactions` and
+`rules`. Built-in categories keep their names, and one named in
+`sensitive_categories` has to be changed there first.
 
 ---
 
@@ -618,7 +643,12 @@ A dry run returns the diff without writing.
 Reads stored mortgage facts (entered via `upsert_account_facts`, not parsed).
 
 **Input:** `account_id?` (needed only when there is more than one mortgage, or
-for a loan).
+for a loan or a line of credit).
+
+A `line_of_credit` account (a HELOC) is charged interest once a month on the
+balance on file. With no `payment_cents` on file its payment is that interest
+alone, so there is no payoff date; `project_mortgage` then answers "what if I pay
+this much a month".
 
 A `loan` account (car, personal) is reported the same way when `account_id`
 names it; it is taken to compound monthly. With no balance or amount borrowed on
@@ -643,10 +673,12 @@ counts recorded balances only.
   "compounding": "semi_annual",
   "payment_cents": -289400,
   "payment_frequency": "biweekly",
+  "next_payment_interest_cents": 89100,
+  "next_payment_principal_cents": 200300,
   "term_end_date": "2028-07-01",
   "amortization_months_remaining": 241,
   "prepayment_privilege_percent": 15,
-  "prepayment_used_this_year_cents": 0
+  "prepayment_privilege_annual_cents": 9300000
 }
 ```
 
@@ -660,9 +692,11 @@ term has ended.
 ### `project_mortgage`
 Deterministic amortization math. No recommendation.
 
-**Input:** `account_id?` (needed only with several mortgages, or for a loan), `extra_monthly_cents?`,
+**Input:** `account_id?` (needed only with several mortgages, or for a loan or a line of credit), `extra_monthly_cents?`,
+`payment_cents?` (another regular payment in place of the one on file),
 `lump_sum_cents?`, `lump_sum_date?`, `rate_at_renewal_percent?` (model
-supplies scenarios to compare), `schedule?` ∈ `none`|`yearly`|`full`
+supplies scenarios to compare), `amortization_months_at_renewal?` (the length
+chosen at renewal), `schedule?` ∈ `none`|`yearly`|`full`
 (default `yearly`). Also returns `prepayment_privilege_annual_cents` and
 `lump_sum_exceeds_annual_privilege`.
 
@@ -674,6 +708,13 @@ counted is counted from today (`counted_from`), as in `get_mortgage_summary`:
 `months_to_payoff`, `payments`, `total_interest_to_term_cents` and
 `total_interest_cents` leave out the payments already due, and
 `extra_monthly_cents` goes only on payments after today.
+
+A renewal (mortgages only, and only with `term_end_date` on file; refused
+otherwise) sets a new payment, `payment_after_renewal_cents`. At a
+`rate_at_renewal_percent`, baseline and scenario both spread the balance over
+what is left of the current amortization. `amortization_months_at_renewal` spreads
+the scenario's over that length instead, at the current rate if none is given.
+`payment_cents` applies from today until a renewal sets a new payment.
 
 A `lump_sum_date` before the balance the projection starts from is refused.
 The scenario reports `lump_sum_applied_cents`: capped at the balance, `0` when

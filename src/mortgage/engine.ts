@@ -76,6 +76,8 @@ export interface MortgageTerms {
   compounding: Compounding;
   frequency: Frequency;
   payment_cents: number; // positive
+  /** A line of credit with no fixed payment: each payment is that period's interest, and payment_cents is not used. */
+  interest_only?: boolean;
   term_end_date: string | null;
   /** First payment date on or after balance_as_of; defaults to one period later. */
   next_payment_date?: string;
@@ -88,6 +90,8 @@ export interface MortgageTerms {
 }
 
 export interface Scenario {
+  /** Another regular payment in place of the one in the terms, from the first payment after extra_after. A renewal that sets a new payment ends it. */
+  payment_cents?: number | undefined;
   /** Extra per month, spread evenly over each payment. */
   extra_monthly_cents?: number | undefined;
   /** The extra goes on payments after this date: those already made were made without it. */
@@ -97,6 +101,8 @@ export interface Scenario {
   rate_at_renewal_percent?: number | undefined;
   /** Amortization end used to re-amortize at renewal (keeps baseline and scenario comparable). */
   renewal_amortization_end?: string | undefined;
+  /** A fresh amortization chosen at renewal, in place of what is left of the current one. */
+  renewal_amortization_months?: number | undefined;
 }
 
 export interface ScheduleRow {
@@ -147,11 +153,15 @@ export function project(terms: MortgageTerms, s: Scenario = {}): Projection {
     if (terms.term_end_date && !atTermEnd && date > terms.term_end_date) {
       atTermEnd = { balance, interest: interestTotal };
     }
-    if (terms.term_end_date && !renewed && date > terms.term_end_date && s.rate_at_renewal_percent !== undefined) {
+    if (terms.term_end_date && !renewed && date > terms.term_end_date && (s.rate_at_renewal_percent !== undefined || s.renewal_amortization_months !== undefined)) {
       renewed = true;
-      rate = periodicRate(s.rate_at_renewal_percent, terms.compounding, perYear);
+      const percent = s.rate_at_renewal_percent ?? terms.rate_percent;
+      rate = periodicRate(percent, terms.compounding, perYear);
       const end = s.renewal_amortization_end;
-      if (end && end > date) {
+      if (s.renewal_amortization_months !== undefined) {
+        // As a lender sets up a new amortization: an accelerated schedule pays half or a quarter of the monthly payment.
+        payment = scheduledPayment(balance, percent, terms.compounding, terms.frequency, s.renewal_amortization_months);
+      } else if (end && end > date) {
         // Payments left, this one and the last included. Not scheduledPayment: an accelerated loan's end date already
         // reflects its larger payments, and accelerating again would raise the payment at an unchanged rate.
         const left = Math.round((daysBetween(date, end) * perYear) / 365.25) + 1; // not-a-figure: average days per year
@@ -159,13 +169,19 @@ export function project(terms: MortgageTerms, s: Scenario = {}): Projection {
       }
       paymentAfterRenewal = payment;
     }
+    const afterToday = s.extra_after === undefined || date > s.extra_after;
+    if (s.payment_cents !== undefined && !renewed && afterToday) payment = s.payment_cents;
     let extra = 0;
     if (!lumpDone && s.lump_sum_date !== undefined && date >= s.lump_sum_date) {
       extra += Math.min(s.lump_sum_cents ?? 0, balance);
       lumpDone = true;
     }
     const interest = applyRate(balance, rate);
-    if (payment + extraPer <= interest && extra === 0 && lumpDone) {
+    const interestOnly = terms.interest_only === true && (s.payment_cents === undefined || !afterToday);
+    const regular = interestOnly ? interest : payment;
+    // A scenario's payment that has not started yet still counts here: it may be what ends the loan.
+    const most = interestOnly ? interest : Math.max(payment, renewed ? 0 : (s.payment_cents ?? 0));
+    if (most + extraPer <= interest && extra === 0 && lumpDone && !(interestOnly && s.payment_cents !== undefined)) {
       // The term-end figures, if the term ended before the payment stopped covering interest, are still known.
       return {
         payoff_date: null,
@@ -177,14 +193,14 @@ export function project(terms: MortgageTerms, s: Scenario = {}): Projection {
         payment_after_renewal_cents: paymentAfterRenewal,
         lump_sum_applied_cents: lumpApplied,
         schedule,
-        negative_amortization: true,
+        negative_amortization: !interestOnly,
       };
     }
-    const left = balance + interest - payment;
-    const due = left <= 0 || (schedule.length + 1 === terms.final_payment_number && left <= prorate(payment, 1, 50)) ? balance + interest : payment;
+    const left = balance + interest - regular;
+    const due = left <= 0 || (schedule.length + 1 === terms.final_payment_number && left <= prorate(regular, 1, 50)) ? balance + interest : regular;
     const principal = due - interest;
     const after = balance - principal;
-    const regularExtra = s.extra_after === undefined || date > s.extra_after ? extraPer : 0;
+    const regularExtra = afterToday ? extraPer : 0;
     const extraApplied = Math.min(extra + regularExtra, Math.max(0, after));
     balance = after - extraApplied;
     if (extra > 0) lumpApplied = Math.min(extra, extraApplied);

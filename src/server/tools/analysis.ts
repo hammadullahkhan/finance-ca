@@ -10,7 +10,7 @@ import { roundRatio } from '../../money.js';
 import { getAccount } from '../../store/repositories/accounts.js';
 import type { AppContext } from '../context.js';
 import { defineTool, ToolError } from '../tool.js';
-import { addRange, balanceWarning, idInput, idListInput, coverageWarning, display, excludedTransfers, rangeInput, redactor, sensitiveInput, Where, noCoverageWarning } from './shared.js';
+import { addRange, balanceWarning, idInput, idListInput, coverageWarning, display, excludedTransfers, rangeInput, redactor, sensitiveInput, whenSet, Where, noCoverageWarning } from './shared.js';
 
 const includeTransfersInput = {
   include_transfers: z.boolean().default(false).describe('Count transfers between your own accounts (card payments, savings moves). Off by default.'),
@@ -23,7 +23,7 @@ export const getRecurringChargesTool = defineTool({
     'transactions of similar amounts, or of varying amounts when the dates alone are regular (amount_varies, as for electricity): cadence (weekly/biweekly/semi_monthly/monthly/bimonthly/quarterly/semi_annual/annual), occurrences, typical amount (from the ' +
     'latest price; the median when it varies), amount_changes over time, first/last seen, annualized cost (typical, or the average when it varies, × occurrences per year; null once the charge appears to have ended), and ' +
     'appears_active — false when the next charge is more than 1.5 cadences overdue relative to the last date the ' +
-    'account has data for; later_charges then counts charges the same merchant made since, outside the pattern (an instalment bill at a new price), so it has not stopped charging. The lookback window ends at the latest transaction on file, not today. cadences_outside_window ' +
+    'account has data for; later_charges then counts charges the same merchant made since, outside the pattern (an instalment bill at a new price), so it has not stopped charging. amount_changes, later_charges and redacted are left out when there is nothing to say. The lookback window ends at the latest transaction on file, not today. cadences_outside_window ' +
     'lists the intervals it is too short to show: a yearly charge needs lookback_months above 24, or above 12 with min_occurrences 2.',
   inputSchema: {
     lookback_months: z.number().int().min(1).max(120).default(12),
@@ -54,13 +54,11 @@ export const getRecurringChargesTool = defineTool({
           amount_varies: s.amount_varies,
           first_seen: s.first_seen,
           last_seen: s.last_seen,
-          amount_changes: s.amount_changes,
           appears_active: s.appears_active,
           days_since_last_seen: s.days_since_last_seen,
-          later_charges: s.later_charges,
           annualized_cost_cents: s.appears_active ? s.annualized_cost_cents : null,
           annualized_cost_display: s.appears_active ? display(s.annualized_cost_cents) : null,
-          redacted: r.redacted,
+          ...whenSet({ amount_changes: s.amount_changes, later_charges: s.later_charges, redacted: r.redacted }),
         };
       }),
       coverage_warning: latest === null ? noCoverageWarning() : coverageWarning(ctx, from, latest),
@@ -205,7 +203,7 @@ export const findAnomaliesTool = defineTool({
     'the category median), new_merchant_large_amount (first charge at a merchant above a high percentile of past ' +
     'charges), possible_duplicate_charge (same account, merchant and amount within a day), recurring_amount_jump (a ' +
     'recurring charge whose price rose). sensitivity high flags more, low flags fewer. Purely statistical: a flag is ' +
-    'not a finding of error. At most `limit` are returned, newest first; `truncated: true` means more were flagged ' +
+    'not a finding of error. z_score, category_median_cents and redacted appear only where they apply. At most `limit` are returned, newest first; `truncated: true` means more were flagged ' +
     '(`total_flagged`): narrow the range rather than treat the list as complete.',
   inputSchema: {
     from: rangeInput.from.unwrap().describe('First date, inclusive (YYYY-MM-DD).'),
@@ -238,11 +236,9 @@ export const findAnomaliesTool = defineTool({
           raw_description: r.hideText ? null : f.txn.raw_description,
           category: r.category,
           reason: f.reason,
-          z_score: f.z_score,
-          category_median_cents: f.category_median_cents,
           // Duplicate ids and recurring prices carry no merchant text, so they stay.
           detail: f.detail,
-          redacted: r.redacted,
+          ...whenSet({ z_score: f.z_score, category_median_cents: f.category_median_cents, redacted: r.redacted }),
         };
       }),
       coverage_warning: coverageWarning(ctx, a.from, a.to),

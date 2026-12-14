@@ -274,7 +274,18 @@ whole point of the option and the engine must show its effect.
 
 `project_mortgage` accepts `rate_at_renewal_percent`. The **model** supplies
 the scenarios to compare — the server never predicts rates. It computes what a
-given rate would mean.
+given rate would mean. `amortization_months_at_renewal` re-amortizes the scenario
+over a length chosen at renewal, as a lender sets up a new mortgage: an
+accelerated schedule then pays half (or a quarter) of the monthly payment. The
+baseline keeps what is left of the current amortization, so the two show what a
+longer or shorter one costs.
+
+### 5.4 Lines of credit
+
+A HELOC has no amortization and usually no fixed payment. It is modelled with one
+charge a month, `roundCents(balance × rate ÷ 12)`; the lender charges each
+day's balance, so a real month differs a little. Without a `payment_cents` fact
+each payment is that interest and the balance never falls.
 
 ## 6. Testing requirements
 
