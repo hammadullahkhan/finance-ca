@@ -56,6 +56,8 @@ First public version. Local only: no network access at runtime.
 - Smaller answers: list_categories lists your rules only with include_rules, get_spending_summary lists 75 merchants by
   default, and rows leave out fields that do not apply (is_transfer, transfer_pair_id, redacted…). query_transactions
   gives user_rule_id in place of category_source
+- Claude Desktop extension: `npm run build:extension` makes an installable `.mcpb` file with the server and its
+  dependencies. PDF statements can be read inside a desktop app's own Node, where pdfjs takes itself to be in a browser
 - Two people in one household: a person fact on each registered account, and person on get_registered_room and
   record_income_slip. One CRA figure used to be taken for everyone's, with both people's contributions taken off it,
   and two slips from one employer replaced each other. Two CRA figures with no person give no room

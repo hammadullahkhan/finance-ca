@@ -34,7 +34,7 @@ describe('the data folder', () => {
     expect(parseCli(['--home', '~old'], {}, cwd)).toEqual({ kind: 'run', home: resolve(cwd, '~old') });
     expect(loadConfig(homeWith(Buffer.from('{"statements_dir":"~/bank"}'))).statementsDir).toBe(join(homedir(), 'bank'));
   });
-  it.each(['%USERPROFILE%\\finance', '$HOME/finance', '${HOME}/finance'])('refuses the unexpanded variable in %s', (home) => {
+  it.each(['%USERPROFILE%\\finance', '$HOME/finance', '${HOME}/finance', '${user_config.data_folder}'])('refuses the unexpanded variable in %s', (home) => {
     expect(parseCli(['--home', home], {}, cwd)).toMatchObject({ kind: 'error', message: expect.stringContaining('full path') as unknown });
   });
 });

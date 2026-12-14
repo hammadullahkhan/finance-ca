@@ -37,8 +37,9 @@ export function parseCli(args: readonly string[], env: NodeJS.ProcessEnv, cwd: s
   if (values.version) return { kind: 'version' };
   if (values.home === '') return { kind: 'error', message: '--home needs a directory' };
   const home = values.home ?? env['CANADIAN_FINANCE_HOME'] ?? cwd;
+  // An extension whose folder was never chosen gets "${user_config.data_folder}".
   // "%USERPROFILE%\finance" or "$HOME/finance" in a client's config file reaches here as written: no shell expanded it.
-  if (/^(%\w+%|\$\w+|\$\{\w+\})/.test(home)) {
+  if (/^(%\w+%|\$\w+|\$\{[\w.]+\})/.test(home)) {
     return { kind: 'error', message: `the data folder ${home} starts with a variable that was not expanded; write the full path (or start it with ~ for your home folder)` };
   }
   return { kind: 'run', home: resolve(cwd, expandHome(home)) };

@@ -13,8 +13,8 @@
  * the installed package on disk (CLAUDE.md rule 5).
  */
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { readFile } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 
 export interface PdfCell {
   /** Left edge, in PDF points from the page's left. */
@@ -82,17 +82,34 @@ export function groupLines(items: readonly Item[], page: number): PdfLine[] {
 
 const require = createRequire(import.meta.url);
 
+/**
+ * pdfjs's font files, read from its own package folder. Named `fetch` because pdfjs calls it that; it only reads a
+ * file. Without it pdfjs picks a reader by guessing where it runs, and one of its guesses uses the network stack.
+ */
+class PackageFiles {
+  readonly fetch = async ({ kind, filename }: { kind: string; filename: string }): Promise<Uint8Array> => {
+    if (kind !== 'standardFontDataUrl') throw new Error(`no ${kind} files`);
+    return new Uint8Array(await readFile(join(dirname(require.resolve('pdfjs-dist/package.json')), 'standard_fonts', basename(filename))));
+  };
+}
+
 /** Text layer of every page, as lines in reading order. Throws on an encrypted or corrupt file. */
 export async function extractPdfLayout(bytes: Buffer): Promise<PdfLayout> {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const pkg = dirname(require.resolve('pdfjs-dist/package.json'));
+  // Started as a Claude Desktop extension the server runs inside an Electron process, which pdfjs takes for a browser:
+  // it then wants the address of a worker script and refuses every file. Loading the worker here registers it, so pdfjs
+  // runs it in this process wherever it thinks it is.
+  await import('pdfjs-dist/legacy/build/pdf.worker.mjs');
   // pdfjs 6 dropped the isEvalSupported option; 6.2.108+ is required (GHSA-hq66-cqwq-w95j affects earlier 5.x/6.x).
   const task = pdfjs.getDocument({
     data: new Uint8Array(bytes),
     disableFontFace: true,
     useSystemFonts: false,
     verbosity: 0,
-    standardFontDataUrl: pathToFileURL(join(pkg, 'standard_fonts') + '/').href,
+    useWorkerFetch: false,
+    isOffscreenCanvasSupported: false,
+    isImageDecoderSupported: false,
+    BinaryDataFactory: PackageFiles,
   });
   const doc = await task.promise;
   try {

@@ -159,7 +159,7 @@ banks fill `BANKID` that way is not checked against real files yet.
 OFX is generic (`generic: true`): naming a bank does not exclude it. A file
 holding several accounts is refused, never merged.
 
-PDF (4.1): `src/ingest/pdf/layout.ts` (pdfjs-dist 6.x, pinned ≥ 6.2.108 for
+PDF (4.1; works the same in plain Node and inside Claude Desktop, see `test/e2e/extension.test.ts`): `src/ingest/pdf/layout.ts` (pdfjs-dist 6.x, pinned ≥ 6.2.108 for
 GHSA-hq66-cqwq-w95j, which raised the Node floor to 22.13) groups the text
 layer into lines and column cells; the pipeline extracts it before detection
 and passes it as `ParserInput.pdf`. PDF fixtures are text specs rendered by

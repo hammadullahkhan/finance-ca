@@ -109,6 +109,17 @@ file and restart to begin a new database, then ingest your statements again.
 
 ## Connect it to Claude Desktop
 
+### As an extension (one file, no Node.js needed)
+
+`npm run build:extension` in a copy of this repository makes
+`build/mcp-canadian-finance-<version>-<system>.mcpb` for the system it runs on. In
+Claude Desktop open Settings → Extensions, drag the file there, choose Install, and pick your data
+folder (one you already use keeps all its data). If the server is already in
+`claude_desktop_config.json`, take that entry out, or Claude sees every tool twice.
+A new version installs the same way, over the old one.
+
+### In the settings file
+
 Add to `claude_desktop_config.json` (on Windows: `%APPDATA%\Claude\`; on macOS:
 `~/Library/Application Support/Claude/`). Some Windows installs keep it in
 `%LOCALAPPDATA%\Claude-Data\<package name>\` instead; if the server does not

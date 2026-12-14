@@ -2,7 +2,7 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist/', 'coverage/', 'node_modules/', 'data/', 'statements/', '.claude/'] },
+  { ignores: ['dist/', 'build/', 'coverage/', 'node_modules/', 'data/', 'statements/', '.claude/'] },
   // Pinned so a git worktree under .claude/worktrees/ is never taken for this project's root.
   { languageOptions: { parserOptions: { tsconfigRootDir: import.meta.dirname } } },
   js.configs.recommended,
