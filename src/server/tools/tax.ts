@@ -20,13 +20,13 @@ const UNSUPPORTED = ['capital_gains_cents', 'dividend_income_cents', 'self_emplo
 export const estimateTaxTool = defineTool({
   name: 'estimate_tax',
   description:
-    'Estimates federal and provincial income tax for a year from the versioned brackets and credits: taxable income ' +
-    '(employment + other − enhanced CPP − RRSP deduction, which stops at zero: rrsp_deduction_applied_cents / _unused_cents), tax per level with credits, surtax and health premium, total, average ' +
-    'rate, marginal rate, and marginal_savings_per_1000_rrsp_cents (tax that one thousand dollars more RRSP deduction ' +
-    'would remove). Give the CPP, CPP2 and EI paid (T4 boxes 16, 16A, 18, or get_income_and_tax_summary slip figures): they ' +
-    'lower tax, and without them the estimate is too high (cpp_ei_counted: false). An estimate only: capital gains, dividends, ' +
-    'self-employment, pension splitting and provincial low-income reductions are not modelled; such inputs are listed in ' +
-    '`unsupported` and excluded.',
+    'Estimates federal and provincial income tax of one person for a year (a couple is two calls, never one with both ' +
+    'incomes): taxable income (employment + other − enhanced CPP − RRSP deduction), tax per level with credits, surtax and ' +
+    'health premium, total, average and marginal rate, and marginal_savings_per_1000_rrsp_cents (tax that one thousand ' +
+    'dollars more RRSP deduction would remove). Give the CPP, CPP2 and EI paid (from the T4, or the slip figures of ' +
+    'get_income_and_tax_summary): without them the estimate is too high. Capital gains, dividends, self-employment, foreign ' +
+    'and pension income are not modelled: they are listed in `unsupported` and left out, as are provincial low-income ' +
+    'reductions.',
   inputSchema: {
     tax_year: taxYearInput.optional().describe('Defaults to the current year.'),
     province: z.string().length(2).optional().describe('Defaults to the configured province.'),
@@ -115,11 +115,10 @@ function withWholeGroups(categories: readonly string[], stored: readonly { name:
 export const listPotentialDeductionsTool = defineTool({
   name: 'list_potential_deductions',
   description:
-    'Returns spending categories you actually have in a tax year that relate to common deductions and credits ' +
-    '(child care, medical, donations, tuition, union dues, home office, moving), each with your total, the CRA line ' +
-    'and the CRA page. Medical is one total across the health categories, never itemized, less claims an insurer paid into the account. ' +
-    'uncategorized is the money out in the year with no category: more may be in there. It says nothing about ' +
-    'eligibility: that depends on facts the server does not have. Defaults to the previous calendar year.',
+    'Returns the year\'s spending in categories related to common deductions and credits (child care, medical, donations, ' +
+    'tuition, union dues, home office, moving), each with its total, CRA line and CRA page. Medical is one total, less ' +
+    'claims an insurer paid into the account. uncategorized is money out with no category: more may be in there. It says ' +
+    'nothing about eligibility, which depends on facts the server does not have. Defaults to the previous calendar year.',
   inputSchema: { tax_year: taxYearInput.optional() },
   handler: (ctx, a) => {
     const year = a.tax_year ?? Number(localDate(ctx.clock()).slice(0, 4)) - 1;

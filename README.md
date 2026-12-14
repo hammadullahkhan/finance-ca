@@ -137,6 +137,8 @@ Restart Claude Desktop, put a statement in `statements/inbox/`, and ask:
   and full account numbers first; the server needs none of them.
 - **A car or personal loan** needs only its payment, rate, length and start date; the
   balance today is worked out from them until you give the lender's figure.
+- **Two people?** Say whose each registered account is, with a label rather than a name: *"This
+  TFSA is mine, that one is my spouse's"*. Contribution room is then worked out for each.
 - **A line of credit (HELOC)** needs its balance and rate: *"What does my HELOC cost a month,
   and how long at $500 a month?"*
 - **Categories** are corrected in the chat: *"File that shop under Dining"*, *"Rename my

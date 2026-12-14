@@ -1,0 +1,23 @@
+/**
+ * The tool list is sent to the model in every chat, so its size is a cost the user pays each time, and what it leaves
+ * out the model learns only from an error.
+ */
+import { expect, it } from 'vitest';
+import { FACT_KEYS } from '../src/facts/keys.js';
+import { createHarness } from './helpers/harness.js';
+
+it('the tool list stays small', async () => {
+  const { tools } = await (await createHarness()).client.listTools();
+  expect(JSON.stringify(tools).length).toBeLessThan(42_000);
+  expect(tools.filter((t) => (t.description?.length ?? 0) > 1_500).map((t) => t.name)).toEqual([]);
+});
+
+it('upsert_account_facts names every fact, the values it takes and the sign of a balance', async () => {
+  const { tools } = await (await createHarness()).client.listTools();
+  const text = tools.find((t) => t.name === 'upsert_account_facts')?.description ?? '';
+  for (const [key, s] of Object.entries(FACT_KEYS)) {
+    expect(text).toContain(key);
+    if (s.values) expect(text).toContain(`${key} (${s.values.join('|')})`);
+  }
+  expect(text).toContain('balance_cents (money owed is negative)');
+});

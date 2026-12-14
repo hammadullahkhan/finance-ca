@@ -9,6 +9,13 @@ import { centsInput, coverageWarning, display, isoDateSchema, redactor, sensitiv
 
 const taxYearInput = z.number().int().min(2000).max(2999); // not-a-figure: plausible tax-year bounds
 const payerInput = z.string().trim().min(1).max(60).describe('Employer name as a label, such as "Acme".'); // not-a-figure: character count
+const personInput = z
+  .string()
+  .trim()
+  .min(1)
+  .max(40) // not-a-figure: character count
+  .optional()
+  .describe('Whose slip, when the household has two earners: a label such as "me" or "spouse", not a name.');
 const MAX_PAYERS = 25;
 
 const deductions = (s: IncomeSlip): number => sumCents([s.income_tax_deducted_cents, s.cpp_cents, s.cpp2_cents, s.ei_cents, s.ppip_cents]);
@@ -19,13 +26,13 @@ export const recordIncomeSlipTool = defineTool({
   name: 'record_income_slip',
   writes: true,
   description:
-    'Stores the figures of one T4 slip, or the year-to-date figures of one pay stub: gross employment income and the income ' +
-    'tax, CPP and EI deducted. Bank statements show pay after deductions only, so these come from you. One record per payer ' +
-    'and tax year: recording again replaces it (`replaced` returns the old figures). A T4 replaces a pay stub; a pay stub ' +
-    'does not replace a T4 or a later pay stub. Amounts are positive, as printed. Never give a SIN or an employee number.',
+    'Stores the figures of one T4, or the year-to-date figures of one pay stub: statements show pay after deductions only, ' +
+    'so these come from the user. One record per payer, tax year and person: recording again replaces it, but a pay stub never ' +
+    'replaces a T4 or a later pay stub. Amounts are positive, as printed. Never give a SIN or an employee number.',
   inputSchema: {
     tax_year: taxYearInput,
     payer: payerInput,
+    person: personInput,
     kind: z.enum(['t4', 'pay_stub']),
     as_of_date: isoDateSchema.optional().describe('pay_stub only, required: the pay date its year-to-date figures run to.'),
     employment_income_cents: centsInput.describe('T4 box 14; on a pay stub, year-to-date gross pay.'),
@@ -50,10 +57,12 @@ export const recordIncomeSlipTool = defineTool({
       throw new ToolError('as_of_date applies to a pay_stub; a T4 covers the whole tax year');
     }
     const payer = maskLongNumbers(a.payer);
+    const person = a.person === undefined ? null : maskLongNumbers(a.person);
     const slip: IncomeSlip = {
-      slip_id: slipId(a.tax_year, payer),
+      slip_id: slipId(a.tax_year, payer, person),
       tax_year: a.tax_year,
       payer,
+      person,
       kind: a.kind,
       covers_to: coversTo,
       employment_income_cents: a.employment_income_cents,
@@ -75,8 +84,16 @@ export const recordIncomeSlipTool = defineTool({
           const what = old.kind === 't4' ? 'a T4' : `a pay stub to ${old.covers_to}`;
           throw new ToolError(`${what} is already recorded for ${old.payer} in ${year}, and this pay stub would replace it with older figures. Nothing was stored; remove_income_slip removes it first.`);
         }
+        // The same payer with and without a person: one slip recorded twice, or two people's. Only the user knows.
+        const others = listSlips(ctx.db, a.tax_year).filter((s) => s.slip_id !== slip.slip_id && slipId(s.tax_year, s.payer) === slipId(a.tax_year, payer) && (s.person === null || person === null));
         putSlip(ctx.db, slip, now);
-        return { recorded: shapeSlip(slip), replaced: old ? shapeSlip(old) : null };
+        return {
+          recorded: shapeSlip(slip),
+          replaced: old ? shapeSlip(old) : null,
+          ...(others.length > 0
+            ? { same_payer_also_recorded: others.map(shapeSlip), note: 'The same payer is also recorded with no person, or for another one. If it is the same slip, it now counts twice: remove_income_slip removes one.' }
+            : {}),
+        };
       })
       .immediate();
   },
@@ -86,12 +103,12 @@ export const removeIncomeSlipTool = defineTool({
   name: 'remove_income_slip',
   writes: true,
   description: 'Removes the T4 or pay stub figures recorded for one payer and tax year, and returns what was removed (null if there was none).',
-  inputSchema: { tax_year: taxYearInput, payer: payerInput },
+  inputSchema: { tax_year: taxYearInput, payer: payerInput, person: personInput },
   handler: (ctx, a) => {
-    const id = slipId(a.tax_year, maskLongNumbers(a.payer));
+    const id = slipId(a.tax_year, maskLongNumbers(a.payer), a.person === undefined ? null : maskLongNumbers(a.person));
     const old = getSlip(ctx.db, id);
     if (old) deleteSlip(ctx.db, id);
-    return { removed: old ? shapeSlip(old) : null, remaining_payers: listSlips(ctx.db, a.tax_year).map((s) => s.payer) };
+    return { removed: old ? shapeSlip(old) : null, remaining_payers: listSlips(ctx.db, a.tax_year).map((s) => (s.person === null ? s.payer : `${s.payer} (${s.person})`)) };
   },
 });
 
@@ -117,14 +134,13 @@ interface PayerTotal {
 export const getIncomeAndTaxSummaryTool = defineTool({
   name: 'get_income_and_tax_summary',
   description:
-    'Returns one calendar year of income and tax. `slips`: gross pay and the tax, CPP and EI deducted, from recorded T4s and ' +
-    'pay stubs. `received`: money deposited, by kind and payer: pay (after deductions), benefits, other income, interest, ' +
-    'and income of no stated type (filed under Income itself, with bank wording that does not say pay or benefits); `received_total_cents` is their sum. `not_income`: money in left out of that sum ' +
-    '(refunds, rewards, transfers, deposits with no category). `taxes`: deducted from pay, paid to and refunded by CRA ' +
-    'through the bank, and property tax, all as positive amounts. Gross pay and deposited pay are the same money: never add ' +
-    'them. `worded_as_another_category` lists rows whose bank wording says tax or rewards but which are filed elsewhere, so ' +
-    'they count where they are filed. `requires_user_input` says which figures are missing. Dates are when money moved: a ' +
-    'refund received in one year is usually for the year before.',
+    'Returns one calendar year of income and tax. `slips`: gross pay and the tax, CPP and EI deducted, from recorded T4s ' +
+    'and pay stubs, also per person when two are recorded. `received`: money deposited, by kind and payer: pay (after ' +
+    'deductions), benefits, other income, interest, income of no stated type; received_total_cents is their sum. Slips and ' +
+    'deposited pay are the same money: never add them. `not_income`: refunds, rewards, transfers and deposits with no ' +
+    'category, left out of that sum. `taxes`: deducted from pay, paid to and refunded by CRA, and property tax, as positive ' +
+    'amounts. `worded_as_another_category`: rows whose bank wording says tax or rewards but which are filed, and counted, ' +
+    'elsewhere. Dates are when money moved: a tax refund is usually for the year before.',
   inputSchema: {
     tax_year: taxYearInput.optional().describe('Defaults to the current year.'),
     ...sensitiveInput,
@@ -180,6 +196,18 @@ export const getIncomeAndTaxSummaryTool = defineTool({
 
     const slips = listSlips(ctx.db, year);
     const sum = (pick: (s: IncomeSlip) => number): number => sumCents(slips.map(pick));
+    const totalsOf = (list: readonly IncomeSlip[]): Record<string, number> => {
+      const add = (pick: (s: IncomeSlip) => number): number => sumCents(list.map(pick));
+      return {
+        employment_income_cents: add((s) => s.employment_income_cents),
+        income_tax_deducted_cents: add((s) => s.income_tax_deducted_cents),
+        cpp_cents: add((s) => s.cpp_cents + s.cpp2_cents),
+        ei_cents: add((s) => s.ei_cents),
+        ppip_cents: add((s) => s.ppip_cents),
+        after_deductions_cents: add((s) => s.employment_income_cents - deductions(s)),
+      };
+    };
+    const people = [...new Set(slips.map((s) => s.person?.toLowerCase() ?? null))];
     const slipTax = sum((s) => s.income_tax_deducted_cents);
 
     const missing: string[] = [];
@@ -206,17 +234,11 @@ export const getIncomeAndTaxSummaryTool = defineTool({
       tax_year: year,
       period: { from, to },
       slips: slips.map(shapeSlip),
-      slip_totals:
-        slips.length === 0
-          ? null
-          : {
-              employment_income_cents: sum((s) => s.employment_income_cents),
-              income_tax_deducted_cents: slipTax,
-              cpp_cents: sum((s) => s.cpp_cents + s.cpp2_cents),
-              ei_cents: sum((s) => s.ei_cents),
-              ppip_cents: sum((s) => s.ppip_cents),
-              after_deductions_cents: sum((s) => s.employment_income_cents - deductions(s)),
-            },
+      slip_totals: slips.length === 0 ? null : totalsOf(slips),
+      // Tax is worked out for each person alone, so estimate_tax needs these, not the household's total.
+      ...(people.length > 1
+        ? { slip_totals_by_person: people.map((p) => ({ person: slips.find((s) => (s.person?.toLowerCase() ?? null) === p)?.person ?? null, ...totalsOf(slips.filter((s) => (s.person?.toLowerCase() ?? null) === p)) })) }
+        : {}),
       received: Object.fromEntries(Object.entries(received).map(([k, list]) => [k, byPayer(list)])),
       received_total_cents: receivedTotal,
       received_total_display: display(receivedTotal),

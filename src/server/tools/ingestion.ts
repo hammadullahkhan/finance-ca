@@ -17,19 +17,12 @@ export const ingestStatementTool = defineTool({
   name: 'ingest_statement',
   writes: true,
   description:
-    'Parses one statement file from the statements directory and stores its transactions. Idempotent: the same file ' +
-    'twice is a no-op (status "already_ingested"). Returns counts, the statement period, opening/closing balances and ' +
-    '`balance_reconciles` — whether opening + sum of transactions equals closing. When it is false the parsed totals ' +
-    'are untrustworthy. status "needs_bank" means the format could not be identified confidently: call again with ' +
-    '`bank` and `format`. status "period_overlap" means the file covers dates already stored in that account and nothing ' +
-    'was written: `replace_batch_id` replaces that batch if the file is the same account; if it is a different account ' +
-    '(its export carries no account number), a new `account_id` stores it separately. status "matches_other_account" ' +
-    'means most rows are already stored in another account (the same account in another format) and nothing was ' +
-    'written; `allow_matching_account` stores it only if the user confirms it is a different account. status ' +
-    '"account_unclear" means an account entered by hand may be the one this file belongs to and nothing was written: ' +
-    'call again with `account_id`. Warnings include ' +
-    '`balance_break` (balances do not continue from a neighbouring statement: rows missing between them) and ' +
-    '`day_first_dates` / `date_order_assumed` (how slash dates were read).',
+    'Parses one statement file from the statements directory and stores its transactions. The same file twice is a no-op ' +
+    '(already_ingested). balance_reconciles says whether opening + transactions = closing; when it is false the totals are ' +
+    'untrustworthy. Any other status than ok wrote nothing, and its message says what to pass next: needs_bank (bank and ' +
+    'format), period_overlap (replace_batch_id to replace the stored batch if it is the same account, or a new account_id ' +
+    'if it is another whose export carries no number), matches_other_account (allow_matching_account, only once the user ' +
+    'confirms it is a different account), account_unclear (account_id).',
   inputSchema: {
     path: z
       .string()
@@ -66,10 +59,9 @@ export const ingestStatementTool = defineTool({
 export const getIngestReportTool = defineTool({
   name: 'get_ingest_report',
   description:
-    'Returns full detail for one past ingest batch: source file, parser and version, period, balances, whether it ' +
-    'reconciled, every warning, and the rows that failed to parse with their raw line. A failed line that looks like ' +
-    'a sensitive (health) purchase has its text withheld (redacted: true) unless include_sensitive_detail is true; ' +
-    'with the redact_merchants setting on, every failed line\'s text is withheld. Line numbers and reasons are always shown.',
+    'Returns full detail for one ingested file: source, parser, period, balances, every warning, and the rows that could ' +
+    'not be read with their raw line (withheld, redacted: true, when it looks like a health purchase, unless ' +
+    'include_sensitive_detail is true).',
   inputSchema: { batch_id: idInput, ...sensitiveInput },
   handler: (ctx, args) => {
     const b = getBatch(ctx.db, args.batch_id);
@@ -137,12 +129,10 @@ function walk(dir: string, depth = 0, out: string[] = []): string[] {
 export const listPendingStatementsTool = defineTool({
   name: 'list_pending_statements',
   description:
-    'Lists files in the inbox directory that have not been ingested yet (compared by content hash, not name), with ' +
-    'the bank and format detection thinks each one is and how confident it is. A file too large to be a statement is ' +
-    'listed with too_large: true and not read. Only statement file types (csv, ofx, qfx, qbo, pdf, txt) are read; other ' +
-    'files, such as screenshots, are only named in other_files (at most 20; other_files_count has them all): figures the user ' +
-    'shows in the conversation instead (a screenshot of balances, a pay stub) are stored with upsert_account_facts or record_income_slip. inbox_problem, when not null, says why the folder cannot be relied on (it does ' +
-    'not exist, for one). A file that could not be opened is listed with unreadable: true. At most `limit` are listed; truncated: true means pending_total is larger.',
+    'Lists files in the inbox that have not been ingested yet (compared by content, not name), with the bank and format ' +
+    'each looks like. inbox_problem, when not null, says why an empty list may be wrong. other_files names files of other ' +
+    'types, which are never read: figures shown in the conversation instead (a screenshot of balances, a pay stub) are ' +
+    'stored with upsert_account_facts or record_income_slip.',
   inputSchema: {
     limit: z.number().int().min(1).max(1000).default(100), // not-a-figure: files listed per call
   },

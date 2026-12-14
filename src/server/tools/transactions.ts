@@ -58,14 +58,12 @@ function decodeCursor(text: string, order: 'date' | 'amount'): Cursor {
 export const queryTransactionsTool = defineTool({
   name: 'query_transactions',
   description:
-    'Returns individual transactions matching filters, newest first by default, at most limit per page: when truncated, ' +
-    'pass next_cursor as cursor for the next page. Amounts are integer cents; money out is ' +
-    'negative. For totals, get_spending_summary is cheaper and keeps individual transactions out of the conversation. ' +
-    '`truncated: true` means more rows matched than were returned, so the list must not be summed as if complete. ' +
-    'Rows in sensitive categories come back with merchant and description set to null unless include_sensitive_detail is true, ' +
-    'and merchant_contains does not search them: `rows_not_searched.count` says how many rows in the other filters it skipped, ' +
-    'so 0 matches with rows_not_searched is not "no such purchases". A row carries is_transfer, transfer_pair_id, is_recurring, ' +
-    'redacted, posted_date (when not the same day) and user_rule_id (the set_category_rule that filed it) only when they apply.',
+    'Returns individual transactions, newest first, at most limit per page. `truncated: true` means more matched ' +
+    '(next_cursor fetches them), so the list must not be summed as if complete; for totals get_spending_summary is cheaper. ' +
+    'Health rows have merchant and description null unless include_sensitive_detail is true, and merchant_contains does not ' +
+    'search them: rows_not_searched counts them, so 0 matches with it is not "no such purchases". is_transfer, ' +
+    'transfer_pair_id, is_recurring, redacted, posted_date (when another day) and user_rule_id (the set_category_rule that ' +
+    'filed the row) appear only when they apply.',
   inputSchema: {
     ...rangeInput,
     account_ids: idListInput.optional().describe('Omit for all accounts.'),
@@ -214,15 +212,11 @@ const GROUP_BY = ['month', 'category', 'merchant', 'account', 'month_category'] 
 export const getSpendingSummaryTool = defineTool({
   name: 'get_spending_summary',
   description:
-    'Returns pre-aggregated totals grouped by month, category, merchant, account, or month and category. Defaults to ' +
-    'money out (negative totals) and excludes transfers, reporting their total in transfers_excluded; its ' +
-    'other_side_not_stored is the part with no matching row in another stored account (e-transfers to people, loans, ' +
-    'accounts not added), so it may be spending no category shows. A money-out total is before refunds: refunds_not_counted ' +
-    'is the money in that gave back spending in the same range and filters (direction both nets it). ' +
-    'A non-null coverage_warning means a statement in the range did not reconcile and the totals may be wrong. ' +
-    'Sensitive (health) categories are reported under their parent category unless include_sensitive_detail is true. ' +
-    'At most `limit` rows (default 200, merchants 75), the largest totals (month groupings stay in month order); the rest are summed in `other`, so ' +
-    'grand_total covers everything. `truncated: true` means `other` holds groups not listed.',
+    'Returns totals grouped by month, category, merchant, account, or month and category. By default money out only ' +
+    '(negative), before refunds (refunds_not_counted; direction both nets them) and without transfers (transfers_excluded; ' +
+    'its other_side_not_stored part, such as e-transfers to people, may be spending no category shows). Health categories ' +
+    'are one row under their parent unless include_sensitive_detail is true. At most `limit` rows (default 200, merchants ' +
+    '75), the largest totals; `other` sums the rest, so grand_total covers everything.',
   inputSchema: {
     ...rangeInput,
     group_by: z.enum(GROUP_BY),

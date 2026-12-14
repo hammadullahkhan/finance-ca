@@ -164,12 +164,12 @@ const summaryOf = (p: Projection, terms: MortgageTerms, today: string): Record<s
 export const getMortgageSummaryTool = defineTool({
   name: 'get_mortgage_summary',
   description:
-    'Returns the stored mortgage terms (entered with upsert_account_facts), the latest balance on file and its date, ' +
-    'scheduled_balance_today_cents (that balance after the payments scheduled since, assuming each was made), the payment, how the next one splits into interest and principal, and what the current payment implies if nothing changes: payoff date and, counted from today, months remaining and interest still to pay to the ' +
-    'end of the term and in total, and the annual prepayment privilege in cents. Missing terms are listed in ' +
-    'requires_user_input. Canadian fixed-rate mortgages compound semi-annually; that is the default. account_id may also name a ' +
-    'loan (car, personal): its balance can be worked out from the payment, rate, length and start date when nothing else is known; or a line of credit, such as a HELOC: ' +
-    'with no payment_cents on file its payment is the interest alone.',
+    'Returns a mortgage\'s stored terms and latest balance, scheduled_balance_today_cents (that balance less the payments ' +
+    'scheduled since, assuming each was made), how the next payment splits into interest and principal, and what the ' +
+    'payment implies if nothing changes, counted from today: payoff date, months left, interest left to the end of the term ' +
+    'and in total; and the annual prepayment privilege. Missing terms are in requires_user_input. account_id may also name ' +
+    'a loan (its balance can be worked out from payment, rate, length and start date) or a line of credit such as a HELOC ' +
+    '(with no payment_cents on file, its payment is the interest alone).',
   inputSchema: { account_id: idInput.optional().describe('Needed for a loan or a line of credit, or when there is more than one mortgage.') },
   handler: (ctx, a) => {
     const m = loadMortgage(ctx, a.account_id);
@@ -218,14 +218,13 @@ const MAX_FULL_ROWS = 520; // not-a-figure: row cap
 export const projectMortgageTool = defineTool({
   name: 'project_mortgage',
   description:
-    'Deterministic amortization of the stored mortgage, or of the loan or line of credit account_id names: a baseline and a scenario side by side. The scenario may add ' +
-    'extra_monthly_cents (spread over each payment after today), another regular payment (payment_cents), a lump sum on a date, and a rate at renewal (the caller supplies ' +
-    'the rate; the server never predicts one). At renewal both baseline and scenario re-amortize over the baseline ' +
-    'remaining amortization; amortization_months_at_renewal gives the scenario a fresh one instead. Returns balance at term end, payoff date and, counted from today, months to payoff, payments left and interest to term end and in total; months ' +
-    'saved and interest saved vs baseline, whether the lump sum exceeds the annual prepayment privilege, and a ' +
-    'schedule from the balance on file (yearly by default; full per-payment on request, at most 520 rows each). Amounts owed are positive in this tool’s ' +
-    'schedule. lump_sum_applied_cents says how much of the lump sum applied (0 if dated after payoff). Under ' +
-    'negative_amortization total interest is null: the loan never ends.',
+    'Amortization of the stored mortgage, or of the loan or line of credit account_id names: a baseline and a scenario side ' +
+    'by side. The scenario may change the payment, add a monthly extra or a lump sum, or renew at a rate the caller gives ' +
+    '(the server never predicts one). At renewal both re-amortize over what is left of the baseline, unless ' +
+    'amortization_months_at_renewal gives the scenario a fresh length. Returns for each, counted from today: payoff date, ' +
+    'payments and months left, interest to term end and in total, balance at term end, payment after renewal; then months ' +
+    'and interest saved, and whether the lump sum exceeds the annual prepayment privilege. Amounts owed are positive here. ' +
+    'negative_amortization: the payment does not cover the interest, so the loan never ends and its totals are null.',
   inputSchema: {
     account_id: idInput.optional(),
     extra_monthly_cents: centsInput.optional(),

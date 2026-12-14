@@ -757,7 +757,18 @@ All tools in this section read from the **versioned rules data** described in
 doc 05 and return the limit year they used, so stale data is visible.
 
 ### `get_registered_room`
-**Input:** `account_type` ∈ `rrsp`|`tfsa`|`fhsa`, `tax_year`
+**Input:** `account_type` ∈ `rrsp`|`tfsa`|`fhsa`, `tax_year`, `person?`
+
+Room belongs to a person, not to an account. One person's plans of a kind share
+one CRA figure (the newest). When two people's are on file, each account carries a
+`person` fact (a label: "me", "spouse") and the call must give `person`: without
+it the call is refused, naming the accounts. Only that person's figure and
+contributions count. A "TFSA contribution" line on a chequing account is the
+person's whose account it is; from an account with no `person` it is not
+subtracted but totalled in `contributions_of_unknown_person_cents`, with a note.
+Two CRA figures with no `person` on either account give no room at all
+(`requires_user_input` asks whose they are): picking one would be a guess. A
+spousal RRSP uses the contributor's room, so its `person` is the contributor.
 
 **Returns:**
 ```json
@@ -880,7 +891,8 @@ One calendar year of income and tax, from recorded slips and stored statements.
 refused), `include_sensitive_detail?`
 
 **Returns:**
-- `slips` and `slip_totals` (`null` when none is recorded): gross employment
+- `slips` and `slip_totals` (`null` when none is recorded; with two people's
+  slips also `slip_totals_by_person`, which is what `estimate_tax` needs): gross employment
   income, income tax, CPP (both parts), EI and PPIP deducted, and what is left.
 - `received`: deposits by kind — `pay` (after deductions), `benefits`,
   `other_income`, `interest`, `income_of_no_stated_type` (filed under the parent
@@ -909,7 +921,8 @@ Sales tax is not on a bank statement and is not reported.
 The figures of one T4, or the year-to-date figures of one pay stub. A bank
 statement shows pay after deductions, so these can only come from the user.
 
-**Input:** `tax_year`, `payer` (a label), `kind` ∈ `t4`|`pay_stub`,
+**Input:** `tax_year`, `payer` (a label), `person?` (a label, in a household with
+two earners), `kind` ∈ `t4`|`pay_stub`,
 `as_of_date` (pay stub only, required: the pay date), `employment_income_cents`
 (box 14), `income_tax_deducted_cents` (box 22), `cpp_cents?` (16, or QPP 17),
 `cpp2_cents?` (16A, or 17A), `ei_cents?` (18), `ppip_cents?` (55). Box numbers
@@ -917,12 +930,14 @@ are from CRA guide RC4120 (retrieved 2026-12-12). Box 22 leaves out Quebec
 provincial tax, which is on the RL-1 slip and is not covered.
 
 **Returns:** `recorded` and `replaced` (the earlier figures, or `null`).
-One record per payer and tax year, case ignored. A T4 replaces a pay stub; a pay
+One record per payer, tax year and person, case ignored. When the same payer is
+also recorded with no person, or for one while this has none,
+`same_payer_also_recorded` lists it: the same slip twice would count twice. A T4 replaces a pay stub; a pay
 stub is refused over a T4 or a later pay stub. Deductions above the income are
 refused. A long number in `payer` is masked; there is no field for a SIN.
 
 ### `remove_income_slip`
-**Input:** `tax_year`, `payer`
+**Input:** `tax_year`, `payer`, `person?`
 **Returns:** `removed` (the figures, or `null`) and `remaining_payers`.
 
 ### `upsert_account_facts`

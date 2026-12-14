@@ -19,12 +19,13 @@ const includeTransfersInput = {
 export const getRecurringChargesTool = defineTool({
   name: 'get_recurring_charges',
   description:
-    'Returns recurring charges (subscriptions, bills) detected from same-merchant, regular-interval money-out ' +
-    'transactions of similar amounts, or of varying amounts when the dates alone are regular (amount_varies, as for electricity): cadence (weekly/biweekly/semi_monthly/monthly/bimonthly/quarterly/semi_annual/annual), occurrences, typical amount (from the ' +
-    'latest price; the median when it varies), amount_changes over time, first/last seen, annualized cost (typical, or the average when it varies, × occurrences per year; null once the charge appears to have ended), and ' +
-    'appears_active — false when the next charge is more than 1.5 cadences overdue relative to the last date the ' +
-    'account has data for; later_charges then counts charges the same merchant made since, outside the pattern (an instalment bill at a new price), so it has not stopped charging. amount_changes, later_charges and redacted are left out when there is nothing to say. The lookback window ends at the latest transaction on file, not today. cadences_outside_window ' +
-    'lists the intervals it is too short to show: a yearly charge needs lookback_months above 24, or above 12 with min_occurrences 2.',
+    'Returns recurring charges (subscriptions, bills): the same merchant at regular intervals, with similar amounts, or ' +
+    'varying ones when the dates alone are regular (amount_varies). typical_amount is the latest price, or the median when ' +
+    'it varies; amount_changes lists price changes. appears_active is false when the next charge is more than 1.5 intervals ' +
+    'overdue at the end of the account\'s data: annualized cost is then null, and later_charges counts what the merchant ' +
+    'charged since outside the pattern, so it has not stopped charging. Fields with nothing to say are left out. The ' +
+    'lookback window ends at the latest transaction on file, not today; cadences_outside_window lists the intervals it is ' +
+    'too short to show (a yearly charge needs lookback_months above 24, or above 12 with min_occurrences 2).',
   inputSchema: {
     lookback_months: z.number().int().min(1).max(120).default(12),
     min_occurrences: z.number().int().min(2).max(100).default(3),
@@ -69,12 +70,11 @@ export const getRecurringChargesTool = defineTool({
 export const getCashFlowTool = defineTool({
   name: 'get_cash_flow',
   description:
-    'Returns money in, refunds, money out and net per period (month, quarter or year), plus savings_rate = net / inflow as a ' +
-    'ratio (null when there was no inflow). refunds_cents is money in that gives back money spent (store and tax refunds, ' +
-    'card rewards): part of net, not of inflow. inflow_without_category_cents is the part of the total inflow with no category, ' +
-    'which may be income or someone paying you back. Transfers between your own accounts are excluded by default, so paying ' +
-    'the card from chequing is neither inflow nor outflow; transfers_excluded gives their total, and in ' +
-    'other_side_not_stored the part with no matching row in another stored account.',
+    'Returns money in, refunds, money out and net per month, quarter or year, and savings_rate = net / inflow. ' +
+    'refunds_cents (store and tax refunds, card rewards) is part of net, not of inflow. inflow_without_category_cents may ' +
+    'be income or someone paying the user back. Transfers between own accounts, card payments included, are left out; ' +
+    'transfers_excluded gives their total, and in other_side_not_stored the part with no matching row in another stored ' +
+    'account.',
   inputSchema: {
     ...rangeInput,
     granularity: z.enum(['month', 'quarter', 'year']).default('month'),
@@ -149,14 +149,11 @@ const offFile = (ctx: AppContext, to: string | undefined): OffFileMovement[] => 
 export const getCoverageGapsTool = defineTool({
   name: 'get_coverage_gaps',
   description:
-    'Returns, per account, the months with no ingested statement, and uncovered_days: stretches of more than a week with none, ' +
-    'in months a statement does touch (a card cycle that ends mid-month). Without from/to, only gaps between an account’s ' +
-    'first and last statement count; with them, months in that range outside the ingested statements are reported too. ' +
-    'A total over a range with missing months covers less than the range. balance_breaks lists consecutive statements ' +
-    'of one account whose balances do not chain (the later opening balance differs from the earlier closing balance): ' +
-    'transactions between them are missing, or one file is another account. accounts_not_on_file lists card payments, ' +
-    'transfers, investments, loan and mortgage payments of the last 12 months whose other side is not stored: that ' +
-    'account’s purchases and balance are in no total.',
+    'Returns what is missing from the records. gaps: months with no statement, per account, and uncovered_days, stretches ' +
+    'of more than a week with none in a month partly covered. Without from/to, only gaps between an account\'s first and ' +
+    'last statement count. balance_breaks: consecutive statements whose balances do not chain, so rows between them are ' +
+    'missing or one file is another account\'s. accounts_not_on_file: payments and transfers of the last 12 months whose ' +
+    'other side is not stored; that account\'s purchases and balance are in no total.',
   inputSchema: {
     ...rangeInput,
     account_ids: idListInput.optional(),
@@ -198,13 +195,11 @@ export const getBalanceHistoryTool = defineTool({
 export const findAnomaliesTool = defineTool({
   name: 'find_anomalies',
   description:
-    'Returns money-out transactions in the range that are statistically unusual against your own history, each with ' +
-    'the statistic that tripped: amount_outlier_for_category (robust z-score of the amount within its category, with ' +
-    'the category median), new_merchant_large_amount (first charge at a merchant above a high percentile of past ' +
-    'charges), possible_duplicate_charge (same account, merchant and amount within a day), recurring_amount_jump (a ' +
-    'recurring charge whose price rose). sensitivity high flags more, low flags fewer. Purely statistical: a flag is ' +
-    'not a finding of error. z_score, category_median_cents and redacted appear only where they apply. At most `limit` are returned, newest first; `truncated: true` means more were flagged ' +
-    '(`total_flagged`): narrow the range rather than treat the list as complete.',
+    'Returns money-out transactions in the range that are statistically unusual against the user\'s own history, newest ' +
+    'first, each with its reason: amount_outlier_for_category (z-score within its category), new_merchant_large_amount ' +
+    '(first charge there, above a high percentile of earlier charges), possible_duplicate_charge (same account, merchant ' +
+    'and amount within a day), recurring_amount_jump (a recurring price rose). A flag is not a finding of error. ' +
+    '`truncated: true` means more were flagged (total_flagged): narrow the range.',
   inputSchema: {
     from: rangeInput.from.unwrap().describe('First date, inclusive (YYYY-MM-DD).'),
     to: rangeInput.to.unwrap().describe('Last date, inclusive (YYYY-MM-DD).'),

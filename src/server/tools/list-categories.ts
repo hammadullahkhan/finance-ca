@@ -5,11 +5,9 @@ import { redactor, sensitiveInput, whenSet } from './shared.js';
 export const listCategoriesTool = defineTool({
   name: 'list_categories',
   description:
-    'Returns the two-level spending category tree with the number of transactions in each category. ' +
-    'Flags, present only when true, show which categories count as transfers between your own accounts (excluded from spending), ' +
-    'which are discretionary, and which are sensitive (merchant names redacted in other tools by default). user_rules_count is ' +
-    'the number of rules added with set_category_rule; include_rules lists them with the rule_id remove_category_rule takes. ' +
-    'A rule for a sensitive category shows its pattern only with include_sensitive_detail.',
+    'Returns the two-level category tree with transaction counts. Flags, present only when true: is_transfer (between own ' +
+    'accounts, out of spending), is_discretionary, is_sensitive (merchants hidden by default). user_rules_count counts the ' +
+    'rules added with set_category_rule; include_rules lists them with their rule_id.',
   inputSchema: { include_rules: z.boolean().default(false).describe('Also list the rules you added (user_rules).'), ...sensitiveInput },
   handler: (ctx, a) => {
     const rows = ctx.db

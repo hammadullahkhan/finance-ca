@@ -62,13 +62,11 @@ export const removeStoredDataTool = defineTool({
   name: 'remove_stored_data',
   writes: true,
   description:
-    'Removes one ingested statement (batch_id) or one whole account (account_id) from the database: a file that ' +
-    'belongs to someone else or went into the wrong account, or an account entered by mistake. Give exactly one. ' +
-    'dry_run (default true) only returns what would be removed. Removing a statement removes its transactions and ' +
-    'balances, except transactions another stored statement of the account also holds (transactions_kept); removing an ' +
-    'account also removes its stated balances, facts and beneficiaries, which no file can restore. Statement files on ' +
-    'disk are never touched: a removed one is listed as pending again and can be re-ingested. An account that was ' +
-    'closed or paid off is not a mistake: set its closed_date fact instead, which keeps its history.',
+    'Removes one ingested statement (batch_id) or one whole account (account_id): a file that is someone else\'s or went ' +
+    'into the wrong account, or an account entered by mistake. Give exactly one. dry_run (default true) only returns what ' +
+    'would go. Removing an account also removes its stated balances, facts and beneficiaries, which no file can restore. ' +
+    'Files on disk are never touched and can be ingested again. An account closed or paid off is not a mistake: set its ' +
+    'closed_date fact instead, which keeps its history.',
   inputSchema: {
     batch_id: idInput.optional().describe('The statement to remove (from ingest_statement or a coverage_warning).'),
     account_id: idInput.optional().describe('The account to remove, with everything stored for it.'),

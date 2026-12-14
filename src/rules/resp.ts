@@ -220,7 +220,14 @@ export function computeResp(db: DB, rules: RulesRegistry, year: number, today: s
       const sole = b.account_id !== null && byAccount.get(b.account_id)?.length === 1;
       // Contributions seen on a family plan cannot be assigned to one child; only a single-beneficiary plan's are.
       const contributions = sole ? flows.filter((f) => f.type === 'contribution' && (f.account_id === b.account_id || (f.via === 'description' && byAccount.size === 1))) : [];
-      return beneficiaryStatus(b, rules, year, { contributions }, income(b.account_id));
+      const status = beneficiaryStatus(b, rules, year, { contributions }, income(b.account_id));
+      const twins = all.filter((o) => o.beneficiary_id !== b.beneficiary_id && o.birth_year === b.birth_year && o.label.trim().toLowerCase() === b.label.trim().toLowerCase());
+      if (twins.length > 0) {
+        status.notes.unshift(
+          `The same label and birth year are also on ${twins.map((o) => o.account_id ?? 'another plan').join(', ')}. If it is one child, CESG and the lifetime contribution limit are shared by all of the child’s plans, and each plan is worked out alone here: the grant room, the contribution for the maximum grant and the lifetime room are too high by what the other plan has used.`,
+        );
+      }
+      return status;
     });
 
   const families = [...byAccount.entries()]

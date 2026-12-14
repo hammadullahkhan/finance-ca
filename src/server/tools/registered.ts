@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { rulesMeta } from '../../rules/loader.js';
-import { computeRoom } from '../../rules/registered.js';
+import { computeRoom, RoomScopeError } from '../../rules/registered.js';
 import { computeResp } from '../../rules/resp.js';
-import { defineTool } from '../tool.js';
+import { defineTool, ToolError } from '../tool.js';
 import { coverageWarning, display, idInput, lastClosedMonthEnd } from './shared.js';
 import { localDate } from '../../ingest/dates.js';
 
@@ -27,22 +27,28 @@ const ROOM_NOTE =
 export const getRegisteredRoomTool = defineTool({
   name: 'get_registered_room',
   description:
-    'Returns RRSP, TFSA or FHSA contribution room arithmetic for a tax year: the annual limit from the versioned rules ' +
-    'data, contributions and withdrawals the server can see, and room remaining computed forward from the CRA figure ' +
-    'stored with upsert_account_facts (cra_reported_room_cents). Without that figure the room fields are null and ' +
-    'requires_user_input lists it. TFSA withdrawals come back on January 1 of the next year (recontribution). RRSP ' +
-    'contributions early in a year carry attributable_to_years. Every response states the rules data version and ' +
-    'status; a status other than verified means the limits are unconfirmed. A non-null coverage_warning means a ' +
-    'statement did not reconcile or a month is missing, so a contribution may be unseen and room may read too high.',
+    'Returns one person\'s RRSP, TFSA or FHSA room for a tax year: the annual limit from the rules data, the contributions ' +
+    'and withdrawals the server can see, and room remaining, computed forward from the CRA figure stored as ' +
+    'cra_reported_room_cents; without it room is null and requires_user_input says so. TFSA withdrawals come back on ' +
+    'January 1 of the next year. A rules_data_status other than verified means the limits are unconfirmed. With a ' +
+    'coverage_warning a contribution may be unseen, and room may read too high.',
   inputSchema: {
     account_type: z.enum(['rrsp', 'tfsa', 'fhsa']),
     tax_year: taxYearInput,
+    person: z.string().trim().min(1).max(100).optional().describe('Whose room, when the plans of two people are on file: the label in their person fact.'), // not-a-figure: character count
   },
   handler: (ctx, a) => {
     const year = a.tax_year ?? thisYear(ctx.clock);
-    const r = computeRoom(ctx.db, ctx.rules, a.account_type, year, localDate(ctx.clock()));
+    let r: ReturnType<typeof computeRoom>;
+    try {
+      r = computeRoom(ctx.db, ctx.rules, a.account_type, year, localDate(ctx.clock()), a.person);
+    } catch (err) {
+      if (err instanceof RoomScopeError) throw new ToolError(err.message);
+      throw err;
+    }
     return {
       account_type: a.account_type,
+      ...(a.person === undefined ? {} : { person: a.person }),
       tax_year: year,
       ...rulesMeta(ctx.rules, year),
       ...r,
@@ -56,12 +62,11 @@ export const getRegisteredRoomTool = defineTool({
 export const getRespStatusTool = defineTool({
   name: 'get_resp_status',
   description:
-    'Returns, per RESP beneficiary: contributions to date, lifetime contribution room, CESG received and lifetime ' +
-    'remaining, this year’s grant room including carry-forward, catch-up years available, years of eligibility left, ' +
-    'and contribution_for_max_grant_this_year_cents — the contribution that would attract the most basic CESG this ' +
-    'year (a calculation, not a recommendation). Beneficiaries and their statement figures come from ' +
-    'upsert_account_facts. Family-plan contributions the server sees but cannot assign to a beneficiary are reported ' +
-    'separately, never split. Rules data version and status are included.',
+    'Returns, per RESP beneficiary: contributions, lifetime contribution room, CESG received and remaining, this year\'s ' +
+    'grant room with carry-forward, years of eligibility left, and contribution_for_max_grant_this_year_cents, the ' +
+    'contribution that would attract the most basic CESG this year (a calculation, not a recommendation). Figures come from ' +
+    'upsert_account_facts. Contributions seen but not assignable to one child of a family plan are reported apart, never ' +
+    'split.',
   inputSchema: {
     beneficiary_id: idInput.optional(),
     tax_year: taxYearInput,

@@ -27,9 +27,9 @@ function statements(db: DB, accountId: string): Record<string, unknown>[] {
 export const listAccountsTool = defineTool({
   name: 'list_accounts',
   description:
-    'Returns every known account with its institution, kind, last-4 mask, latest statement balance and date, how many ' +
-    'statements have been ingested, the date range they cover, whether any of them failed to reconcile, opening and ' +
-    'closing dates if known, optionally each statement with its batch_id, and the facts stored with upsert_account_facts (rates, terms, room) with their as-of dates.',
+    'Returns every account with its kind, last 4 digits, latest balance and date, the dates its statements cover, whether ' +
+    'any failed to reconcile, and the facts stored with upsert_account_facts. include_statements adds each statement with ' +
+    'its batch_id.',
   inputSchema: {
     include_statements: z.boolean().default(false).describe('List each ingested statement of every account: batch_id, file, period, transactions stored.'),
   },

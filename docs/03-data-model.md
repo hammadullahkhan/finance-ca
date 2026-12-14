@@ -138,7 +138,7 @@ CREATE TABLE resp_beneficiaries (
 
 -- ─── T4 and pay stub figures (migration 7) ──────────────────────────────────
 CREATE TABLE income_slips (
-  slip_id                    TEXT PRIMARY KEY,   -- hash of tax_year + payer, case ignored
+  slip_id                    TEXT PRIMARY KEY,   -- hash of tax_year + payer (+ person), case ignored
   tax_year                   INTEGER NOT NULL,
   payer                      TEXT NOT NULL,      -- an employer label; no SIN, no employee number
   kind                       TEXT NOT NULL,      -- 't4' | 'pay_stub'
@@ -149,7 +149,8 @@ CREATE TABLE income_slips (
   cpp2_cents                 INTEGER NOT NULL,
   ei_cents                   INTEGER NOT NULL,
   ppip_cents                 INTEGER NOT NULL,
-  updated_at                 TEXT NOT NULL
+  updated_at                 TEXT NOT NULL,
+  person                     TEXT                -- a label ("me", "spouse") in a household with two earners (migration 12)
 );
 
 -- ─── Recurring charge clusters (materialized by detector) ───────────────────

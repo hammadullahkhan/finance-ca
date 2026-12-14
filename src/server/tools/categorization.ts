@@ -53,14 +53,13 @@ export const setCategoryRuleTool = defineTool({
   name: 'set_category_rule',
   writes: true,
   description:
-    'Adds a categorization rule. User rules take precedence over the built-in defaults. match_type: merchant_exact ' +
-    '(equals the normalized merchant), merchant_contains (substring of the merchant), or description_regex (regular ' +
-    'expression on the raw bank description, case-insensitive; no backreferences or lookaround, since patterns run in ' +
-    'linear time), or transaction_id (one transaction, by its id from query_transactions: an unusual purchase at a ' +
-    'shop, or one e-transfer that was rent), which wins over every other rule. The category must exist unless create_category is ' +
-    'true. With apply_to_existing (default), every stored transaction is re-categorized and the number changed is ' +
-    'returned with a preview. A rule with the same match_type and pattern replaces the earlier one. Assigning a transfer category (Transfers, Credit Card Payment, Investments) also marks ' +
-    'the transactions as transfers, which removes them from spending totals; any other category puts them back.',
+    'Adds a categorization rule, which wins over the built-in ones; one with the same match_type and pattern replaces the ' +
+    'earlier. match_type: merchant_exact, merchant_contains, description_regex (on the raw bank description, ' +
+    'case-insensitive, no lookaround or backreferences), or transaction_id (one transaction, by its id from ' +
+    'query_transactions, such as an e-transfer that was rent), which wins over all others. The category must exist unless ' +
+    'create_category is true. With apply_to_existing (default), stored transactions are re-categorized and a preview ' +
+    'returned. A transfer category (Transfers, Credit Card Payment, Investments) takes the rows out of spending totals; any ' +
+    'other puts them back.',
   inputSchema: {
     match_type: z.enum(['merchant_exact', 'merchant_contains', 'description_regex', 'transaction_id']),
     pattern: textInput.describe('The merchant, text, regular expression or transaction id to match, by match_type.'),
@@ -174,9 +173,9 @@ export const removeCategoryRuleTool = defineTool({
   name: 'remove_category_rule',
   writes: true,
   description:
-    'Removes a rule added with set_category_rule (list_categories with include_rules lists them with their rule_id). With ' +
-    'apply_to_existing (default), every stored transaction is re-categorized without it and the number changed is ' +
-    'returned with a preview. A category you made that nothing uses any more is removed too. Built-in default rules cannot be removed; a user rule overrides them.',
+    'Removes a rule added with set_category_rule (rule_id from list_categories with include_rules) and re-categorizes ' +
+    'without it. A category the user made that nothing uses any more goes too. Built-in rules cannot be removed; a user ' +
+    'rule overrides them.',
   inputSchema: {
     rule_id: idInput,
     apply_to_existing: z.boolean().default(true),
@@ -274,9 +273,8 @@ export const recategorizeTool = defineTool({
 export const getUncategorizedTool = defineTool({
   name: 'get_uncategorized',
   description:
-    'Returns transactions with no category, grouped by normalized merchant (largest groups first) with counts, ' +
-    'totals, date range and up to three sample bank descriptions per group — enough to propose rules in bulk with ' +
-    'set_category_rule. With the redact_merchants setting on, merchant and samples are withheld (redacted: true).',
+    'Returns transactions with no category, grouped by merchant, largest groups first, with counts, totals, dates and up to ' +
+    'three sample bank descriptions each: enough to write rules in bulk with set_category_rule.',
   inputSchema: {
     limit: z.number().int().min(1).max(500).default(50).describe('Maximum number of merchant groups.'),
   },

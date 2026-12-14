@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { encodeFact, FactError, FACT_KEYS } from '../../facts/keys.js';
+import { encodeFact, FactError, factGuide, FACT_KEYS } from '../../facts/keys.js';
 import { getFacts, listBeneficiaries } from '../../facts/repository.js';
 import { sha256 } from '../../ingest/natural-key.js';
 import { ensureAccount, getAccount } from '../../store/repositories/accounts.js';
@@ -82,14 +82,11 @@ export const upsertAccountFactsTool = defineTool({
   name: 'upsert_account_facts',
   writes: true,
   description:
-    'Stores facts no statement contains: CRA-reported contribution room, mortgage terms, RESP beneficiaries (a label ' +
-    'and birth year only), account nickname. Each fact is stored with its source and as_of_date (default today) so ' +
-    'its age is always reported. A null value deletes a fact. Accounts with no statements (RRSP, TFSA, RESP, FHSA, ' +
-    'mortgage, loan) are created with create_account, which also turns a chequing account into savings or back (their exports look alike); a car, personal or student loan has kind loan. Known fact keys: ' +
-    Object.entries(FACT_KEYS)
-      .map(([k, s]) => `${k} (${s.type}${s.kinds ? `; ${s.kinds.join('/')}` : ''})`)
-      .join(', ') +
-    '. Returns the stored record and fields_updated.',
+    'Stores facts no statement contains: CRA-reported room, mortgage and loan terms, RESP beneficiaries, a nickname. ' +
+    'create_account makes an account that has no statements (rrsp, tfsa, resp, fhsa, mortgage, loan...), or turns an imported ' +
+    'chequing account into savings or back (their exports look alike). null deletes a fact. Facts by kind of account: ' +
+    factGuide() +
+    '.',
   inputSchema: {
     account_id: z.string().max(100).regex(/^[a-z0-9][a-z0-9-]*$/, 'lowercase letters, digits and dashes'),
     create_account: z

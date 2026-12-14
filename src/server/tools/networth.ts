@@ -35,11 +35,11 @@ function leftOutWarning(base: CoverageWarning | null, leftOut: readonly { accoun
 export const getNetWorthTool = defineTool({
   name: 'get_net_worth',
   description:
-    'Returns assets and liabilities by account from the latest balance on or before as_of (statement closing ' +
-    'balances and balances stated with upsert_account_facts), plus property values on file, and the total. ' +
-    'Accounts closed by as_of, with no balance, or with none recent enough (62 days before as_of for chequing, savings, cards and lines of credit; 400 for mortgages, loans, investments and other accounts), are listed in excluded_accounts and left ' +
-    'out of the total; coverage_warning then says whose balance is missing and, for money owed, that the total is too high. accounts_not_on_file lists loan, mortgage and card payments, ' +
-    'transfers and investments of the last 12 months whose other side is not stored, so its balance is not in the total.',
+    'Returns assets and liabilities by account from the latest balance on or before as_of, property values on file, and the ' +
+    'total. Accounts closed, with no balance, or with none recent enough (62 days for chequing, savings, cards and lines of ' +
+    'credit, 400 for the rest) are in excluded_accounts and not in the total; coverage_warning says when money owed is ' +
+    'among them. accounts_not_on_file lists payments and transfers of the last 12 months to accounts not stored, whose ' +
+    'balance is not in the total.',
   inputSchema: { as_of: isoDateSchema.optional().describe('Defaults to today.') },
   handler: (ctx, a) => {
     const today = localDate(ctx.clock());

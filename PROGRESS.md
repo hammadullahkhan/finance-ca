@@ -195,6 +195,8 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.128 Category corrections (`test/category-corrections.test.ts`): a misspelt category could never be removed, a re-filed merchant left its old rule behind, and no category could be renamed (`recategorize.rename_category`, no new tool)
 - [x] 5.129 MCP `instructions` sent on connecting (`src/server/instructions.ts`, `test/instructions.test.ts`): the conventions the model had to pick up from 29 descriptions
 - [x] 5.130 Accounts opened twice (`test/ofx-bank-unnamed.test.ts`, OFX parser version 3), found by importing an invented HELOC file: an account with an id of its own got only its first file, the next opened another; an OFX file naming no bank ignored `bank` and did not ask about an account typed in
+- [x] 5.131 Tool list measured as a client receives it: 46 → 40 KB a chat (descriptions 21 → 15 KB; ceiling in `test/tool-list-size.test.ts`); the fact guide in `upsert_account_facts` is generated from `FACT_KEYS` and now gives enum values and signs
+- [x] 5.132 A household of two (`test/two-people.test.ts`, migration 12 `income_slips.person`): room was worked out from the newest CRA figure of either person less both people's contributions; now per `person`, refused or null when whose it is is unknown. One child on two RESPs gets a note that grant room is shared
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user

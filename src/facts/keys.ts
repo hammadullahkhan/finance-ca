@@ -18,6 +18,8 @@ export interface FactSpec {
   /** int_cents only: the value may be negative (room after an over-contribution, an amount owed). Others are refused below zero. */
   signed?: true;
   description: string;
+  /** What the model must know before its first call and the name does not say; shown in the tool description. */
+  brief?: string;
 }
 
 const REGISTERED: readonly AccountKind[] = ['rrsp', 'tfsa', 'fhsa'];
@@ -29,6 +31,7 @@ export const FACT_KEYS: Readonly<Record<string, FactSpec>> = {
     type: 'int_cents',
     signed: true,
     kinds: REGISTERED,
+    brief: 'exactly as CRA shows it, negative for an excess: RRSP deduction limit, TFSA room on January 1, FHSA participation room',
     description:
       'Contribution/deduction room exactly as shown on CRA My Account or the Notice of Assessment, as of as_of_date. ' +
       'RRSP: the deduction limit for the year. TFSA: room on January 1. FHSA: participation room for the year. Negative if ' +
@@ -40,6 +43,14 @@ export const FACT_KEYS: Readonly<Record<string, FactSpec>> = {
     kinds: ['resp'],
     description: 'Adjusted family net income, used only to determine the additional CESG tier.',
   },
+  person: {
+    type: 'string',
+    brief: 'whose it is, when the household has two people: "me", "spouse"; no names; for an RRSP, whose room it uses',
+    description:
+      'Whose account it is, as a label ("me", "spouse"), not a name. Contribution room belongs to a person: with two people’s ' +
+      'plans on file get_registered_room needs it. A spousal RRSP uses the room of the one who contributes. On a chequing ' +
+      'account it says whose plan a "TFSA contribution" line pays into.',
+  },
   opened_date: { type: 'date', description: 'Date the account was opened. Months before it are never reported as missing a statement.' },
   closed_date: {
     type: 'date',
@@ -50,6 +61,7 @@ export const FACT_KEYS: Readonly<Record<string, FactSpec>> = {
   balance_cents: {
     type: 'int_cents',
     signed: true,
+    brief: 'money owed is negative',
     description:
       'Account balance on as_of_date, for accounts with no ingested statements (RRSP, TFSA, RESP, mortgage…). Stored as a ' +
       'user-stated balance. Amounts owed (mortgage, loan, card, line of credit) are negative. null removes the balance ' +
@@ -63,21 +75,32 @@ export const FACT_KEYS: Readonly<Record<string, FactSpec>> = {
     description: 'Annual lump-sum prepayment allowed without penalty, as a percentage of the original principal.',
   },
   // Mortgage terms (doc 05 §5), several of which a loan has too.
-  original_principal_cents: { type: 'int_cents', kinds: TERM_LOANS, description: 'Principal at the start of the current term; for a loan, the amount first borrowed.' },
+  original_principal_cents: { type: 'int_cents', kinds: TERM_LOANS, brief: 'at the start of the term', description: 'Principal at the start of the current term; for a loan, the amount first borrowed.' },
   rate_percent: { type: 'percent', kinds: BORROWED, description: 'Nominal annual interest rate.' },
   compounding: { type: 'enum', kinds: ['mortgage'], values: ['semi_annual', 'monthly'], description: 'Fixed-rate Canadian mortgages compound semi-annually by law.' },
-  payment_cents: { type: 'int_cents', kinds: BORROWED, description: 'Regular payment (principal + interest, excluding property tax); for a line of credit, the amount paid each month if it is always the same.' },
+  payment_cents: { type: 'int_cents', kinds: BORROWED, brief: 'positive, one regular payment', description: 'Regular payment (principal + interest, excluding property tax); for a line of credit, the amount paid each month if it is always the same.' },
   payment_frequency: {
     type: 'enum',
     kinds: TERM_LOANS,
     values: ['monthly', 'semi_monthly', 'biweekly', 'accelerated_biweekly', 'weekly', 'accelerated_weekly'],
     description: 'Payment schedule.',
   },
-  amortization_months: { type: 'int', kinds: TERM_LOANS, description: 'Remaining amortization at the start of the term, in months; for a loan, its full length.' },
+  amortization_months: { type: 'int', kinds: TERM_LOANS, brief: 'left at the start of the term; loan: full length', description: 'Remaining amortization at the start of the term, in months; for a loan, its full length.' },
   term_start_date: { type: 'date', kinds: TERM_LOANS, description: 'Start of the current term; for a loan, the day it was taken out (one payment period before its first payment).' },
-  term_end_date: { type: 'date', kinds: TERM_LOANS, description: 'Maturity (renewal) date of the current term; for a loan, the date of its last payment.' },
+  term_end_date: { type: 'date', kinds: TERM_LOANS, brief: 'renewal; loan: last payment', description: 'Maturity (renewal) date of the current term; for a loan, the date of its last payment.' },
   property_assessed_value_cents: { type: 'int_cents', kinds: ['mortgage', 'other'], description: 'Assessed or estimated property value. Counts in net worth even after the mortgage is closed; null once the property is sold.' },
 };
+
+/** The keys grouped by the kinds of account they apply to, with enum values and briefs: "mortgage/loan: payment_frequency (monthly|...), ...". */
+export function factGuide(): string {
+  const groups = new Map<string, string[]>();
+  for (const [key, s] of Object.entries(FACT_KEYS)) {
+    const note = s.values?.join('|') ?? s.brief;
+    const kinds = s.kinds?.join('/') ?? 'any';
+    groups.set(kinds, [...(groups.get(kinds) ?? []), note === undefined ? key : `${key} (${note})`]);
+  }
+  return [...groups].map(([kinds, keys]) => `${kinds}: ${keys.join(', ')}`).join('; ');
+}
 
 export class FactError extends Error {
   override name = 'FactError';

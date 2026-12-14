@@ -82,6 +82,10 @@ The server cannot see any of that.
 - Every response includes `room_basis: { cra_figure_cents, as_of_date }` and
   `staleness_days`.
 
+- Room is a person's. With two people's plans on file each account carries a
+  `person` label, and room is worked out for one person at a time; when whose a
+  figure is cannot be told, room is `null` (doc 02 `get_registered_room`).
+
 A tool that guesses room is a tool that eventually causes an over-contribution
 penalty. This design makes that impossible.
 

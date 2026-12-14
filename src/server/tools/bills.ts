@@ -29,11 +29,10 @@ interface Row {
 export const getBillsTool = defineTool({
   name: 'get_bills',
   description:
-    'Returns recurring obligations seen in transactions — utilities, phone and internet, property tax, insurance, ' +
-    'rent or mortgage payments, loan payments, childcare — grouped by payee. Without bill_id: every bill with its latest amount and ' +
-    'date, the previous amount, payment count and average. With bill_id: that bill’s full amount history. Transfers ' +
-    'are excluded. Bills are found by category (categories_counted, which includes any you add under Housing), so an ' +
-    'uncategorized bill appears once it is categorized, and one filed elsewhere is not here: get_recurring_charges finds it.',
+    'Returns bills seen in transactions (utilities, phone and internet, property tax, insurance, rent or mortgage, loan ' +
+    'payments, childcare) by payee: latest and previous amount, count and average. With bill_id: that bill\'s full history. ' +
+    'Bills are found by category (categories_counted): an uncategorized one appears once categorized, and ' +
+    'get_recurring_charges finds those filed elsewhere.',
   inputSchema: {
     bill_id: idInput.optional(),
     ...rangeInput,

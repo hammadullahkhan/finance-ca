@@ -400,4 +400,9 @@ DROP TABLE recurring_charges;
 ALTER TABLE recurring_charges_v11 RENAME TO recurring_charges;
 `,
   },
+  {
+    version: 12,
+    description: 'income_slips.person: whose slip it is. Two people with one employer had one record, the second replacing the first',
+    sql: `ALTER TABLE income_slips ADD COLUMN person TEXT;`,
+  },
 ];
