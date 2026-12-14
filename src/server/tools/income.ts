@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { inflowClassifier, unsplitIncomeKind, wordedAs, type InflowKind } from '../../analysis/inflow.js';
+import { CARD_CREDIT_SQL, inflowClassifier, unsplitIncomeKind, wordedAs, type InflowKind } from '../../analysis/inflow.js';
 import { deleteSlip, getSlip, listSlips, putSlip, slipId, type IncomeSlip } from '../../facts/income-slips.js';
 import { localDate } from '../../ingest/dates.js';
 import { maskLongNumbers } from '../../ingest/mask.js';
@@ -102,6 +102,7 @@ interface Row {
   payer: string;
   raw_description: string;
   is_transfer: number;
+  card_credit: number;
 }
 
 interface PayerTotal {
@@ -138,13 +139,13 @@ export const getIncomeAndTaxSummaryTool = defineTool({
 
     const rows = ctx.db
       .prepare(
-        `SELECT txn_date, amount_cents, category, COALESCE(merchant, raw_description) AS payer, raw_description, is_transfer
-         FROM transactions WHERE txn_date BETWEEN ? AND ? ORDER BY txn_date, id`,
+        `SELECT txn_date, amount_cents, category, COALESCE(merchant, raw_description) AS payer, raw_description, is_transfer, ${CARD_CREDIT_SQL} AS card_credit
+         FROM transactions t WHERE txn_date BETWEEN ? AND ? ORDER BY txn_date, id`,
       )
       .all(from, yearEnd) as Row[];
     const byCategory = inflowClassifier(ctx.db);
     const kindOfRow = (r: Row): InflowKind => {
-      const kind = byCategory(r.category);
+      const kind = byCategory(r.category, r.card_credit);
       return kind === 'income_unsplit' ? unsplitIncomeKind(r.raw_description) : kind;
     };
     const redact = redactor(ctx, a.include_sensitive_detail);

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { defineTool, ToolError } from '../tool.js';
 import { addCategories, addRange, categoryListInput, centsInput, idListInput, textInput, coverageWarning, display, excludedTransfers, rangeInput, sensitiveInput, SENSITIVE_SQL, TXN_FROM, Where } from './shared.js';
 import { foldText, squashText } from '../../categorize/merchants.js';
-import { inflowClassifier, REFUND_KINDS } from '../../analysis/inflow.js';
+import { CARD_CREDIT_SQL, inflowClassifier, REFUND_KINDS } from '../../analysis/inflow.js';
 import type { AppContext } from '../context.js';
 
 interface Row {
@@ -194,8 +194,8 @@ function refundsNotCounted(ctx: AppContext, w: Where): { total_cents: number; to
   r.clauses.push(...w.clauses, 't.amount_cents > 0', 't.is_transfer = 0');
   r.params.push(...w.params);
   const kindOf = inflowClassifier(ctx.db);
-  const rows = (ctx.db.prepare(`SELECT t.category, SUM(t.amount_cents) AS cents, COUNT(*) AS n ${TXN_FROM} ${r.toSql()} GROUP BY t.category`).all(...r.params) as { category: string | null; cents: number; n: number }[]).filter((x) =>
-    REFUND_KINDS.has(kindOf(x.category)),
+  const rows = (ctx.db.prepare(`SELECT t.category, ${CARD_CREDIT_SQL} AS card_credit, SUM(t.amount_cents) AS cents, COUNT(*) AS n ${TXN_FROM} ${r.toSql()} GROUP BY t.category, card_credit`).all(...r.params) as { category: string | null; card_credit: number; cents: number; n: number }[]).filter((x) =>
+    REFUND_KINDS.has(kindOf(x.category, x.card_credit)),
   );
   const total = rows.reduce((s, x) => s + x.cents, 0);
   return { total_cents: total, total_display: display(total), txn_count: rows.reduce((s, x) => s + x.n, 0) };

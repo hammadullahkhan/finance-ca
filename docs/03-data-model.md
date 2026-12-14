@@ -298,14 +298,14 @@ transfer in this sense; it is spending and keeps `is_transfer = 0`.
 
 Two levels. Parent categories in bold.
 
-**Housing** — Mortgage/Rent, Property Tax, Utilities, Home Insurance, Maintenance, Moving
+**Housing** — Mortgage/Rent, Property Tax, Utilities, Home Insurance, Condo Fees, Maintenance, Moving
 **Food** — Groceries, Dining, Coffee, Delivery
 **Transport** — Fuel, Auto Insurance, Transit, Parking, Auto Maintenance
 **Children** — Childcare, Activities, Tuition, Clothing (kids)
 **Health** — Pharmacy, Dental, Vision, Practitioners *(`is_sensitive`; see doc 06 §3.1)*
 **Work** — Union Dues, Home Office
 **Financial** — Interest, Bank Fees, Income Tax, Insurance, Loan Payment, Transfers†, Credit Card Payment†, Investments†
-**Discretionary** — Shopping, Subscriptions, Entertainment, Travel, Gifts
+**Discretionary** — Shopping, Subscriptions, Entertainment, Travel, Gifts, Fitness, Personal Care, Pets
 **Giving** — Donations
 **Income** — Payroll, Benefits, Refunds, Other Income
 **Other** — Uncategorized, Cash Withdrawal
@@ -317,7 +317,17 @@ Insurance holds life and travel policies and any whose line does not say home
 or auto; Loan Payment holds car, personal and student loans (a mortgage is
 Mortgage/Rent). When a version ships a category the user had already made at
 the top level, theirs becomes the shipped one and moves under its parent,
-unless it has sub-categories; rows and rules are tied to the name and stay.
+unless it has sub-categories; rows and rules are tied to the name and stay. One
+spelled differently only in upper or lower case ("pets") is renamed to the
+shipped name with its rows and rules.
+
+A vet or animal hospital is Pets, never Health: it is not a medical expense.
+What a benefits insurer pays back ("SUN LIFE CLAIMS") is Health. Federal deposits
+are recognized by the short codes banks print (CANADA FPT, CCB, PRO → Benefits;
+CANADA RIT → Income Tax); the codes are common usage, not from a CRA page.
+
+Shipped rules of equal priority apply in order of rule id, never of the date
+they were added, so an upgraded database and a new one categorize alike.
 
 Every category that `list_potential_deductions` maps to a CRA line (doc 05 §4)
 exists in this set. The line numbers themselves live in the year's rules data

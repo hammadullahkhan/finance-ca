@@ -15,7 +15,8 @@ export interface CategoryRow {
 /**
  * Idempotent: inserts any default category that is missing. One the user had made at the top level before it shipped
  * ("Insurance") becomes the shipped one, with its place in the tree, unless it has sub-categories of its own (the
- * tree is two levels deep). Its transactions and rules go by name, so they are untouched.
+ * tree is two levels deep). Its transactions and rules go by name, so they are untouched. One that differs only in
+ * upper and lower case ("pets") is renamed to the shipped name first: two spellings would split its spending.
  */
 export function seedDefaultCategories(db: DB, clock: Clock): void {
   const insert = db.prepare(
@@ -27,11 +28,22 @@ export function seedDefaultCategories(db: DB, clock: Clock): void {
     `UPDATE categories SET parent = ?, is_discretionary = ?
      WHERE name = ? AND parent IS NULL AND NOT EXISTS (SELECT 1 FROM categories child WHERE child.parent = categories.name)`,
   );
+  const spellings = db.prepare(`SELECT name FROM categories WHERE name <> ? AND lower(name) = lower(?)`);
+  const moveTo = [
+    db.prepare(`UPDATE transactions SET category = ? WHERE category = ?`),
+    db.prepare(`UPDATE category_rules SET category = ? WHERE category = ?`),
+    db.prepare(`UPDATE categories SET parent = ? WHERE parent = ?`),
+  ];
+  const drop = db.prepare(`DELETE FROM categories WHERE name = ?`);
   const now = clock();
   db.transaction(() => {
     // Parents come before their leaves in DEFAULT_CATEGORIES, so FKs hold.
     for (const c of DEFAULT_CATEGORIES) {
       insert.run(c.name, c.parent, c.isDiscretionary ? 1 : 0, c.isTransfer ? 1 : 0, c.isSensitive ? 1 : 0, now);
+      for (const { name } of spellings.all(c.name, c.name) as { name: string }[]) {
+        for (const move of moveTo) move.run(c.name, name);
+        drop.run(name);
+      }
       if (c.parent !== null) adopt.run(c.parent, c.isDiscretionary ? 1 : 0, c.name);
     }
   }).immediate();

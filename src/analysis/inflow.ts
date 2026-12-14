@@ -27,11 +27,18 @@ const DEFAULT_NAMES = new Set(DEFAULT_CATEGORIES.map((c) => c.name));
 const INCOME_LEAVES: Readonly<Record<string, InflowKind>> = { Payroll: 'pay', Benefits: 'benefits', Refunds: 'refunds_and_rewards' };
 
 /**
- * Classifies by category name. A category the user made outside the Income
+ * SQL, over transactions `t`: 1 for money in on a credit card that is not worded as a payment. Nobody is paid on a
+ * card, so without a category it is a purchase coming back (a return, a chargeback), never income.
+ */
+export const CARD_CREDIT_SQL = `(t.amount_cents > 0 AND t.account_id IN (SELECT account_id FROM accounts WHERE kind = 'credit_card')
+  AND upper(t.raw_description) NOT LIKE '%PAYMENT%' AND upper(t.raw_description) NOT LIKE '%PAIEMENT%' AND upper(t.raw_description) NOT LIKE '%PYMT%')`;
+
+/**
+ * Classifies by category name, and a row with none by whether it is a card credit (CARD_CREDIT_SQL). A category the user made outside the Income
  * tree is a spending category when money ever went out under it; one that only
  * ever received money ("Salary") is income.
  */
-export function inflowClassifier(db: DB): (category: string | null) => InflowKind {
+export function inflowClassifier(db: DB): (category: string | null, cardCredit: number) => InflowKind {
   const rows = db
     .prepare(
       `SELECT c.name, c.parent, c.is_transfer, EXISTS (SELECT 1 FROM transactions t WHERE t.category = c.name AND t.amount_cents < 0) AS has_out
@@ -52,7 +59,10 @@ export function inflowClassifier(db: DB): (category: string | null) => InflowKin
       return [r.name, kind];
     }),
   );
-  return (category) => (category === null ? 'uncategorized' : (kinds.get(category) ?? 'uncategorized'));
+  return (category, cardCredit) => {
+    const kind = category === null ? 'uncategorized' : (kinds.get(category) ?? 'uncategorized');
+    return kind === 'uncategorized' && cardCredit === 1 ? 'spending' : kind;
+  };
 }
 
 const shipped = (id: string): RegExp => {

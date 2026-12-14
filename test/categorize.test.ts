@@ -110,14 +110,14 @@ describe('set_category_rule / recategorize / get_uncategorized', () => {
 
   it('validates categories, parents and regular expressions', async () => {
     const h = await createHarness();
-    expect(await h.callError('set_category_rule', { match_type: 'merchant_exact', pattern: 'X', category: 'Pets' })).toMatch(/does not exist/);
+    expect(await h.callError('set_category_rule', { match_type: 'merchant_exact', pattern: 'X', category: 'Hobbies' })).toMatch(/does not exist/);
     expect(await h.callError('set_category_rule', { match_type: 'description_regex', pattern: '(', category: 'Shopping' })).toMatch(/invalid regular expression/);
     expect(
-      await h.callError('set_category_rule', { match_type: 'merchant_exact', pattern: 'X', category: 'Pets', create_category: true, parent: 'Groceries' }),
+      await h.callError('set_category_rule', { match_type: 'merchant_exact', pattern: 'X', category: 'Hobbies', create_category: true, parent: 'Groceries' }),
     ).toMatch(/two levels/);
-    await h.call('set_category_rule', { match_type: 'merchant_exact', pattern: 'X', category: 'Pets', create_category: true, parent: 'Discretionary' });
+    await h.call('set_category_rule', { match_type: 'merchant_exact', pattern: 'X', category: 'Hobbies', create_category: true, parent: 'Discretionary' });
     const tree = (await h.call('list_categories')) as { categories: { name: string; children: { name: string }[] }[] };
-    expect(tree.categories.find((c) => c.name === 'Discretionary')?.children.map((c) => c.name)).toContain('Pets');
+    expect(tree.categories.find((c) => c.name === 'Discretionary')?.children.map((c) => c.name)).toContain('Hobbies');
   });
 
   it('recategorize dry_run reports without writing; dry_run false applies', async () => {

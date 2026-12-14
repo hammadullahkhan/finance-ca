@@ -11,7 +11,9 @@
  *                                  own price is usual; a rise is reported as
  *                                  recurring_amount_jump)
  *   new_merchant_large_amount   — first-ever charge at a merchant, larger than
- *                                  a high percentile of all past charges
+ *                                  a high percentile of past charges that are
+ *                                  not set-price bills: one mortgage
+ *                                  payment a month would hide the rest
  *   possible_duplicate_charge   — same account, bank text and amount within a day,
  *                                  unless that exact charge is a habit (a daily
  *                                  coffee): HABIT_DAYS days or more, not a bill
@@ -136,14 +138,20 @@ export function findAnomalies(db: DB, opts: { from: string; to: string; sensitiv
   }
 
   // First charge ever at a merchant, larger than the chosen percentile of every earlier charge.
-  // `all` and `inRange` are in date order, so "every earlier charge" grows as a sorted prefix.
+  // `all` and `inRange` are in date order, so "every earlier charge" grows as a sorted prefix. Bills at a set price are
+  // compared with only while there are too few others.
   const firstSeen = new Map<string, string>();
   for (const t of all) if (!firstSeen.has(k(t))) firstSeen.set(k(t), t.id);
-  const earlier: number[] = [];
+  const irregular: number[] = [];
+  const every: number[] = [];
   let next = 0;
   for (const t of inRange) {
     if (firstSeen.get(k(t)) !== t.id) continue;
-    for (let x = all[next]; x !== undefined && x.txn_date < t.txn_date; x = all[++next]) insertSorted(earlier, -x.amount_cents);
+    for (let x = all[next]; x !== undefined && x.txn_date < t.txn_date; x = all[++next]) {
+      insertSorted(every, -x.amount_cents);
+      if (!pricedIds.has(x.id)) insertSorted(irregular, -x.amount_cents);
+    }
+    const earlier = irregular.length >= MIN_HISTORY ? irregular : every;
     if (earlier.length < MIN_HISTORY) continue;
     const cutoff = percentileOfSorted(earlier, th.percentile);
     if (-t.amount_cents > cutoff) {

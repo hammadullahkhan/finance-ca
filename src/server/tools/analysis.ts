@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { inflowClassifier, REFUND_KINDS } from '../../analysis/inflow.js';
+import { CARD_CREDIT_SQL, inflowClassifier, REFUND_KINDS } from '../../analysis/inflow.js';
 import { findAnomalies } from '../../analysis/anomalies.js';
 import { movementsOffFile, type OffFileMovement } from '../../analysis/accounts-not-on-file.js';
 import { findBalanceBreaks } from '../../analysis/balance-breaks.js';
@@ -73,7 +73,8 @@ export const getCashFlowTool = defineTool({
   description:
     'Returns money in, refunds, money out and net per period (month, quarter or year), plus savings_rate = net / inflow as a ' +
     'ratio (null when there was no inflow). refunds_cents is money in that gives back money spent (store and tax refunds, ' +
-    'card rewards): part of net, not of inflow. Transfers between your own accounts are excluded by default, so paying ' +
+    'card rewards): part of net, not of inflow. inflow_without_category_cents is the part of the total inflow with no category, ' +
+    'which may be income or someone paying you back. Transfers between your own accounts are excluded by default, so paying ' +
     'the card from chequing is neither inflow nor outflow; transfers_excluded gives their total, and in ' +
     'other_side_not_stored the part with no matching row in another stored account.',
   inputSchema: {
@@ -90,20 +91,23 @@ export const getCashFlowTool = defineTool({
     if (!a.include_transfers) w.add('t.is_transfer = 0');
     const rows = ctx.db
       .prepare(
-        `SELECT t.txn_date AS d, t.category, t.is_transfer,
+        `SELECT t.txn_date AS d, t.category, t.is_transfer, ${CARD_CREDIT_SQL} AS card_credit,
                 SUM(CASE WHEN t.amount_cents > 0 THEN t.amount_cents ELSE 0 END) AS inflow,
                 SUM(CASE WHEN t.amount_cents < 0 THEN t.amount_cents ELSE 0 END) AS outflow,
                 COUNT(*) AS n
-         FROM transactions t ${w.toSql()} GROUP BY t.txn_date, t.category, t.is_transfer ORDER BY t.txn_date`,
+         FROM transactions t ${w.toSql()} GROUP BY t.txn_date, t.category, t.is_transfer, card_credit ORDER BY t.txn_date`,
       )
-      .all(...w.params) as { d: string; category: string | null; is_transfer: number; inflow: number; outflow: number; n: number }[];
+      .all(...w.params) as { d: string; category: string | null; is_transfer: number; card_credit: number; inflow: number; outflow: number; n: number }[];
     const kindOf = inflowClassifier(ctx.db);
+    let unfiled = 0;
     const periods = new Map<string, { inflow: number; refunds: number; outflow: number; n: number }>();
     for (const r of rows) {
       const k = periodLabel(r.d, a.granularity);
       const p = periods.get(k) ?? { inflow: 0, refunds: 0, outflow: 0, n: 0 };
-      if (r.is_transfer === 0 && REFUND_KINDS.has(kindOf(r.category))) p.refunds += r.inflow;
+      const kind = kindOf(r.category, r.card_credit);
+      if (r.is_transfer === 0 && REFUND_KINDS.has(kind)) p.refunds += r.inflow;
       else p.inflow += r.inflow;
+      if (r.is_transfer === 0 && kind === 'uncategorized') unfiled += r.inflow;
       p.outflow += r.outflow;
       p.n += r.n;
       periods.set(k, p);
@@ -132,6 +136,7 @@ export const getCashFlowTool = defineTool({
       granularity: a.granularity,
       periods: out,
       total: shape(tin, tref, tout),
+      inflow_without_category_cents: unfiled,
       transfers_excluded: excluded,
       coverage_warning: coverageWarning(ctx, a.from, a.to, a.account_ids),
     };

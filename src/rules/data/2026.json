@@ -1,6 +1,6 @@
 {
   "tax_year": 2026,
-  "data_version": "2026.4",
+  "data_version": "2026.5",
   "status": "verified",
   "retrieved_from": "canada.ca (CRA and ESDC pages listed in sources)",
   "retrieved_on": "2026-12-10",
@@ -65,6 +65,11 @@
       "topic": "CESG on the first $2,500; Additional CESG 20%/10% on the first $500 with 2026 family income thresholds (Table 2)",
       "url": "https://www.canada.ca/en/services/benefits/education/education-savings/savings-grant.html",
       "retrieved_on": "2026-12-10"
+    },
+    {
+      "topic": "Line numbers of the deductions and credits listed in deductions (21200, 21400, 21900, 22900, 32300, 33099, 34900)",
+      "url": "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/deductions-credits-expenses/deductions-credits-expenses.html",
+      "retrieved_on": "2026-12-14"
     }
   ],
   "registered": {
@@ -186,6 +191,34 @@
       "cra_line": "34900",
       "description": "Donations and gifts",
       "url": "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/deductions-credits-expenses/line-34900-donations-gifts.html"
+    },
+    {
+      "key": "tuition",
+      "categories": ["Tuition"],
+      "cra_line": "32300",
+      "description": "Tuition amount (needs the school's certificate or official receipt)",
+      "url": "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/deductions-credits-expenses/line-32300-your-tuition-education-textbook-amounts.html"
+    },
+    {
+      "key": "union_dues",
+      "categories": ["Union Dues"],
+      "cra_line": "21200",
+      "description": "Annual union, professional or like dues (dues withheld from pay are in T4 box 44)",
+      "url": "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/deductions-credits-expenses/line-21200-annual-union-professional-like-dues.html"
+    },
+    {
+      "key": "home_office",
+      "categories": ["Home Office"],
+      "cra_line": "22900",
+      "description": "Other employment expenses, which include home office expenses",
+      "url": "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/deductions-credits-expenses/line-22900-other-employment-expenses.html"
+    },
+    {
+      "key": "moving",
+      "categories": ["Moving"],
+      "cra_line": "21900",
+      "description": "Moving expenses",
+      "url": "https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/deductions-credits-expenses/line-21900-moving-expenses.html"
     }
   ],
   "medical_expense_threshold": {

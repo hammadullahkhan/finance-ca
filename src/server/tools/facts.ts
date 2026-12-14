@@ -76,6 +76,8 @@ function removeStatedBalance(db: DB, accountId: string, asOf: string | undefined
   db.prepare(`DELETE FROM balances WHERE account_id = ? AND source = 'user_stated' AND (? IS NULL OR as_of_date = ?)`).run(accountId, asOf ?? null, asOf ?? null);
 }
 
+const DEPOSIT_KINDS: ReadonlySet<string> = new Set(['chequing', 'savings']);
+
 export const upsertAccountFactsTool = defineTool({
   name: 'upsert_account_facts',
   writes: true,
@@ -83,7 +85,7 @@ export const upsertAccountFactsTool = defineTool({
     'Stores facts no statement contains: CRA-reported contribution room, mortgage terms, RESP beneficiaries (a label ' +
     'and birth year only), account nickname. Each fact is stored with its source and as_of_date (default today) so ' +
     'its age is always reported. A null value deletes a fact. Accounts with no statements (RRSP, TFSA, RESP, FHSA, ' +
-    'mortgage, loan) are created with create_account; a car, personal or student loan has kind loan. Known fact keys: ' +
+    'mortgage, loan) are created with create_account, which also turns a chequing account into savings or back (their exports look alike); a car, personal or student loan has kind loan. Known fact keys: ' +
     Object.entries(FACT_KEYS)
       .map(([k, s]) => `${k} (${s.type}${s.kinds ? `; ${s.kinds.join('/')}` : ''})`)
       .join(', ') +
@@ -129,6 +131,13 @@ export const upsertAccountFactsTool = defineTool({
       if (typeof date === 'string' && date > today) throw new ToolError(`${key} ${date} is after today (${today})`);
     }
     let account = getAccount(ctx.db, a.account_id);
+    // A savings export looks the same as a chequing one, so its account was made as chequing. Nothing else may change kind:
+    // the sign of a balance and the facts an account can hold depend on it.
+    const wanted = a.create_account?.kind;
+    if (account && wanted !== undefined && wanted !== account.kind && DEPOSIT_KINDS.has(wanted) && DEPOSIT_KINDS.has(account.kind)) {
+      ctx.db.prepare(`UPDATE accounts SET kind = ? WHERE account_id = ?`).run(wanted, a.account_id);
+      account = { ...account, kind: wanted };
+    }
     const created = !account;
     if (!account) {
       if (!a.create_account) throw new ToolError(`unknown account ${a.account_id}; pass create_account to create it, or list_accounts for existing ids`);

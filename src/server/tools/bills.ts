@@ -7,9 +7,9 @@ import { defineTool, ToolError } from '../tool.js';
 import { addRange, coverageWarning, idInput, display, rangeInput, Where } from './shared.js';
 
 /** Categories that hold obligations rather than discretionary spending (doc 02 `get_bills`). */
-export const BILL_CATEGORIES = ['Mortgage/Rent', 'Property Tax', 'Utilities', 'Home Insurance', 'Auto Insurance', 'Insurance', 'Loan Payment', 'Childcare'] as const;
+export const BILL_CATEGORIES = ['Mortgage/Rent', 'Property Tax', 'Utilities', 'Home Insurance', 'Condo Fees', 'Auto Insurance', 'Insurance', 'Loan Payment', 'Childcare'] as const;
 
-/** The categories above, and the ones the user added under Housing (condo fees, internet): the shipped ones are sorted already. */
+/** The categories above, and the ones the user added under Housing (internet, a storage unit): the shipped ones are sorted already. */
 function billCategories(ctx: AppContext): string[] {
   const shipped = new Set(DEFAULT_CATEGORIES.map((c) => c.name));
   const housing = ctx.db.prepare(`SELECT name FROM categories WHERE parent = 'Housing' ORDER BY name`).pluck().all() as string[];

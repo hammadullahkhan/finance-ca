@@ -26,7 +26,7 @@ const GROUPS: readonly Group[] = [
   {
     parent: 'Housing',
     discretionary: false,
-    leaves: ['Mortgage/Rent', 'Property Tax', 'Utilities', 'Home Insurance', 'Maintenance', 'Moving'],
+    leaves: ['Mortgage/Rent', 'Property Tax', 'Utilities', 'Home Insurance', 'Condo Fees', 'Maintenance', 'Moving'],
   },
   {
     parent: 'Food',
@@ -67,7 +67,7 @@ const GROUPS: readonly Group[] = [
   {
     parent: 'Discretionary',
     discretionary: true,
-    leaves: ['Shopping', 'Subscriptions', 'Entertainment', 'Travel', 'Gifts'],
+    leaves: ['Shopping', 'Subscriptions', 'Entertainment', 'Travel', 'Gifts', 'Fitness', 'Personal Care', 'Pets'],
   },
   { parent: 'Giving', discretionary: true, leaves: ['Donations'] },
   { parent: 'Income', discretionary: false, leaves: ['Payroll', 'Benefits', 'Refunds', 'Other Income'] },

@@ -37,6 +37,16 @@ First public version. Local only: no network access at runtime.
 - Reference codes that change on every payment are no longer part of the payee, so a monthly mortgage
   payment is found as recurring and as one bill
 - find_anomalies no longer flags everyday small purchases, two branches of a chain, or a recurring charge at its usual price
+- A large first purchase is flagged even when a mortgage payment is larger
+- Categories: Condo Fees, Fitness, Personal Care and Pets added; daycare, donations, tuition, union dues,
+  moving, condo fees, card interest and fees, federal deposit codes and insurer claims recognized.
+  An animal hospital is no longer a health expense
+- list_potential_deductions covers tuition, union dues, home office and moving, and reports the year's
+  money out with no category
+- Built-in category rules apply in the same order in an upgraded database as in a new one
+- A return or chargeback on a card from a shop with no category is a refund, not income; get_cash_flow
+  gives the part of inflow with no category
+- upsert_account_facts can turn an imported chequing account into savings
 - annualized_cost_cents is null for a recurring charge that has ended
 - get_resp_status takes the grant on contributions seen since an older statement off the grant room and the lifetime
   remaining (cesg_expected_since_facts_cents); from January it used to offer last year's grant again

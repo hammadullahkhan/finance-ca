@@ -201,10 +201,13 @@ CRA line numbers:
 | Childcare | child care expenses |
 | Pharmacy / Dental / Vision / Practitioners | medical expenses (subject to a threshold) |
 | Donations | charitable donations |
-| Tuition | tuition / education credits |
+| Tuition | tuition amount (line 32300) |
 | Union Dues | professional and union dues |
 | Home Office | employment expenses, if eligible |
 | Moving | moving expenses, if eligible |
+
+All seven are in the data for every year shipped (until 2026-12-14 only the
+first three were, so the rest were never listed).
 
 Every category in the left column exists in the default category set (doc 03),
 with its CRA line in the year's rules data file (`deductions`: categories,

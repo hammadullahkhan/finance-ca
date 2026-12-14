@@ -117,7 +117,8 @@ export const listPotentialDeductionsTool = defineTool({
   description:
     'Returns spending categories you actually have in a tax year that relate to common deductions and credits ' +
     '(child care, medical, donations, tuition, union dues, home office, moving), each with your total, the CRA line ' +
-    'and the CRA page. Medical is one total across the health categories, never itemized. It says nothing about ' +
+    'and the CRA page. Medical is one total across the health categories, never itemized, less claims an insurer paid into the account. ' +
+    'uncategorized is the money out in the year with no category: more may be in there. It says nothing about ' +
     'eligibility: that depends on facts the server does not have. Defaults to the previous calendar year.',
   inputSchema: { tax_year: taxYearInput.optional() },
   handler: (ctx, a) => {
@@ -147,10 +148,17 @@ export const listPotentialDeductionsTool = defineTool({
         };
       })
       .filter((d) => d.txn_count > 0);
+    const unfiled = ctx.db
+      .prepare(
+        `SELECT COALESCE(SUM(amount_cents), 0) AS total, COUNT(*) AS n FROM transactions
+         WHERE txn_date BETWEEN ? AND ? AND is_transfer = 0 AND amount_cents < 0 AND (category IS NULL OR category = 'Uncategorized')`,
+      )
+      .get(from, to) as { total: number; n: number };
     return {
       tax_year: year,
       ...rulesMeta(ctx.rules, year),
       potential_deductions: items,
+      uncategorized: { total_cents: -unfiled.total, total_display: display(-unfiled.total), txn_count: unfiled.n },
       medical_expense_threshold: data?.medical_expense_threshold ?? null,
       requires_user_input: data && data.deductions.length > 0 ? [] : [`rules data: deductions for ${year}`],
       coverage_warning: coverageWarning(ctx, from, to),

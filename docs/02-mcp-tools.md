@@ -520,7 +520,9 @@ where `reason` ∈ `amount_outlier_for_category` | `new_merchant_large_amount` |
 (percentile and cutoff, duplicate-of id, or the price change). Thresholds by
 `sensitivity` (low / medium / high): robust z (on the logarithm of the amount,
 since spending is skewed) ≥ 5 / 3.5 / 2.5, and a new
-merchant above the 99th / 95th / 90th percentile of earlier charges. A
+merchant above the 99th / 95th / 90th percentile of earlier charges (bills at a
+set price left out once 5 others exist: one mortgage payment a month would hide
+every large purchase). A
 statistic needs at least 5 past rows. A charge below the user's median charge,
 or one in a recurring series, is never a category outlier. Duplicates: same
 account, bank text and amount within one day, unless that charge is a habit
@@ -534,7 +536,11 @@ Money in that gives back money spent is `refunds_cents`, not inflow: deposits in
 a spending category (a store return), in Income Tax, and in Refunds (card
 rewards). `net = inflow + refunds + outflow`. A category the user made outside
 Income counts as spending once any money has gone out under it; one that only
-ever received money is income. Uncategorized deposits stay in inflow.
+ever received money is income. Uncategorized deposits stay in inflow, and
+`inflow_without_category_cents` is their total: income, or someone paying the
+user back. The exception is money in on a credit card not worded as a payment:
+with no category it is a return or chargeback, so a refund (here, in
+`refunds_not_counted` and in `get_income_and_tax_summary`).
 `transfers_excluded` covers the whole range, as in `get_spending_summary`.
 
 ---
@@ -799,7 +805,12 @@ It returns *data and line numbers*, not "you should claim this." Eligibility
 is a question for the model and ultimately for an accountant.
 
 Medical covers the whole Health group, including rows filed under Health itself
-or a sub-category the user added (counted, but its name is not listed).
+or a sub-category the user added (counted, but its name is not listed). Claims a
+benefits insurer pays into the account are filed under Health, so the total is
+net of them, as CRA counts it.
+
+`uncategorized` is the year's money out with no category (`total_cents`,
+`txn_count`): a cheque to a daycare is in there, not in the list.
 
 **Input:** `tax_year?` (defaults to the previous calendar year). Transfers are
 always excluded.
@@ -870,7 +881,9 @@ property assessed value.
 `cesg_age_16_17_condition_met`; `beneficiary_id` to update, `remove`).
 Without `beneficiary_id`, `label` + `birth_year` name the beneficiary: an
 existing one with both is updated (or removed), otherwise one is added, so
-repeating a call never duplicates. Every write tool is safe to retry
+repeating a call never duplicates. `create_account` on an existing account is
+refused when the kind differs, except chequing ↔ savings, which it changes: a
+savings export looks like a chequing one. Every write tool is safe to retry
 (`test/idempotency.test.ts`).
 Fact keys are a closed registry (`src/facts/keys.ts`) with a type and the
 account kinds each applies to; an unknown key is rejected.

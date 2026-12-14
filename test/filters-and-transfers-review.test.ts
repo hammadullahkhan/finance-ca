@@ -70,9 +70,9 @@ describe('refunds in a spending total', () => {
 describe('bills', () => {
   it('include a sub-category the user added under a bill group', async () => {
     const h = await shop();
-    await h.call('set_category_rule', { match_type: 'merchant_contains', pattern: 'Sample Things', category: 'Condo Fees', create_category: true, parent: 'Housing' });
+    await h.call('set_category_rule', { match_type: 'merchant_contains', pattern: 'Sample Things', category: 'Storage Unit', create_category: true, parent: 'Housing' });
     const r = (await h.call('get_bills', R)) as { bills: { category: string }[] };
-    expect(r.bills.map((b) => b.category).sort()).toEqual(['Condo Fees', 'Utilities']);
+    expect(r.bills.map((b) => b.category).sort()).toEqual(['Storage Unit', 'Utilities']);
   });
 });
 

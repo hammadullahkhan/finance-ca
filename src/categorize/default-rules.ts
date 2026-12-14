@@ -27,23 +27,34 @@ const KEYWORDS: readonly [string, string, string][] = [
   // English, then French (Quebec exports). Accented letters appear as [EÉ] etc., and a pattern never
   // puts \b right after an accented letter (\b is ASCII-only); descriptions are matched case-insensitively.
   ['kw_payroll', '\\bPAYROLL\\b|\\bPAY DEPOSIT\\b|\\bDIRECT DEP|\\bPAIE\\b|\\bD[EÉ]P[OÔ]T DIRECT\\b|\\bSALAIRE\\b|\\S {2,}PAY$', 'Payroll'], // TD prints pay as the employer, padded with spaces, then PAY: "SAMPLE EMPLOYER  PAY" ("APPLE PAY" has one space)
-  ['kw_benefits', '\\bCHILD BENEFIT\\b|\\bCCB\\b|\\bGST ?CREDIT\\b|\\bCANADA CARBON\\b|\\bEI BENEFIT\\b|\\bEMPLOYMENT INSURANCE\\b|\\bALLOCATION CANADIENNE POUR ENFANTS\\b|\\bCR[EÉ]DIT (POUR (LA )?)?(TPS|TVH)\\b|\\bASSURANCE[- ]EMPLOI\\b|\\bREMISE CANADIENNE SUR LE CARBONE\\b|\\bALLOCATION FAMILLE\\b', 'Benefits'],
-  ['kw_interest', '^INTEREST\\b|\\bINTEREST (PAID|CREDIT|CHARGE)|^INT[EÉ]R[EÊ]TS?\\b|\\bINT[EÉ]R[EÊ]TS? (CR[EÉ]DITEURS?|D[EÉ]BITEURS?|PAY[EÉ]S|GAGN[EÉ]S|SUR)', 'Interest'],
-  ['kw_fees', '\\bMONTHLY (ACCOUNT |PLAN )?FEE\\b|\\bSERVICE CHARGE\\b|\\bNSF\\b|\\bOVERDRAFT\\b|\\bANNUAL FEE\\b|\\bO\\.D\\.P\\. FEE\\b|\\bOTHER BANK FEES?\\b|\\bWITHDRAWAL FEES?\\b|\\b(ATM|ABM|E-?TFR|E-?TRANSFER)\\b.*\\bFEES?\\b|\\bFRAIS (MENSUELS|ANNUELS|DE SERVICE|BANCAIRES|DE TENUE DE COMPTE|DE TRANSACTION|DU PLAN|DE D[EÉ]COUVERT)|\\bPROVISION INSUFFISANTE\\b', 'Bank Fees'],
-  ['kw_cash', '^(?!.*\\b(FEES?|FRAIS)\\b).*(\\bATM\\b|\\bABM\\b|\\bCASH WITHDRAWAL\\b|\\bGAB\\b|\\bGUICHET AUTOMATIQUE\\b|\\bRETRAIT (AU GUICHET|D.ARGENT|EN ESP[EÈ]CES))', 'Cash Withdrawal'],
+  ['kw_benefits', '\\bCHILD BENEFIT\\b|\\bCCB\\b|\\bGST ?CREDIT\\b|\\bCANADA CARBON\\b|\\bEI BENEFIT\\b|\\bEMPLOYMENT INSURANCE\\b|\\bALLOCATION CANADIENNE POUR ENFANTS\\b|\\bCR[EÉ]DIT (POUR (LA )?)?(TPS|TVH)\\b|\\bASSURANCE[- ]EMPLOI\\b|\\bREMISE CANADIENNE SUR LE CARBONE\\b|\\bALLOCATION FAMILLE\\b|^CANADA +(FPT|PRO|CWB|CAI|CCR|CGEB|OAS|CPP|EI|CHILD( BEN\\w*)?)$|^GST( +(CANADA|GST))?$|\\bTRILLIUM BENEFIT\\b|\\bWORKERS BENEFIT\\b|\\bOLD AGE SECURITY\\b|\\bDISABILITY BENEFIT\\b|\\bGROCERIES AND ESSENTIALS\\b', 'Benefits'], // the CANADA codes are what banks print for federal deposits (FPT: GST credit and the like; PRO: provincial)
+  ['kw_interest', '^INTEREST\\b|\\bINTEREST (PAID|CREDIT|CHARGE)|\\b(RETAIL|CASH|PURCHASE|CREDIT LINE|LINE OF CREDIT|LOC) INTEREST\\b|^INT[EÉ]R[EÊ]TS?\\b|\\bINT[EÉ]R[EÊ]TS? (CR[EÉ]DITEURS?|D[EÉ]BITEURS?|PAY[EÉ]S|GAGN[EÉ]S|SUR)', 'Interest'],
+  ['kw_fees', '\\bMONTHLY (ACCOUNT |PLAN )?FEE\\b|\\bSERVICE CHARGE\\b|\\bNSF\\b|\\bOVERDRAFT\\b|\\bANNUAL FEE\\b|\\bO\\.D\\.P\\. FEE\\b|\\bOTHER BANK FEES?\\b|\\bWITHDRAWAL FEES?\\b|\\b(FOREIGN (TRANSACTION|CURRENCY|EXCHANGE)|CASH ADVANCE|OVER-?LIMIT|WIRE( TRANSFER)?|DRAFT|INSTALL?MENT( PLAN)?|STOP PAYMENT|DORMANT ACCOUNT|RETURNED (ITEM|PAYMENT)) FEES?\\b|\\b(ATM|ABM|E-?TFR|E-?TRANSFER)\\b.*\\bFEES?\\b|\\bFRAIS (MENSUELS|ANNUELS|DE SERVICE|BANCAIRES|DE TENUE DE COMPTE|DE TRANSACTION|DU PLAN|DE D[EÉ]COUVERT)|\\bPROVISION INSUFFISANTE\\b', 'Bank Fees'],
+  ['kw_cash', '^(?!.*\\b(FEES?|FRAIS|INTEREST|INT[EÉ]R[EÊ]TS?)\\b).*(\\bCASH ADVANCE\\b|\\bAVANCE DE FONDS\\b|\\bATM\\b|\\bABM\\b|\\bCASH WITHDRAWAL\\b|\\bGAB\\b|\\bGUICHET AUTOMATIQUE\\b|\\bRETRAIT (AU GUICHET|D.ARGENT|EN ESP[EÈ]CES))', 'Cash Withdrawal'],
   ['kw_card_payment', '\\b(VISA|MASTERCARD|MC|AMEX) PAYMENT\\b|\\bPAYMENT - THANK YOU\\b|\\bPAYMENT THANK YOU\\b|\\bPAYMENT RECEIVED\\b|\\bTFR-TO C/C\\b|\\bAMEX BILL PYMT\\b|\\bCIBC CPD\\b|\\bPAIEMENT (VISA|MASTERCARD|MC|AMEX|CARTE DE CR[EÉ]DIT)\\b|\\bPAIEMENT -? ?MERCI\\b|\\bPAIEMENT RE[CÇ]U\\b', 'Credit Card Payment'],
   ['kw_transfer', '\\bTFR-(TO|FR)\\b|(^|[^-\\w])TRANSFER (TO|FROM)\\b|\\bONLINE TRANSFER\\b|\\bVIREMENT (ENTRE COMPTES|EN LIGNE|[AÀ] |DE |DU |AU |VERS )|\\bTRANSFERT (ENTRE COMPTES|[AÀ] |DE |DU |AU )', 'Transfers'],
-  ['kw_registered', '\\bMUTUAL FUNDS?\\b|\\b(RRSP|TFSA|RESP|FHSA) (CONTRIB|DEPOSIT)|\\bCOTISATION (AU |[AÀ] )?(REER|CELI|REEE|CELIAPP)\\b|\\b(REER|CELI|REEE|CELIAPP) (COTIS|D[EÉ]P[OÔ]T)', 'Investments'],
+  ['kw_registered', '\\bMUTUAL FUNDS?\\b|\\bTD (EASY ?TRADE|WATERHOUSE|DIRECT INVESTING)\\b|\\b(RRSP|TFSA|RESP|FHSA) (CONTRIB|DEPOSIT)|\\bCOTISATION (AU |[AÀ] )?(REER|CELI|REEE|CELIAPP)\\b|\\b(REER|CELI|REEE|CELIAPP) (COTIS|D[EÉ]P[OÔ]T)', 'Investments'],
   ['kw_mortgage', '\\bMORTGAGE\\b|\\bMTG\\b|\\bHYPOTH[EÉ]', 'Mortgage/Rent'],
   ['kw_property_tax', '\\bPROPERTY TAX\\b|\\bPROP TAX\\b|\\bTAXES? MUNICIPALES?\\b|\\bTAXES? FONCI[EÈ]RES?\\b|\\bIMP[OÔ]TS? FONCIERS?\\b', 'Property Tax'],
   // Payments to (and refunds from) CRA and Revenu Québec: instalments, balances owing. Not "GOVERNMENT OF
   // CANADA", which also pays benefits.
-  ['kw_income_tax', '\\bCRA (TAX|PAYMENT|INSTAL)|\\bPAY TO:? CRA\\b|(^|\\b(CANADA|CRA|INCOME) )TAX REFUND\\b|\\bREMBOURSEMENT D.IMP[OÔ]TS?\\b|\\bCANADA REVENUE AGENCY\\b|\\bRECEIVER GENERAL\\b|\\bREVENU QU[EÉ]BEC\\b|\\bTAX INSTAL?LMENT|\\bACOMPTES? PROVISIONNELS?\\b', 'Income Tax'],
+  ['kw_income_tax', '^CANADA +RIT$|\\bCRA (TAX|PAYMENT|INSTAL)|\\bPAY TO:? CRA\\b|(^|\\b(CANADA|CRA|INCOME) )TAX REFUND\\b|\\bREMBOURSEMENT D.IMP[OÔ]TS?\\b|\\bCANADA REVENUE AGENCY\\b|\\bRECEIVER GENERAL\\b|\\bREVENU QU[EÉ]BEC\\b|\\bTAX INSTAL?LMENT|\\bACOMPTES? PROVISIONNELS?\\b', 'Income Tax'],
   // Stations and franchises print the owner or street first ("MAIN ST ESSO", "SAM'S NO FRILLS"), which the alias table, matching from the start, misses.
   ['kw_fuel', '\\bESSO\\b|\\bPETRO[- ]?CANADA\\b|\\bULTRAMAR\\b', 'Fuel'],
   ['kw_groceries', '\\bNO ?FRILLS\\b|\\bYOUR INDEPENDENT GROCER\\b|\\bVALU-?MART\\b', 'Groceries'],
   // Card rewards paid as a credit: a rebate, not income (and not a refund of one purchase).
   ['kw_rewards', '\\bREWARDS? REDEMPTION\\b|\\bCASH ?BACK (REWARDS?|CREDIT|REDEMPTION)\\b', 'Refunds'],
+  // Lines of a deduction or credit (list_potential_deductions): unrecognized, the total there is silently too low.
+  ['kw_childcare', '^(?!.*\\b(DOG|DOGGY|DOGGIE|PET|PUPPY|CAT)\\b).*(\\bDAY ?CARE\\b|\\bCHILD ?CARE\\b|\\bGARDERIE\\b|\\bMONTESSORI\\b|\\bPRE-?SCHOOL\\b|\\bNURSERY SCHOOL\\b|\\b(BEFORE|AFTER)[- ]SCHOOL (CARE|PROGRAM)|\\bBABYSIT|\\bSERVICE DE GARDE\\b)', 'Childcare'],
+  ['kw_donations', '^(?!.*\\b(THRIFT|STORE|BLOOD)\\b).*(\\bDONATIONS?\\b|\\bCANADA ?HELPS\\b|\\bUNICEF\\b|\\bRED CROSS\\b|\\bUNITED WAY\\b|\\bCENTRAIDE\\b|\\bSALVATION ARMY\\b|\\bWORLD VISION\\b|\\bPLAN (INTERNATIONAL )?CANADA\\b|\\bDOCTORS WITHOUT BORDERS\\b|\\bM[EÉ]DECINS SANS FRONTI[EÈ]RES\\b|\\bCANCER SOCIETY\\b|\\bHEART (AND|&) STROKE\\b|\\bSICK ?KIDS FOUNDATION\\b|\\bHOSPITAL FOUNDATION\\b|\\bFOOD BANK\\b)', 'Donations'],
+  ['kw_tuition', '\\bTUITION\\b|\\bFRAIS DE SCOLARIT|\\bUNIVERSITY\\b(?!.*\\bPARKING\\b).*\\bFEES\\b', 'Tuition'],
+  ['kw_union_dues', '\\b(UNION|PROFESSIONAL) DUES\\b|\\bCOTISATIONS? SYNDICALES?\\b', 'Union Dues'],
+  ['kw_moving', '\\bU-?HAUL\\b|\\bMOVERS\\b|\\bMOVING (CO|COMPANY|SERVICES?|(AND|&) STORAGE)\\b|\\bD[EÉ]M[EÉ]NAGE(MENT|UR)', 'Moving'],
+  ['kw_condo_fees', '\\bCONDO(MINIUM)? (FEES?|CORP\\w*)\\b|\\bSTRATA (FEES?|CORP\\w*|PLAN)\\b|\\bFRAIS DE (CONDO|COPROPRI)', 'Condo Fees'],
+  // A vet's "ANIMAL HOSPITAL" is not a medical expense; the id sorts before every Health rule.
+  ['kw_animal', '^(?!.*( PAY| PAYROLL)$).*(\\bVETERINAR|\\bV[EÉ]T[EÉ]RINAIRE|\\bVET (CLINIC|HOSPITAL)\\b|\\b(ANIMAL|PET|CAT|DOG) (HOSPITAL|CLINIC|DENTAL|PHARMACY|MEDICAL)\\b)', 'Pets'],
+  // What a benefits insurer pays back belongs against what was spent: CRA counts medical expenses less reimbursements.
+  ['kw_claims', '\\b(SUN ?LIFE|MANULIFE|CANADA LIFE|GREEN ?SHIELD|BLUE ?CROSS|GREAT[- ]WEST LIFE|GWL|EQUITABLE LIFE)\\b.*\\bCLAIMS?\\b|\\b(HEALTH|HLTH|DENTAL|DENT|DRUG)\\b.*\\bCLAIMS?\\b', 'Health'],
   // Health (sensitive: the merchant is withheld). A miss shows the merchant, so these lean wide;
   // French forms included. A pattern never ends with \\b after an accented letter (\\b is ASCII-only).
   ['kw_pharmacy', '\\bPHARMAC(Y|IE|IST)\\b|\\bDRUG ?(STORE|MART)\\b|\\bAPOTHECARY\\b', 'Pharmacy'],
@@ -79,10 +90,13 @@ const PLAIN_WORDS: readonly [string, string, string][] = [
   ['word_groceries', 'SUPERMARKET|SUPERMARCH[EÉ]|GROCER|GROCERS|GROCERY|GROCERIES|[EÉ]PICERIE|BOUCHERIE|FRUITERIE|HALAL MEATS?|FOOD MARKET|MEAT (SHOP|MARKET)|FARMERS.? MARKET', 'Groceries'],
   ['word_auto', 'CAR ?WASH|LAVE-?AUTO|OIL CHANGE|AUTO (REPAIRS?|SERVICE|GLASS|BODY)|AUTOBODY', 'Auto Maintenance'],
   ['word_parking', 'PARKING|PARKADE|STATIONNEMENT', 'Parking'],
+  ['word_fitness', 'GYM|FITNESS|YOGA|PILATES|CROSSFIT|MARTIAL ARTS', 'Fitness'],
+  ['word_personal_care', 'BARBERS?|BARBERSHOP|HAIRCUTS?|HAIRDRESS(ER|ING)|HAIR (SALON|STUDIO|DESIGN|CUTS?)|NAILS? (SALON|BAR|SPA|STUDIO)|BEAUTY (SALON|BAR|STUDIO)|DAY SPA|COIFFURE', 'Personal Care'],
+  ['word_pets', 'PETS|PET (STORE|SHOP|SUPPL(Y|IES)|FOODS?|GROOMING|BOARDING|SITTING)|PETSMART|PET ?VALU|DOG (GROOM(ING|ERS?)|WALK(ING|ERS?)|DAYCARE|BOARDING)|DOGGY DAYCARE|ANIMALERIE', 'Pets'],
   ['word_entertainment', 'CINEMAS?|CIN[EÉ]MA|MOVIE THEAT(RE|ER)|BOWLING|AMUSEMENT PARK|MUSEUM|MUS[EÉ]E|AQUARIUM|GO[- ]?KARTS?|GO KARTING|MINI ?(GOLF|PUTT)|TRAMPOLINE|CONSERVATION AREA|PROVINCIAL PARK', 'Entertainment'],
 ];
 /** Pay, a deposit or a transfer that happens to name such a business ("JOES PIZZA PAY") is not a purchase there. */
-const NOT_A_PURCHASE = '(^|[^A-Z])(PAY|PAYROLL|PAIE|SALARY|SALAIRE|DEPOSIT|D[EÉ]P[OÔ]T|E-?TFR|E-?TRANSFER|VIREMENT|TFR|RENT|LOYER|LOAN|LN)([^A-Z]|$)';
+const NOT_A_PURCHASE = '(^|[^A-Z])(PAY|PAYROLL|PAIE|SALARY|SALAIRE|DEPOSIT|D[EÉ]PÔT|DÉPOT|DEPOT (DIRECT|DE|PAR)|E-?TFR|E-?TRANSFER|VIREMENT|TFR|RENT|LOYER|LOAN|LN)([^A-Z]|$)';
 const plainWords = (words: string): string => `^(?!.*${NOT_A_PURCHASE}).*(^|[^A-ZÀ-ÿ])(${words})([^A-ZÀ-ÿ]|$)`;
 
 export const DEFAULT_RULES: readonly DefaultRule[] = [

@@ -187,6 +187,8 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.120 What changes with time, tried with the clock set to January–March 2027: net worth no longer drops a mortgage after 62 days while its home stays in (`test/net-worth-over-time.test.ts`); `project_mortgage` extras start today
 - [x] 5.121 `src/rules/data/2025.json` from canada.ca (2026-12-13), `test/rules-data-2025.test.ts`; the 2026 estimate agrees with CRA's T4032-ON example; 2026 Ontario Health Premium now cites a 2026-dated page (2026.4). Owner spot-check pending
 - [x] 5.122 RESP, room, bills, cash flow and balances of an invented household worked out by hand for December 2026 and January 2027: all agree but RESP room in January, which forgot last year's grant (`cesg_expected_since_facts_cents`, case J in `test/resp-cra-check.test.ts`)
+- [x] 5.123 Common wordings (`test/common-wordings.test.ts`): `list_potential_deductions` promised seven lines and had data for three (2025.2, 2026.5, 2027.4 add tuition, union dues, home office, moving from canada.ca, 2026-12-14); daycare, donations, card interest, federal deposits and more had no category; equal-priority built-in rules applied in a different order after an upgrade; new Condo Fees, Fitness, Personal Care, Pets
+- [x] 5.124 An invented household's year worked out by hand (`test/household-year.test.ts`): totals agree to the cent; card returns from uncategorized shops counted as income, a mortgage payment hid every large purchase from `find_anomalies`, an imported savings account could not be marked as savings
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user

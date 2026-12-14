@@ -89,9 +89,10 @@ export class Categorizer {
   ) {}
 
   static load(db: DB): Categorizer {
-    // Lower priority wins; among equals the newest rule wins, so a user can refine.
+    // Lower priority wins; among the user's own the newest wins, so a user can refine. Shipped rules go by id, never by
+    // date: one added by a later version would otherwise win in an upgraded database and lose in a new one.
     const rows = db
-      .prepare(`SELECT rule_id, match_type, pattern, category, priority, is_user_defined FROM category_rules ORDER BY priority, created_at DESC, rule_id`)
+      .prepare(`SELECT rule_id, match_type, pattern, category, priority, is_user_defined FROM category_rules ORDER BY priority, is_user_defined DESC, CASE is_user_defined WHEN 0 THEN NULL ELSE created_at END DESC, rule_id`)
       .all() as RuleRow[];
     const rules = rows.flatMap((r) => {
       try {
