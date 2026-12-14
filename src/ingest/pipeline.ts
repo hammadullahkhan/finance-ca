@@ -466,7 +466,9 @@ export async function ingestStatement(
       if (reconciles === null) {
         warnings.push({
           code: 'reconciliation_not_possible',
-          message: 'This format gives a closing balance but no opening balance, so opening + transactions = closing cannot be checked. A missed or duplicated row would not be detected.',
+          message: parsed.closingBalanceCents === null
+              ? 'This file gives no opening and closing balance, so opening + transactions = closing cannot be checked. A missed or duplicated row would not be detected.'
+              : 'This format gives a closing balance but no opening balance, so opening + transactions = closing cannot be checked on this file alone. Once the statement before it is stored, a missed or duplicated row shows as a balance_break.',
         });
       } else if (!reconciles) {
         warnings.push({
@@ -542,6 +544,10 @@ export async function ingestStatement(
         });
         updateBatchCounts(ctx.db, batchId, inserted);
 
+        if (parsed.balanceAsOf) {
+          const today = localDate(ctx.clock());
+          upsertStatementBalance(ctx.db, accountId, parsed.balanceAsOf.date > today ? today : parsed.balanceAsOf.date, parsed.balanceAsOf.cents, batchId);
+        }
         if (parsed.period && parsed.closingBalanceCents !== null) {
           upsertStatementBalance(ctx.db, accountId, parsed.period.to, parsed.closingBalanceCents, batchId);
           if (reconciles === true) {

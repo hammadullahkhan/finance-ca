@@ -147,6 +147,10 @@ layouts live in `src/ingest/parsers/banks.ts` on a shared column-mapped reader
 (`shared/mapped-csv.ts`), so correcting one after seeing a real export is a
 layout edit plus a version bump. Those CSVs and OFX carry no opening balance:
 `reconciliation: 'not_possible'` (see doc 02, `balance_reconciles = null`).
+OFX `LEDGERBAL` is the balance at download. When its date is not the export's
+last day it is the closing balance only if no row was posted after it; otherwise
+it is stored as the balance of its own date (`balanceAsOf`, warning
+`balance_date_differs`) and the batch has no closing balance (parser version 2).
 OFX is generic (`generic: true`): naming a bank does not exclude it. A file
 holding several accounts is refused, never merged.
 

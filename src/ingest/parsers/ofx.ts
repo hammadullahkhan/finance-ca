@@ -89,7 +89,7 @@ const looksLikeOfx = (head: string): boolean => /OFXHEADER\s*:|<\?OFX\b|<OFX>/i.
 
 export const ofx: StatementParser = {
   id: 'ofx',
-  version: 1,
+  version: 2, // 2: a ledger balance of another day is no longer taken for the closing balance
   institution: 'Other',
   format: 'ofx',
   generic: true,
@@ -186,8 +186,13 @@ export const ofx: StatementParser = {
       }
     }
     const balDate = ledger === undefined ? null : ofxDate(tag(ledger, 'DTASOF'));
-    if (closing !== null && period && balDate && balDate !== period.to) {
-      warnings.push({ code: 'balance_date_differs', message: `LEDGERBAL is dated ${balDate}, the export ends ${period.to}; the balance is stored at the end of the export.` });
+    // Banks give the balance at download, so an export of last month carries today's. It is the closing balance only when
+    // nothing in the file was posted between the two days; after the export's end nobody can tell.
+    let balanceAsOf: { date: string; cents: number } | undefined;
+    if (closing !== null && period && balDate && balDate !== period.to && (balDate > period.to || rows.some((r) => (r.postedDate ?? r.txnDate) > balDate))) {
+      balanceAsOf = { date: balDate, cents: closing };
+      closing = null;
+      warnings.push({ code: 'balance_date_differs', message: `LEDGERBAL is dated ${balDate} and the export ends ${period.to}: it is stored as the balance on ${balDate}, and the export has no closing balance.` });
     }
 
     return {
@@ -196,6 +201,7 @@ export const ofx: StatementParser = {
       periodSource: 'derived_from_rows',
       openingBalanceCents: null,
       closingBalanceCents: closing,
+      ...(balanceAsOf ? { balanceAsOf } : {}),
       rows,
       failedRows,
       warnings,

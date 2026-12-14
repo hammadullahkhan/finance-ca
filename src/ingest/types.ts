@@ -56,6 +56,8 @@ export interface ParseResult {
   periodSource: PeriodSource;
   openingBalanceCents: number | null;
   closingBalanceCents: number | null;
+  /** A balance the file states for a day other than its last one (OFX gives the balance at download). Stored under its own date. */
+  balanceAsOf?: { date: IsoDate; cents: number };
   rows: ParsedRow[];
   failedRows: FailedRow[];
   warnings: ParserWarning[];

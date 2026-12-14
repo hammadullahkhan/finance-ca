@@ -250,7 +250,10 @@ not the account's: a replaced card, or another account) and
 > It is `null` when the format carries no opening balance (OFX, and the
 > RBC/Scotiabank/BMO/CIBC CSVs): the check is not possible, a
 > `reconciliation_not_possible` warning says so, and the batch is **not**
-> flagged — a missed or duplicated row in such a file would go undetected.
+> flagged. With a closing balance (OFX), a missed or duplicated row still shows
+> as a `balance_break` once the statement before it is stored: the opening
+> balance is worked out as closing less the file's rows. Without one it would go
+> undetected.
 
 ### `get_ingest_report`
 Full detail for a past batch, including the rows that failed to parse:

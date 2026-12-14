@@ -46,6 +46,8 @@ First public version. Local only: no network access at runtime.
 - Built-in category rules apply in the same order in an upgraded database as in a new one
 - A return or chargeback on a card from a shop with no category is a refund, not income; get_cash_flow
   gives the part of inflow with no category
+- OFX: a missing row shows as a balance break once the statement before it is stored, and a balance dated
+  after the export ends is stored under its own date instead of as the closing balance
 - upsert_account_facts can turn an imported chequing account into savings
 - annualized_cost_cents is null for a recurring charge that has ended
 - get_resp_status takes the grant on contributions seen since an older statement off the grant room and the lifetime

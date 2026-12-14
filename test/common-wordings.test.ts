@@ -20,6 +20,9 @@ describe('common wordings', () => {
       ['GST        GST', 'Benefits'],
       ['ONTARIO TRILLIUM BENEFIT', 'Benefits'],
       ['CANADA RIT', 'Income Tax'],
+      // OFX files carry a memo after the name.
+      ['CANADA FPT EFT CREDIT', 'Benefits'],
+      ['CANADA PRO DIRECT DEPOSIT', 'Benefits'],
       ['CANADA PRO SHOP', null],
       ['FAKETOWN DAYCARE', 'Childcare'],
       ['GARDERIE FICTIVE', 'Childcare'],

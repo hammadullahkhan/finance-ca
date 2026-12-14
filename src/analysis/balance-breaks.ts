@@ -7,6 +7,9 @@
  * own and cannot see this; month coverage cannot either, since both months
  * are "covered".
  *
+ * A format with no opening balance (OFX) gets one here: its closing balance less
+ * its rows. A row missing from such a file then shows as a break too.
+ *
  * Only batches that do not overlap are compared: a batch whose first day lies
  * inside another batch was deduplicated against it, and its opening balance is
  * mid-way through that batch.
@@ -34,10 +37,19 @@ interface Row {
   closing_balance_cents: number | null;
 }
 
+/** Version 1 of the OFX reader took a balance of another day for the closing one, and said so. */
+const CLOSING = `(CASE WHEN b.warnings_json LIKE '%"balance_date_differs"%' THEN NULL ELSE b.closing_balance_cents END)`;
+
 export function findBalanceBreaks(db: DB, opts: { from?: string | undefined; to?: string | undefined; accountIds?: readonly string[] | undefined } = {}): BalanceBreak[] {
   const rows = db
     .prepare(
-      `SELECT batch_id, account_id, period_from, period_to, opening_balance_cents, closing_balance_cents FROM ingest_batches
+      `SELECT b.batch_id, b.account_id, b.period_from, b.period_to,
+              CASE WHEN b.opening_balance_cents IS NULL AND b.rows_failed = 0 AND ${CLOSING} IS NOT NULL THEN ${CLOSING} -
+                (SELECT COALESCE(SUM(t.amount_cents), 0) FROM transactions t WHERE t.batch_id = b.batch_id) -
+                (SELECT COALESCE(SUM(t.amount_cents), 0) FROM shared_rows s JOIN transactions t ON t.id = s.transaction_id WHERE s.batch_id = b.batch_id)
+              ELSE b.opening_balance_cents END AS opening_balance_cents,
+              ${CLOSING} AS closing_balance_cents
+       FROM ingest_batches b
        WHERE period_from IS NOT NULL AND period_to IS NOT NULL ORDER BY account_id, period_from, period_to, batch_id`,
     )
     .all() as Row[];
