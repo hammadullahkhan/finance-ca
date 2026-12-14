@@ -113,8 +113,9 @@ file and restart to begin a new database, then ingest your statements again.
 
 `npm run build:extension` in a copy of this repository makes
 `build/mcp-canadian-finance-<version>-<system>.mcpb` for the system it runs on. In
-Claude Desktop open Settings → Extensions, drag the file there, choose Install, and pick your data
-folder (one you already use keeps all its data). If the server is already in
+Claude Desktop open Settings → Desktop app → Extensions → Manage (in some versions Settings has its own
+Extensions row), drag the file onto that page, choose Install, and pick your data folder (one you
+already use keeps all its data). The Plugins page refuses it: an extension is not a plugin. If the server is already in
 `claude_desktop_config.json`, take that entry out, or Claude sees every tool twice.
 A new version installs the same way, over the old one.
 
