@@ -18,6 +18,7 @@ import { makePdf } from '../helpers/make-pdf.js';
 const ROOT = join(import.meta.dirname, '..', '..');
 
 interface Manifest {
+  long_description: string;
   version: string;
   server: { entry_point: string; mcp_config: { command: string; args: string[]; env: Record<string, string> } };
   compatibility: { platforms: string[] };
@@ -72,6 +73,7 @@ describe('the Claude Desktop extension', () => {
     expect(names.filter((f) => /\.node$/.test(f) && !f.includes(`/prebuilds/${process.platform}`))).toEqual([]);
     expect(names.filter((f) => /^(src|test|statements|data|config|docs)\//.test(f) || /\.(csv|ofx|qfx|pdf|db|map)$/.test(f))).toEqual([]);
     expect(names.filter((f) => /node_modules\/(vitest|typescript|eslint)\//.test(f))).toEqual([]);
+    expect(manifest.long_description).toMatch(/Build: \d{4}-\d\d-\d\d(, commit [0-9a-f]{7,}( with uncommitted changes)?)?\.$/);
     expect(manifest.compatibility.platforms).toEqual([process.platform]);
     expect(manifest.user_config['data_folder']).toMatchObject({ type: 'directory', required: true });
   });
@@ -106,7 +108,7 @@ describe('the Claude Desktop extension', () => {
       return JSON.parse(text) as Record<string, unknown>;
     };
     await call('list_pending_statements');
-    mkdirSync(join(home, 'statements', 'inbox'), { recursive: true });
+    // The server made the inbox in the new folder.
     const spec = readFileSync(join(ROOT, 'test', 'fixtures', 'td-credit-card-pdf', 'typical.txt'), 'utf8');
     writeFileSync(join(home, 'statements', 'inbox', 'card.pdf'), makePdf(spec));
     expect(await call('ingest_statement', { path: 'statements/inbox/card.pdf' })).toMatchObject({ status: 'ok', balance_reconciles: true });

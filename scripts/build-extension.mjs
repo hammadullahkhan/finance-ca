@@ -9,6 +9,7 @@
 // advisories with no fix, and the format needs forty lines (docs/06 §7).
 
 import { Buffer } from 'node:buffer';
+import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +23,18 @@ const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
 
 const REPO = pkg.repository.url.replace(/^git\+/, '');
 
+/** Which build this is, shown on the extension's page in Claude Desktop: the version alone stays the same between releases. */
+function buildLabel() {
+  const now = new Date();
+  const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+  try {
+    const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    return `${day}, commit ${git('rev-parse', '--short=7', 'HEAD')}${git('status', '--porcelain') === '' ? '' : ' with uncommitted changes'}`;
+  } catch {
+    return day; // not a git copy
+  }
+}
+
 const manifest = {
   manifest_version: '0.3',
   name: pkg.name,
@@ -33,7 +46,8 @@ const manifest = {
     'mortgage and registered accounts. It reports numbers and gives no advice.\n\n' +
     'The server makes no network requests: your files and its database stay in the folder you choose. What Claude reads from it to ' +
     'answer you goes to Claude, like the rest of the conversation.\n\n' +
-    'Put statements in the folder’s `statements/inbox`, then ask Claude to read them.',
+    'Put statements in the folder’s `statements/inbox`, then ask Claude to read them.\n\n' +
+    `Build: ${buildLabel()}.`,
   author: { name: pkg.author },
   repository: { type: 'git', url: REPO },
   documentation: `${REPO.replace(/\.git$/, '')}#readme`,
