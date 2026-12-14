@@ -3,14 +3,18 @@
  * MCP server entrypoint. stdio only: this process opens no socket and makes
  * no network request (CLAUDE.md rule 5).
  *
+ * When it cannot start for a reason the user can fix, a client's session is still
+ * answered: see start-problem.ts.
+ *
  * Usage: mcp-canadian-finance [--home <dir>] | --help | --version
  */
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createApp } from './app.js';
-import { ConfigError } from './config.js';
-import { NewerSchemaError, StorageError } from './store/db.js';
 import { parseCli, USAGE } from './cli.js';
+import type { AppContext } from './server/context.js';
 import { createServer, SERVER_VERSION } from './server/register.js';
+import { startProblem } from './server/start-problem.js';
+import { storageErrorMessage } from './store/db.js';
 import { logError } from './log.js';
 
 async function main(): Promise<void> {
@@ -22,15 +26,32 @@ async function main(): Promise<void> {
     console.error(`mcp-canadian-finance: ${action.message}\n\n${USAGE}`);
     process.exit(2);
   }
-  const ctx = createApp(action.home);
-  const server = createServer(ctx);
-  await server.connect(new StdioServerTransport());
-  console.error(`mcp-canadian-finance ready (home: ${ctx.config.home})`);
+  const start = (): AppContext => {
+    const ctx = createApp(action.home);
+    process.exitCode = 0;
+    console.error(`mcp-canadian-finance ready (home: ${ctx.config.home})`);
+    return ctx;
+  };
+  let app: AppContext | typeof start;
+  try {
+    app = start();
+  } catch (err) {
+    // In a terminal nobody is waiting for an answer: print the problem and stop.
+    if ((startProblem(err) ?? storageErrorMessage(err)) === null || process.stdin.isTTY) throw err;
+    reportStartFailure(err);
+    process.exitCode = 1;
+    app = start;
+  }
+  await createServer(app).connect(new StdioServerTransport());
+}
+
+/** A settings problem is the user's to fix: say what it is, without a stack trace. */
+function reportStartFailure(err: unknown): void {
+  if (err instanceof Error && startProblem(err) !== null) console.error(`mcp-canadian-finance: ${err.message}`);
+  else logError('mcp-canadian-finance', err);
 }
 
 main().catch((err: unknown) => {
-  // A settings problem is the user's to fix: say what it is, without a stack trace.
-  if (err instanceof ConfigError || err instanceof NewerSchemaError || err instanceof StorageError) console.error(`mcp-canadian-finance: ${err.message}`);
-  else logError('mcp-canadian-finance', err);
+  reportStartFailure(err);
   process.exit(1);
 });

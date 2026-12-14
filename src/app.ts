@@ -6,7 +6,7 @@ import { detectTransfers } from './categorize/transfers.js';
 import { loadConfig } from './config.js';
 import { loadRules } from './rules/loader.js';
 import type { AppContext } from './server/context.js';
-import { openDatabase, systemClock, type Clock } from './store/db.js';
+import { openDatabase, systemClock, unopenable, type Clock, type DB } from './store/db.js';
 import { applySensitiveCategories, seedDefaultCategories } from './store/repositories/categories.js';
 
 /**
@@ -19,7 +19,21 @@ const DERIVATION_VERSION = '2';
 export function createApp(home: string, opts: { clock?: Clock; dbPath?: string; rulesDir?: string } = {}): AppContext {
   const config = loadConfig(home);
   const clock = opts.clock ?? systemClock;
-  const db = openDatabase(opts.dbPath ?? config.dbPath);
+  const dbPath = opts.dbPath ?? config.dbPath;
+  const db = openDatabase(dbPath);
+  try {
+    prepare(db, clock, config.settings.sensitive_categories);
+  } catch (err) {
+    db.close(); // the caller may try again (src/index.ts)
+    throw unopenable(dbPath, err) ?? err;
+  }
+  const rules = loadRules(opts.rulesDir);
+  for (const p of rules.problems) console.error(`rules data ${p.file} not loaded: ${p.error}`);
+  return { db, config, clock, rules };
+}
+
+/** Brings the stored categories, default rules and what is derived from them up to this version. */
+function prepare(db: DB, clock: Clock, sensitiveCategories: readonly string[]): void {
   seedDefaultCategories(db, clock);
   // New or changed default rules (a newer version) re-derive everything an applied recategorize
   // does: categories, transfer pairs (which need a transfer category) and recurring charges (which
@@ -35,8 +49,5 @@ export function createApp(home: string, opts: { clock?: Clock; dbPath?: string; 
     refreshRecurring(db, clock);
     db.prepare(`INSERT INTO schema_meta (key, value) VALUES ('merchant_fingerprint', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(derivedBy);
   }
-  applySensitiveCategories(db, config.settings.sensitive_categories);
-  const rules = loadRules(opts.rulesDir);
-  for (const p of rules.problems) console.error(`rules data ${p.file} not loaded: ${p.error}`);
-  return { db, config, clock, rules };
+  applySensitiveCategories(db, sensitiveCategories);
 }

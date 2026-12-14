@@ -93,9 +93,14 @@ When an upgrade changes the database layout, the server first copies the old
 database to `data/finance.db.pre-v<N>.bak` (same privacy as the database
 itself; delete it once you are happy with the upgrade). A database written by a
 newer version is refused rather than changed: upgrade instead of downgrading.
-A database file that cannot be read (cut short by a sync tool or a full disk)
-stops the server with a message saying so and nothing is changed: rename the
-file and restart to begin a new database, then ingest your statements again.
+That holds for a copy already running too: once another copy has upgraded the
+database, the older one answers every question with that message.
+
+When the server cannot open your data (a mistake in `settings.json`, a drive
+that is not connected, a database file cut short by a sync tool), it stays
+connected and answers with the reason, and works again as soon as the problem is
+fixed. Nothing is changed meanwhile. For a damaged database file, rename the
+file to begin a new database, then ingest your statements again.
 
 `config/settings.json` (all keys optional):
 

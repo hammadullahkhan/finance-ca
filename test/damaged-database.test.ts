@@ -4,7 +4,7 @@
  * changes nothing, and says how to start again. It used to crash with a raw
  * SQLite stack trace.
  */
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { createServer } from '../src/server/register.js';
 import { defineTool } from '../src/server/tool.js';
-import { DamagedDatabaseError, openDatabase, StorageError, storageErrorMessage } from '../src/store/db.js';
+import { DamagedDatabaseError, openDatabase, StorageError, storageErrorMessage, unopenable } from '../src/store/db.js';
 
 const fresh = (): string => join(mkdtempSync(join(tmpdir(), 'mcf-dmg-')), 'finance.db');
 
@@ -61,6 +61,25 @@ describe('other storage failures', () => {
     const p = make(mkdtempSync(join(tmpdir(), 'mcf-open-')));
     expect(() => openDatabase(p)).toThrow(StorageError);
     expect(() => openDatabase(p)).toThrow(/^cannot open the database at .* check --home \(or CANADIAN_FINANCE_HOME\) and its permissions\.$/);
+  });
+
+  it('a drive that is not connected: says so, instead of a stack trace', () => {
+    const missing = Object.assign(new Error("ENOENT: no such file or directory, mkdir 'Q:\\\\finance\\\\data'"), { code: 'ENOENT' });
+    expect(unopenable('Q:\\finance\\data\\finance.db', missing)?.message).toMatch(/^cannot open the database at Q:.* the drive is not connected\.$/);
+  });
+
+  it('a database file that cannot be written stops the start with the same plain error, and closes it', () => {
+    const home = mkdtempSync(join(tmpdir(), 'mcf-ro-'));
+    createApp(home).db.close();
+    const file = join(home, 'data', 'finance.db');
+    chmodSync(file, 0o444);
+    try {
+      expect(() => createApp(home)).toThrow(StorageError);
+      expect(() => createApp(home)).toThrow(/^cannot open the database at .*read-?only/i);
+    } finally {
+      chmodSync(file, 0o644);
+    }
+    createApp(home).db.close();
   });
 
   it.each([

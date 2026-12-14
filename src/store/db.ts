@@ -44,14 +44,22 @@ export function openDatabase(path: string): DB {
           `backup copy sits next to it (${name}.pre-v<N>.bak), renaming that copy to ${name} restores it instead.`,
       );
     }
-    if (typeof code === 'string' && (code.startsWith('SQLITE_CANTOPEN') || ['ENOTDIR', 'EACCES', 'EPERM', 'EROFS', 'EISDIR'].includes(code))) {
-      throw new StorageError(
-        `cannot open the database at ${path} (${err instanceof Error ? err.message : code}). The data folder must be a folder this ` +
-          'user can create and write files in: check --home (or CANADIAN_FINANCE_HOME) and its permissions.',
-      );
-    }
-    throw err;
+    throw unopenable(path, err) ?? err;
   }
+}
+
+/** ENOENT: the folder is created when missing, so this is a drive that is not connected. */
+const CANNOT_OPEN = /^(SQLITE_CANTOPEN|SQLITE_READONLY)|^(ENOENT|ENOTDIR|EACCES|EPERM|EROFS|EISDIR)$/;
+
+/** The error for a database that cannot be opened for writing (every start writes to it), or null if `err` is something else. */
+export function unopenable(path: string, err: unknown): StorageError | null {
+  const code = (err as { code?: unknown }).code;
+  if (typeof code !== 'string' || !CANNOT_OPEN.test(code)) return null;
+  return new StorageError(
+    `cannot open the database at ${path} (${err instanceof Error ? err.message : code}). The data folder must be a folder this ` +
+      'user can create and write files in: check --home (or CANADIAN_FINANCE_HOME) and its permissions.' +
+      (code === 'ENOENT' ? ' If it is on a removable or network drive, the drive is not connected.' : ''),
+  );
 }
 
 /** A storage problem the user fixes (a path, a permission, a damaged file): printed without a stack trace. */
@@ -160,6 +168,21 @@ function existingSchemaVersion(db: DB): number {
   return t ? schemaVersion(db) : 0;
 }
 
+/**
+ * Before each tool call: has another copy of the server upgraded this database since it was opened here? A client can
+ * run two copies (an extension and a settings-file entry), and one opened earlier would go on reading and writing a
+ * layout it does not know, with answers that look right.
+ */
+export function assertKnownSchema(db: DB): void {
+  if (schemaVersion(db) <= LATEST_SCHEMA_VERSION) return;
+  throw new NewerSchemaError(
+    'a newer version of mcp-canadian-finance has upgraded the database since this copy of the server started, so this ' +
+      'older copy no longer reads or changes it. Nothing was lost. Another copy connected to this client may be the newer ' +
+      'one: its tools have the same names and still work. This copy goes away when the MCP client is fully quit and opened ' +
+      'again, if its entry has been removed or updated.',
+  );
+}
+
 export function schemaVersion(db: DB): number {
   const row = db.prepare(`SELECT value FROM schema_meta WHERE key = 'schema_version'`).get() as
     | { value: string }
@@ -174,7 +197,7 @@ export function migrate(db: DB): void {
     // An older build must not write to a schema it does not know (columns it would ignore, constraints it would break).
     throw new NewerSchemaError(
       `the database is at schema version ${current}, but this version of mcp-canadian-finance knows only up to ${LATEST_SCHEMA_VERSION}; ` +
-        'it was opened by a newer version. Upgrade mcp-canadian-finance; the database was not changed.',
+        'it was opened by a newer version. Upgrade mcp-canadian-finance, or remove this copy if the MCP client also runs the newer one; the database was not changed.',
     );
   }
   for (const m of MIGRATIONS) {

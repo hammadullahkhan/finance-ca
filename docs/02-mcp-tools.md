@@ -22,6 +22,15 @@ implementation detail.
   server started (an update, a rebuild), every answer carries a second text
   item beginning `server_notice:`; the JSON in the first item is unchanged. An
   MCP client can keep the old process for days, with nothing else to show it.
+- **An older copy stops when a newer one upgrades the database.** Two copies can
+  run in one client (an extension and a settings-file entry). Before each call
+  the server compares the database's schema version with the newest it knows; a
+  newer one makes the call an error that says so, and nothing is read or written.
+- **A server that cannot start still answers.** A mistake in `settings.json`, a
+  data folder that cannot be written, a drive that is not connected, a damaged or
+  newer database: the tools are listed, each call is an error with the reason
+  (the user's home folder shown as `~`) and tries again, so it works once the
+  problem is fixed. Run in a terminal, the server prints the reason and exits.
 - **Money is integer cents** in every input and output field named `*_cents`.
   Tools additionally return a `*_display` string (e.g. `"$1,204.55"`) for
   convenience, but the model should compute from cents.

@@ -157,6 +157,9 @@ First public version. Local only: no network access at runtime.
 - list_pending_statements reads only statement file types and lists at most `limit` files
 - Read-only, full-disk and unopenable-path failures are explained in plain words
 - A damaged database file stops startup with a plain message and recovery steps, not a stack trace
+- When the server cannot open its data (a settings mistake, a drive that is not connected, a damaged database), it
+  stays connected, answers with the reason, and works once that is fixed, without a restart
+- A copy of the server still running after a newer one upgraded the database stops reading and writing it, and says so
 - coverage_warning writes consecutive missing months as one "YYYY-MM..YYYY-MM" run
 - get_spending_summary lists at most `limit` groups (default 200) and sums the rest in `other`
 - find_anomalies returns at most `limit` flags (default 100), newest first, and says when it cut the list

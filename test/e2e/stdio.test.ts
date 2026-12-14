@@ -7,7 +7,8 @@
  */
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -76,5 +77,28 @@ describe('built server over stdio', () => {
     expect(again).toMatchObject({ status: 'already_ingested', batch_id: ing['batch_id'] });
     const nov2 = await b.call('get_spending_summary', { from: '2026-11-01', to: '2026-11-30', group_by: 'month' });
     expect(nov2['grand_total_cents']).toBe(-69985);
+  });
+
+  it('stays connected when it cannot start, says why, and recovers without a restart', async () => {
+    home = mkdtempSync(join(tmpdir(), 'mcf-e2e-bad-'));
+    mkdirSync(join(home, 'config'));
+    const settings = join(home, 'config', 'settings.json');
+    writeFileSync(settings, '{ "province": ');
+    const s = await start();
+    expect((await s.client.listTools()).tools.length).toBeGreaterThanOrEqual(24);
+    await expect(s.call('list_accounts')).rejects.toThrow(/cannot use its data: .*settings\.json is not valid JSON/);
+    expect(s.stderr()).toMatch(/^mcp-canadian-finance: .*settings\.json is not valid JSON/);
+    writeFileSync(settings, '{ "province": "ON" }');
+    expect(await s.call('list_accounts')).toEqual({ accounts: [] });
+    expect(s.stderr()).toMatch(/mcp-canadian-finance ready/);
+  });
+
+  it('ends with an error code when the client leaves before it could start', () => {
+    home = mkdtempSync(join(tmpdir(), 'mcf-e2e-bad-'));
+    mkdirSync(join(home, 'config'));
+    writeFileSync(join(home, 'config', 'settings.json'), '{');
+    const run = spawnSync(process.execPath, [ENTRY, '--home', home], { input: '', encoding: 'utf8', timeout: 20_000 });
+    expect([run.status, run.stdout]).toEqual([1, '']);
+    expect(run.stderr).toMatch(/not valid JSON/);
   });
 });

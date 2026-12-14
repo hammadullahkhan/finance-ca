@@ -8,7 +8,8 @@ import { ToolError, type ToolDef } from './tool.js';
 import { ALL_TOOLS } from './tools/index.js';
 import { logError } from '../log.js';
 import { similarNames } from './tools/shared.js';
-import { storageErrorMessage } from '../store/db.js';
+import { assertKnownSchema, storageErrorMessage } from '../store/db.js';
+import { startProblem } from './start-problem.js';
 
 export const SERVER_NAME = 'mcp-canadian-finance';
 /** From package.json, which sits two levels above both src/server/ and dist/server/ (and is always packed). */
@@ -59,7 +60,18 @@ function checkCategories(ctx: AppContext, names: readonly string[]): void {
   throw new ToolError(`unknown category ${parts.join(', ')}${unknown.length > LISTED ? `, and ${String(unknown.length - LISTED)} more` : ''}; list_categories shows the names`);
 }
 
-export function createServer(ctx: AppContext, tools: readonly ToolDef[] = ALL_TOOLS, outdated: () => boolean = watchProgram()): McpServer {
+/**
+ * `app` is the opened app, or a function that opens it: that one is tried on each call until it works (see
+ * start-problem.ts), and each failure is the answer to the call.
+ */
+export function createServer(app: AppContext | (() => AppContext), tools: readonly ToolDef[] = ALL_TOOLS, outdated: () => boolean = watchProgram()): McpServer {
+  let opened = typeof app === 'function' ? null : app;
+  const context = (): AppContext => {
+    if (typeof app === 'function') opened ??= app();
+    const ctx = opened as AppContext;
+    assertKnownSchema(ctx.db);
+    return ctx;
+  };
   const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION }, { instructions: INSTRUCTIONS });
   // A second text item, so the JSON of the answer itself stays as documented.
   const notice = (): { type: 'text'; text: string }[] => (outdated() ? [{ type: 'text' as const, text: OUTDATED_NOTICE }] : []);
@@ -81,15 +93,16 @@ export function createServer(ctx: AppContext, tools: readonly ToolDef[] = ALL_TO
       },
       async (args: unknown) => {
         try {
+          const ctx = context();
           if (!tool.writes) checkCommonArgs(ctx, args);
           const result = await tool.handler(ctx, args as never);
           // Compact JSON: the reader is a model, and indentation cost ~26% more context per response for nothing.
           return { content: [{ type: 'text' as const, text: JSON.stringify(result) }, ...notice()] };
         } catch (err) {
-          const storage = storageErrorMessage(err);
-          const message = storage ?? (err instanceof Error ? err.message : String(err));
+          const known = startProblem(err);
+          const message = known ?? storageErrorMessage(err) ?? (err instanceof Error ? err.message : String(err));
           // Unexpected errors go to stderr (never stdout: that is the protocol channel).
-          if (!(err instanceof ToolError)) logError(`[${tool.name}]`, err);
+          if (!(err instanceof ToolError) && known === null) logError(`[${tool.name}]`, err);
           return { isError: true, content: [{ type: 'text' as const, text: message }, ...notice()] };
         }
       },
