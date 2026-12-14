@@ -38,6 +38,8 @@ First public version. Local only: no network access at runtime.
   payment is found as recurring and as one bill
 - find_anomalies no longer flags everyday small purchases, two branches of a chain, or a recurring charge at its usual price
 - annualized_cost_cents is null for a recurring charge that has ended
+- get_resp_status takes the grant on contributions seen since an older statement off the grant room and the lifetime
+  remaining (cesg_expected_since_facts_cents); from January it used to offer last year's grant again
 - Rules data for 2025 (limits, brackets, credits, CPP and EI, RESP income bands), so tax, deduction and room questions
   about 2025 are answered; the 2026 estimate is checked against an example CRA publishes
 - get_net_worth keeps a mortgage, loan or investment balance for 400 days instead of 62 (the home stayed in the total

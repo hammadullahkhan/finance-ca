@@ -30,6 +30,8 @@ export interface BeneficiaryStatus {
   cesg_received_to_date_cents: number | null;
   /** Additional CESG part of the total, when known. It counts toward the lifetime cap but builds no carry-forward room. */
   additional_cesg_received_to_date_cents: number | null;
+  /** Basic grant on contributions seen in past years after the statement figures' date: it has used up room, but is not in the received figure. */
+  cesg_expected_since_facts_cents: number | null;
   cesg_lifetime_remaining_cents: number | null;
   annual_basic_grant_cents: number | null;
   carry_forward_grant_room_cents: number | null;
@@ -60,7 +62,7 @@ export function beneficiaryStatus(
 ): BeneficiaryStatus {
   const r = rules.get(year)?.registered.resp;
   const age = year - b.birth_year;
-  const after = observed.contributions.filter((c) => b.facts_as_of === null || c.date > b.facts_as_of);
+  const after = observed.contributions.filter((c) => (b.facts_as_of === null || c.date > b.facts_as_of) && yearOf(c.date) <= year);
   const thisYear = after.filter((c) => yearOf(c.date) === year).reduce((s, c) => s + c.amount_cents, 0);
   const toDate = b.contributions_to_date_cents === null && after.length === 0 ? null : (b.contributions_to_date_cents ?? 0) + after.reduce((s, c) => s + c.amount_cents, 0);
   const requires: string[] = [];
@@ -81,6 +83,7 @@ export function beneficiaryStatus(
     lifetime_contribution_room_cents: null,
     cesg_received_to_date_cents: b.cesg_received_to_date_cents,
     additional_cesg_received_to_date_cents: b.additional_cesg_received_to_date_cents,
+    cesg_expected_since_facts_cents: null,
     cesg_lifetime_remaining_cents: null,
     annual_basic_grant_cents: null,
     carry_forward_grant_room_cents: null,
@@ -125,23 +128,36 @@ export function beneficiaryStatus(
   }
   s.eligible_this_year = eligible;
 
-  // Grant entitlement accrued in past years (each year's own figure where a data file exists).
+  const received = b.cesg_received_to_date_cents ?? 0;
+  // Basic and Additional CESG share the lifetime cap; only basic CESG uses up grant room, because Additional CESG
+  // never carries forward (ESDC RESP provider user guide §1.1.1, §5.4, §5.5.3).
+  const additional = Math.min(b.additional_cesg_received_to_date_cents ?? 0, received);
+
+  // Grant entitlement accrued in past years (each year's own figure where a data file exists), and the part used by
+  // contributions seen since the statement: a figure dated last December knows nothing of this year's grant next January.
   let accrued = 0;
+  let expected = 0;
   let assumed = false;
   for (let y = start; y < Math.min(year, lastYear + 1); y++) {
     const ry = rules.get(y)?.registered.resp;
     if (!ry) assumed = true;
     accrued += ry ? annualGrant(ry) : grant;
+    if (r.cesg_conditional_ages.includes(y - b.birth_year) && b.cesg_condition_met === 0) continue;
+    const ofYear = after.filter((c) => yearOf(c.date) === y).reduce((n, c) => n + c.amount_cents, 0);
+    const room = Math.max(0, Math.min(accrued - (received - additional) - expected, r.cesg_lifetime_max_cents - received - expected));
+    expected += Math.min(applyPercent(ofYear, r.cesg_basic_rate_percent), (ry ?? r).cesg_annual_max_grant_cents, room);
   }
   if (assumed) notes.push(`Years without a rules data file are assumed to have had ${year}'s basic grant amount.`);
 
   if (b.cesg_received_to_date_cents === null) return s;
-  const received = b.cesg_received_to_date_cents;
-  // Basic and Additional CESG share the lifetime cap; only basic CESG uses up grant room, because Additional CESG
-  // never carries forward (ESDC RESP provider user guide §1.1.1, §5.4, §5.5.3).
-  const additional = Math.min(b.additional_cesg_received_to_date_cents ?? 0, received);
-  const lifetimeLeft = Math.max(0, r.cesg_lifetime_max_cents - received);
-  const basicReceived = received - additional;
+  s.cesg_expected_since_facts_cents = expected;
+  if (expected > 0) {
+    notes.push(
+      `cesg_expected_since_facts_cents is the basic grant that contributions seen after ${b.facts_as_of ?? 'the statement figures'}, in years before ${year}, should have attracted. It is taken off the grant room and the lifetime remaining; the next RESP statement's figures replace it.`,
+    );
+  }
+  const lifetimeLeft = Math.max(0, r.cesg_lifetime_max_cents - received - expected);
+  const basicReceived = received - additional + expected;
   const carry = Math.max(0, accrued - basicReceived);
   // Grant paid this year is inside a figure dated this year: anything beyond the past years' room used up this year's.
   const roomNow = Math.max(0, grant + accrued - basicReceived);

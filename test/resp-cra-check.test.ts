@@ -126,6 +126,21 @@ describe('RESP vs CRA/ESDC, tax year 2026', () => {
     expect(s.additional_cesg?.expected_cents).toBe(0);
   });
 
+  it('J: in January, the grant on last year\'s contributions is no longer room, though the statement predates it', () => {
+    // Born 2019, statement of 2025-12-31: basic CESG $1,000. $2,400 contributed in 2026 → $480 [CRA-CESG].
+    // Room 2019–2026 = 8 × $500 = $4,000 − $1,000 − $480 = $2,520; lifetime $7,200 − $1,480 = $5,720.
+    const b = child({ birth_year: 2019, contributions_to_date_cents: 500000, cesg_received_to_date_cents: 100000 });
+    const s = beneficiaryStatus(b, rules, 2027, contributions2026(240000), null);
+    expect(s).toMatchObject({ cesg_expected_since_facts_cents: 48000, carry_forward_grant_room_cents: 252000, cesg_lifetime_remaining_cents: 572000, contributions_this_year_cents: 0 });
+    expect(s.notes.join(' ')).toMatch(/the next RESP statement's figures replace it/);
+    // $8,000 in one year attracts $1,000, the most a year pays; with $300 of lifetime left, $300.
+    expect(beneficiaryStatus(b, rules, 2027, contributions2026(800000), null).cesg_expected_since_facts_cents).toBe(100000);
+    expect(beneficiaryStatus(child({ birth_year: 2010, cesg_received_to_date_cents: 690000 }), rules, 2027, contributions2026(800000), null)).toMatchObject({ cesg_expected_since_facts_cents: 30000, cesg_lifetime_remaining_cents: 0 });
+    // Asked about 2026 itself, the same contributions are this year's; asked about 2025, they have not happened.
+    expect(beneficiaryStatus(b, rules, 2026, contributions2026(240000), null)).toMatchObject({ cesg_expected_since_facts_cents: 0, carry_forward_grant_room_cents: 250000, contributions_this_year_cents: 240000 });
+    expect(beneficiaryStatus(b, rules, 2025, contributions2026(240000), null).contributions_to_date_cents).toBe(500000);
+  });
+
   it('I: when the split is unknown, the result says carry-forward may be understated', () => {
     const s = beneficiaryStatus(child({ birth_year: 2016, cesg_received_to_date_cents: 440000 }), rules, YEAR, contributions2026(0), null);
     expect(s.carry_forward_grant_room_cents).toBe(60000);

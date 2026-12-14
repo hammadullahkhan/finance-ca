@@ -758,6 +758,10 @@ which is a calculation, not advice. It is the smallest amount whose exact
 basic-grant share reaches this year's maximum, less contributions already
 seen this year. A family plan's contributions are never split between
 beneficiaries: they are reported under `family_plans` as unallocated.
+When the statement figures are from an earlier year,
+`cesg_expected_since_facts_cents` is the basic grant on contributions seen since
+then in years before `tax_year`; it is taken off the grant room and the lifetime
+remaining, so last year's grant is not offered again.
 At the conditional ages (16–17) eligibility needs
 `cesg_age_16_17_condition_met`; the additional income-tested grant needs
 `family_net_income_cents` on the RESP account.
