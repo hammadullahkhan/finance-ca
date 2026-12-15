@@ -493,8 +493,9 @@ statement text is not trusted, and a spreadsheet would run it as a formula.
 ### `get_spending_summary`
 Pre-aggregated totals. Use this instead of pulling thousands of rows.
 
-**Input:** `from`, `to`, `group_by` ∈ `month` | `category` | `merchant` |
-`account` | `month_category`; `categories?`, `account_ids?`,
+**Input:** `from`, `to`, `group_by` ∈ `month` | `quarter` | `year` | `category` |
+`merchant` | `account` | `month_category` | `year_category` (quarters are
+labelled `2026-Q1`, as in `get_cash_flow`; period groupings list in date order); `categories?`, `account_ids?`,
 `merchant_contains?` (one merchant's total, such as "how much at Costco"; matched
 as in `query_transactions`, and `rows_not_searched` likewise counts the redacted
 rows it skipped, over this call's direction and transfer filters),

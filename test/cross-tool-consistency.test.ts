@@ -53,7 +53,7 @@ const FILES = [
 const PHARMACY = '11/05/2026,REXALL #1234 TORONTO ON,42.50,,957.50\n11/20/2026,REXALL #1234 TORONTO ON,,10.00,967.50\n';
 
 type Sum = { grand_total_cents: number };
-type Cash = { total: { inflow_cents: number; refunds_cents: number; outflow_cents: number; net_cents: number }; periods: { inflow_cents: number; refunds_cents: number; outflow_cents: number }[] };
+type Cash = { total: { inflow_cents: number; refunds_cents: number; outflow_cents: number; net_cents: number }; periods: { period: string; inflow_cents: number; refunds_cents: number; outflow_cents: number }[] };
 type Txns = { transactions: { amount_cents: number }[]; truncated: boolean };
 
 describe('cross-tool consistency', () => {
@@ -74,7 +74,7 @@ describe('cross-tool consistency', () => {
 
     const range = { from: '2026-01-01', to: '2026-12-31' };
     const problems: string[] = [];
-    const eq = (label: string, a: number, b: number): void => {
+    const eq = <T,>(label: string, a: T, b: T): void => {
       if (a !== b) problems.push(`${label}: ${a} vs ${b}`);
     };
     for (const include_transfers of [false, true]) {
@@ -84,7 +84,7 @@ describe('cross-tool consistency', () => {
         const cash = (await h.call('get_cash_flow', { ...f, granularity: 'month' })) as Cash;
         const spend = async (direction: string, group_by: string): Promise<number> =>
           ((await h.call('get_spending_summary', { ...f, direction, group_by })) as Sum).grand_total_cents;
-        for (const g of ['month', 'category', 'merchant', 'account', 'month_category']) {
+        for (const g of ['month', 'quarter', 'year', 'category', 'merchant', 'account', 'month_category', 'year_category']) {
           eq(`${tag} out/${g} vs cash outflow`, await spend('out', g), cash.total.outflow_cents);
           eq(`${tag} in/${g} vs cash inflow + refunds`, await spend('in', g), cash.total.inflow_cents + cash.total.refunds_cents);
           eq(`${tag} both/${g} vs cash net`, await spend('both', g), cash.total.net_cents);
@@ -100,8 +100,11 @@ describe('cross-tool consistency', () => {
           eq(`${tag} export lines`, lines.length, exported.rows);
           eq(`${tag} export amounts vs cash net`, lines.reduce((s, l) => s + parseCents(fields(l)[3] ?? ''), 0), cash.total.net_cents);
         }
-        for (const granularity of ['quarter', 'year']) {
+        for (const granularity of ['month', 'quarter', 'year']) {
           const c = (await h.call('get_cash_flow', { ...f, granularity })) as Cash;
+          const s = (await h.call('get_spending_summary', { ...f, direction: 'out', group_by: granularity, limit: 2000 })) as { rows: Record<string, string | number>[] };
+          const byPeriod = Object.fromEntries(s.rows.map((r) => [String(r[granularity]), r['total_cents']]));
+          eq(`${tag} ${granularity} spending per period vs cash outflow`, JSON.stringify(byPeriod), JSON.stringify(Object.fromEntries(c.periods.filter((p) => p.outflow_cents !== 0).map((p) => [p.period, p.outflow_cents]))));
           eq(`${tag} ${granularity} inflow`, c.total.inflow_cents, cash.total.inflow_cents);
           eq(`${tag} ${granularity} outflow`, c.total.outflow_cents, cash.total.outflow_cents);
         }

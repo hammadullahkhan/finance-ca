@@ -53,7 +53,7 @@ async function answers(h: Harness): Promise<Record<string, string[]>> {
     ['list_pending_statements', {}],
     ['query_transactions', { limit: 1000 }],
     ['query_transactions', { limit: 1000, order_by: 'amount' }],
-    ...['month', 'category', 'merchant', 'account', 'month_category'].map((g): [string, Record<string, unknown>] => ['get_spending_summary', { ...range, group_by: g, direction: 'both' }]),
+    ...['month', 'quarter', 'year', 'category', 'merchant', 'account', 'month_category', 'year_category'].map((g): [string, Record<string, unknown>] => ['get_spending_summary', { ...range, group_by: g, direction: 'both' }]),
   ];
   const accounts = ((await h.call('list_accounts')) as { accounts: { account_id: string }[] }).accounts.map((a) => a.account_id).sort();
   for (const id of accounts) calls.push(['get_balance_history', { account_id: id }]);

@@ -239,12 +239,14 @@ function refundsNotCounted(ctx: AppContext, w: Where): { total_cents: number; to
 const MERCHANT_ROWS = 75;
 const OTHER_ROWS = 200; // not-a-figure: rows per call
 
-const GROUP_BY = ['month', 'category', 'merchant', 'account', 'month_category'] as const;
+export const GROUP_BY = ['month', 'quarter', 'year', 'category', 'merchant', 'account', 'month_category', 'year_category'] as const;
+/** Groupings whose first column is a period, listed in date order rather than by size. */
+const BY_PERIOD: ReadonlySet<string> = new Set(['month', 'quarter', 'year', 'month_category', 'year_category']);
 
 export const getSpendingSummaryTool = defineTool({
   name: 'get_spending_summary',
   description:
-    'Returns totals grouped by month, category, merchant, account, or month and category. By default money out only ' +
+    'Returns totals grouped by month, quarter (2026-Q1), year, category, merchant, account, or month or year and category. By default money out only ' +
     '(negative), before refunds (refunds_not_counted; direction both nets them) and without transfers (transfers_excluded; ' +
     'its other_side_not_stored part, such as e-transfers to people, may be spending no category shows). Health categories ' +
     'are one row under their parent unless include_sensitive_detail is true. At most `limit` rows (default 200, merchants ' +
@@ -280,14 +282,22 @@ export const getSpendingSummaryTool = defineTool({
       ? categoryExpr
       : `CASE WHEN ${hide} = 1 THEN COALESCE(c.parent, t.category) ELSE COALESCE(t.merchant, t.raw_description) END`;
     const month = `substr(t.txn_date, 1, 7)`;
+    const year = `substr(t.txn_date, 1, 4)`;
+    const quarter = `${year} || '-Q' || ((CAST(substr(t.txn_date, 6, 2) AS INTEGER) + 2) / 3)`;
 
     const keys: Record<(typeof GROUP_BY)[number], [string, string][]> = {
       month: [['month', month]],
+      quarter: [['quarter', quarter]],
+      year: [['year', year]],
       category: [['category', categoryExpr]],
       merchant: [['merchant', merchantExpr]],
       account: [['account_id', 't.account_id']],
       month_category: [
         ['month', month],
+        ['category', categoryExpr],
+      ],
+      year_category: [
+        ['year', year],
         ['category', categoryExpr],
       ],
     };
@@ -307,7 +317,7 @@ export const getSpendingSummaryTool = defineTool({
         `SELECT ${select}, SUM(t.amount_cents) AS total_cents, COUNT(*) AS txn_count
          ${TXN_FROM} ${spendWhere.toSql()}
          GROUP BY ${groupBy}
-         ORDER BY ${a.group_by.startsWith('month') ? '1, ' : ''}ABS(SUM(t.amount_cents)) DESC, ${groupBy}`,
+         ORDER BY ${BY_PERIOD.has(a.group_by) ? '1, ' : ''}ABS(SUM(t.amount_cents)) DESC, ${groupBy}`,
       )
       .all(...spendWhere.params) as (Record<string, string> & { total_cents: number; txn_count: number })[];
 

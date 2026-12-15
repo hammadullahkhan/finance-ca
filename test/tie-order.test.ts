@@ -21,7 +21,7 @@ async function answers(first: [string, string], second: [string, string]): Promi
   }
   const range = { from: '2026-11-01', to: '2026-11-30' };
   const out: string[] = [];
-  for (const g of ['month', 'category', 'merchant', 'account', 'month_category']) out.push(JSON.stringify(await h.call('get_spending_summary', { ...range, group_by: g, direction: 'both' })));
+  for (const g of ['month', 'quarter', 'year', 'category', 'merchant', 'account', 'month_category', 'year_category']) out.push(JSON.stringify(await h.call('get_spending_summary', { ...range, group_by: g, direction: 'both' })));
   out.push(JSON.stringify(await h.call('get_bills', range)));
   out.push(JSON.stringify(await h.call('get_uncategorized', {})));
   out.push(JSON.stringify(await h.call('query_transactions', { ...range, order_by: 'amount' })));
