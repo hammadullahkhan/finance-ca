@@ -12,6 +12,20 @@ numbers. The reasoning happens in the model, and the decisions stay with you.
 Everything runs on your machine. The server makes no network requests at all,
 and a release-gating test enforces that.
 
+**One server, three ways to use it:**
+
+| Package | For | What it holds |
+|---|---|---|
+| [Claude Desktop extension](#as-an-extension-one-file-no-nodejs-needed) (`.mcpb`) | Claude Desktop | The MCP server and everything it needs, Node.js included, in one file |
+| [Claude Code plugin](#as-a-claude-code-plugin) | Claude Code | The MCP server plus 7 skills: ready-made workflows you run as slash commands (`/finance-ca:monthly-review`, `/finance-ca:tax-season`, …) |
+| [npm package](#install) | Any MCP client | The MCP server alone (`npx finance-ca`) |
+
+The server has 30 tools (listed under [Tools](#tools)). Every figure in an answer
+comes from one of them.
+
+Built and maintained by **Hammad Khan** ([@hammadullahkhan](https://github.com/hammadullahkhan)).
+The project page is [docs/index.html](./docs/index.html).
+
 ---
 
 ## Why this exists
@@ -315,6 +329,14 @@ New banks and layout fixes are the most useful contributions. See
 [CONTRIBUTING.md](./CONTRIBUTING.md) and the
 [parser guide](./docs/parser-guide.md). Never put real financial data in an
 issue, a fixture or a commit. Security problems: see [SECURITY.md](./SECURITY.md).
+
+## Developer
+
+finance-ca is built and maintained by Hammad Khan
+([@hammadullahkhan](https://github.com/hammadullahkhan)) as an independent,
+open-source project. Bugs, questions and statement formats:
+[open an issue](https://github.com/hammadullahkhan/finance-ca/issues). Never attach a
+real statement; change the amounts and names first.
 
 ## Licence
 
