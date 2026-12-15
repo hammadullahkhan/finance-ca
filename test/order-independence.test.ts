@@ -40,6 +40,7 @@ async function answers(h: Harness): Promise<Record<string, string[]>> {
   const calls: [string, Record<string, unknown>][] = [
     ['list_accounts', {}],
     ['get_recurring_charges', {}],
+    ['get_recurring_charges', { direction: 'in' }],
     ['get_cash_flow', range],
     ['get_coverage_gaps', range],
     ['find_anomalies', range],
@@ -47,6 +48,7 @@ async function answers(h: Harness): Promise<Record<string, string[]>> {
     ['get_uncategorized', {}],
     ['list_categories', {}],
     ['get_net_worth', { as_of: '2026-12-31' }],
+    ['get_net_worth', { as_of: '2026-12-31', history_from: '2026-01' }],
     ['get_registered_room', { account_type: 'tfsa', tax_year: 2026 }],
     ['get_resp_status', { tax_year: 2026 }],
     ['list_potential_deductions', { tax_year: 2026 }],
