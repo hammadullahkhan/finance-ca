@@ -39,7 +39,7 @@ export const ingestStatementTool = defineTool({
       .min(1)
       .max(MAX_FILES_PER_CALL)
       .optional()
-      .describe(`Instead of path: up to ${MAX_FILES_PER_CALL} files, such as list_pending_statements' paths. bank, format, account_id, replace_batch_id and allow_matching_account are for one file and refused with this.`),
+      .describe(`Instead of path: up to ${MAX_FILES_PER_CALL} files. The one-file follow-ups below are refused with it.`),
     bank: z.enum(INSTITUTIONS).optional().describe('Institution, if auto-detection needs help.'),
     format: z.enum(STATEMENT_FORMATS).optional().describe('Statement format, if auto-detection needs help.'),
     account_id: idInput.optional().describe('Existing account to attach the transactions to. Created if new.'),

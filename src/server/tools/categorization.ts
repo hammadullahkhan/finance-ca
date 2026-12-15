@@ -166,11 +166,12 @@ export const setCategoryRuleTool = defineTool({
     create_category: ruleFields.create_category,
     parent: ruleFields.parent,
     rules: z
-      .array(z.object(ruleFields).strict())
+      // Each item's fields are described once, at the top level, to keep the tool list (sent in every chat) small.
+      .array(z.object({ ...ruleFields, pattern: textInput, parent: categoryNameInput.optional() }).strict())
       .min(1)
       .max(MAX_RULES_PER_CALL)
       .optional()
-      .describe('Instead of match_type, pattern and category: several rules, each with its own create_category and parent.'),
+      .describe('Instead of the fields above: several rules, each with those fields.'),
     apply_to_existing: z.boolean().default(true),
     ...sensitiveInput,
   },

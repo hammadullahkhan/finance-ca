@@ -35,7 +35,10 @@ implementation detail.
   Tools additionally return a `*_display` string (e.g. `"$1,204.55"`) for
   convenience, but the model should compute from cents.
 - **Dates are `YYYY-MM-DD`.** Any tool taking a range accepts `from` / `to`,
-  both inclusive, both optional (open-ended if omitted).
+  both inclusive, both optional (open-ended if omitted). Either may be a whole
+  month (`2026-11`) or year (`2026`): `from` takes its first day, `to` its last
+  (`2028-02` ends on the 29th), and answers that echo the period show the dates
+  used. Single dates (`as_of`, `as_of_date`) take only `YYYY-MM-DD`.
 - **Outgoing money is negative, incoming is positive.** Always.
 - Every tool is **read-only except** `ingest_statement`, `set_category_rule`,
   `remove_category_rule`, `recategorize`, `upsert_account_facts`,

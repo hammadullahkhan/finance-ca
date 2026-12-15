@@ -29,9 +29,27 @@ export const categoryListInput = z.array(categoryNameInput).max(200); // not-a-f
 /** Free text matched against descriptions, which are at most 200 characters (src/ingest/bounds.ts). */
 export const textInput = z.string().min(1).max(200); // not-a-figure: character count
 
+/**
+ * A range end may be a whole month or year: "2026-11" is the month a person names, and refusing it cost a call. `from`
+ * takes its first day and `to` its last; answers echo the dates used.
+ */
+function rangeEnd(edge: 'first' | 'last') {
+  return z
+    .string()
+    .transform((v) => {
+      if (/^\d{4}$/.test(v)) return edge === 'first' ? `${v}-01-01` : `${v}-12-31`;
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(v)) return v;
+      if (edge === 'first') return `${v}-01`;
+      const [y, m] = [Number(v.slice(0, 4)), Number(v.slice(5, 7))];
+      const next = m === 12 ? `${String(y + 1)}-01-01` : `${String(y)}-${String(m + 1).padStart(2, '0')}-01`; // not-a-figure: months in a year
+      return addDays(next, -1);
+    })
+    .refine(isIsoDate, { message: 'expected a real date as YYYY-MM-DD, or YYYY-MM or YYYY for a whole month or year' });
+}
+
 export const rangeInput = {
-  from: isoDateSchema.optional().describe('First date, inclusive (YYYY-MM-DD). Omit for open-ended.'),
-  to: isoDateSchema.optional().describe('Last date, inclusive (YYYY-MM-DD). Omit for open-ended.'),
+  from: rangeEnd('first').optional().describe('First date, inclusive (YYYY-MM-DD, or YYYY-MM / YYYY from its start). Omit for open-ended.'),
+  to: rangeEnd('last').optional().describe('Last date, inclusive (YYYY-MM-DD, or YYYY-MM / YYYY to its end). Omit for open-ended.'),
 };
 
 export const sensitiveInput = {
