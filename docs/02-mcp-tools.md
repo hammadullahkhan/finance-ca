@@ -539,8 +539,12 @@ Detects subscriptions and recurring bills by clustering same-merchant,
 similar-amount, regular-interval transactions.
 
 **Input:** `lookback_months` (default 12), `min_occurrences` (default 3),
-`include_transfers?`, `include_sensitive_detail?`. The lookback window ends at
-the latest transaction on file, not today. Money-out rows only.
+`direction` ∈ `out` (default) | `in`, `include_transfers?`,
+`include_sensitive_detail?`. The lookback window ends at the latest transaction
+on file, not today. `out` looks at money-out rows only; `in` at money-in rows
+only, finding pay, benefits and pensions ("when is my next pay?"), with
+positive `typical_amount_cents` and `annualized_cost_cents` (the yearly amount
+received).
 
 **Returns:**
 ```json
@@ -561,8 +565,9 @@ the latest transaction on file, not today. Money-out rows only.
 `appears_active` is `false` when the expected next occurrence is more than
 1.5 cadences overdue, measured to the last date the account has data for
 (returned as `days_since_last_seen`); `annualized_cost_cents` and `next_expected_date` are then `null`.
-`next_expected_date` is `last_seen` plus one interval: 7 or 14 days, 15 for
-semi-monthly, and for monthly and rarer the same day of the month as most of the
+`next_expected_date` is `last_seen` plus one interval: 7 or 14 days; for
+semi-monthly the usual day in the other half of the month (pay on the 15th and
+the last day; 15 days on until both halves have a charge); for monthly and rarer the same day of the month as most of the
 charges (one on the 31st is next due Apr 30, then May 31). An estimate: banks
 move charges around weekends and holidays. Cadence ranges in days: weekly 6–8,
 biweekly 13–16, monthly 27–33, bimonthly 57–65, quarterly 85–95, semi_annual

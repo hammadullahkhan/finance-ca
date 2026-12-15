@@ -163,6 +163,7 @@ First public version. Local only: no network access at runtime.
   stays connected, answers with the reason, and works once that is fixed, without a restart
 - A copy of the server still running after a newer one upgraded the database stops reading and writing it, and says so
 - `get_spending_summary` groups by `quarter`, `year` and `year_category`
+- `get_recurring_charges` takes `direction: "in"` to find pay and benefits; semi-monthly next dates keep the 15th and the month end
 - `get_bills` gives each regular bill its `cadence` and `next_expected_date`
 - `get_recurring_charges` gives `next_expected_date` for each active charge, on its usual day of the month
 - New tool `export_transactions` (30 of at most 30): the transactions a filter selects, written to a CSV file in

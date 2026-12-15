@@ -19,7 +19,7 @@ const includeTransfersInput = {
 export const getRecurringChargesTool = defineTool({
   name: 'get_recurring_charges',
   description:
-    'Returns recurring charges (subscriptions, bills): the same merchant at regular intervals, with similar amounts, or ' +
+    'Returns recurring charges (subscriptions, bills), or with direction in regular deposits (pay, benefits; amounts then positive): the same merchant at regular intervals, with similar amounts, or ' +
     'varying ones when the dates alone are regular (amount_varies). typical_amount is the latest price, or the median when ' +
     'it varies; amount_changes lists price changes. appears_active is false when the next charge is more than 1.5 intervals ' +
     'overdue at the end of the account\'s data: annualized cost and next_expected_date (an estimate) are then null, and later_charges counts what the merchant ' +
@@ -29,13 +29,14 @@ export const getRecurringChargesTool = defineTool({
   inputSchema: {
     lookback_months: z.number().int().min(1).max(120).default(12),
     min_occurrences: z.number().int().min(2).max(100).default(3),
+    direction: z.enum(['out', 'in']).default('out'),
     ...includeTransfersInput,
     ...sensitiveInput,
   },
   handler: (ctx, a) => {
-    const candidates = loadRecurringCandidates(ctx.db, { lookbackMonths: a.lookback_months, includeTransfers: a.include_transfers });
+    const candidates = loadRecurringCandidates(ctx.db, { lookbackMonths: a.lookback_months, includeTransfers: a.include_transfers, direction: a.direction });
     const dataEnd = dataEndByAccount(ctx.db);
-    const series = detectRecurring(candidates, { minOccurrences: a.min_occurrences, dataEnd, holes: statementHoles(ctx.db) });
+    const series = detectRecurring(candidates, { minOccurrences: a.min_occurrences, dataEnd, holes: statementHoles(ctx.db), direction: a.direction });
     const redact = redactor(ctx, a.include_sensitive_detail);
     const latest = [...dataEnd.values()].sort().pop() ?? null;
     const from = latest === null ? undefined : addMonths(latest, -a.lookback_months);

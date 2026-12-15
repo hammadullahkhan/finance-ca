@@ -162,7 +162,8 @@ Restart Claude Desktop, put a statement in `statements/inbox/`, and ask:
   category Outings to Evenings Out"*.
 - **Things to ask:** *"What did I spend last month, by category?"*, *"How much at Costco this
   year?"*, *"What subscriptions am I paying for, and what do they cost a year?"*, *"Was I
-  charged twice for anything?"*, *"Make me a spreadsheet of this year's transactions"* (a CSV file in
+  charged twice for anything?"*, *"When is my next pay, and which bills come out before it?"*,
+  *"Make me a spreadsheet of this year's transactions"* (a CSV file in
   the data folder's `exports` folder), *"Which months are missing a statement?"*, *"How much RRSP
   room do I have left?"* (after you give it CRA's figure), *"When is my mortgage paid off if
   I add $200 a month?"*. Answers come with the figures they rest on; the server makes no

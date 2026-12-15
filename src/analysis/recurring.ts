@@ -213,12 +213,14 @@ export interface DetectOptions {
   dataEnd: ReadonlyMap<string, string>;
   /** Stretches per account that a missing statement could fill (statementHoles). */
   holes?: ReadonlyMap<string, readonly Days[]>;
+  /** Money out (charges, the default) or money in (pay, benefits). */
+  direction?: 'out' | 'in';
 }
 
 export function detectRecurring(txns: readonly RecurringTxn[], opts: DetectOptions): RecurringSeries[] {
   const groups = new Map<string, RecurringTxn[]>();
   for (const t of txns) {
-    if (t.amount_cents >= 0) continue;
+    if (opts.direction === 'in' ? t.amount_cents <= 0 : t.amount_cents >= 0) continue;
     const key = t.merchant ?? cleanDescription(t.raw_description);
     if (key === '') continue;
     const g = groups.get(key) ?? [];
@@ -301,17 +303,34 @@ const MONTHS: Partial<Record<Cadence, number>> = { monthly: 1, bimonthly: 2, qua
 
 /**
  * The date one interval after `last`. A monthly charge keeps its usual day (the most frequent among `dates`, the later
- * one on a tie), so one on the 31st that fell on Feb 28 is next expected on Mar 31, not Mar 28.
+ * one on a tie), so one on the 31st that fell on Feb 28 is next expected on Mar 31, not Mar 28. A semi-monthly
+ * one alternates between its usual day in each half of the month (the 15th and the last day, say).
  */
 export function nextExpected(cadence: Cadence, dates: readonly string[], last: string): string {
+  if (cadence === 'semi_monthly') return nextSemiMonthly(dates, last);
   const months = MONTHS[cadence];
   const range = CADENCES.find((c) => c.cadence === cadence) ?? SEMI_MONTHLY;
   if (months === undefined) return addDays(last, range.nominal);
-  const counts = new Map<number, number>();
-  for (const d of dates) counts.set(Number(d.slice(8, 10)), (counts.get(Number(d.slice(8, 10))) ?? 0) + 1);
-  const day = [...counts.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? Number(last.slice(8, 10));
+  const day = usualDay(dates.map((d) => Number(d.slice(8, 10)))) ?? Number(last.slice(8, 10));
   const month = addMonths(`${last.slice(0, 8)}01`, months);
   return `${month.slice(0, 8)}${String(Math.min(day, daysIn(month))).padStart(2, '0')}`;
+}
+
+/** The most frequent day of the month among `days`, the later one on a tie. */
+const usualDay = (days: readonly number[]): number | undefined => {
+  const counts = new Map<number, number>();
+  for (const d of days) counts.set(d, (counts.get(d) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0];
+};
+
+function nextSemiMonthly(dates: readonly string[], last: string): string {
+  const days = dates.map((d) => Number(d.slice(8, 10)));
+  const early = usualDay(days.filter((d) => d <= 15)); // not-a-figure: middle of the month
+  const late = usualDay(days.filter((d) => d > 15)); // not-a-figure: middle of the month
+  if (early === undefined || late === undefined) return addDays(last, SEMI_MONTHLY.nominal);
+  const month = `${last.slice(0, 8)}01`;
+  const day = (m: string, d: number): string => `${m.slice(0, 8)}${String(Math.min(d, daysIn(m))).padStart(2, '0')}`;
+  return Number(last.slice(8, 10)) <= 15 ? day(month, late) : day(addMonths(month, 1), early); // not-a-figure: middle of the month
 }
 
 const daysIn = (monthStart: string): number => Number(addDays(addMonths(monthStart, 1), -1).slice(8, 10));
@@ -322,14 +341,14 @@ export function dataEndByAccount(db: DB): Map<string, string> {
   return new Map(rows.map((r) => [r.account_id, r.d]));
 }
 
-export function loadRecurringCandidates(db: DB, opts: { lookbackMonths: number; includeTransfers: boolean }): RecurringTxn[] {
+export function loadRecurringCandidates(db: DB, opts: { lookbackMonths: number; includeTransfers: boolean; direction?: 'out' | 'in' }): RecurringTxn[] {
   const maxRow = db.prepare(`SELECT MAX(txn_date) AS d FROM transactions`).get() as { d: string | null };
   if (maxRow.d === null) return [];
   const since = addMonths(maxRow.d, -opts.lookbackMonths);
   return db
     .prepare(
       `SELECT id, account_id, txn_date, amount_cents, raw_description, merchant, category
-       FROM transactions WHERE txn_date > ? AND amount_cents < 0 ${opts.includeTransfers ? '' : 'AND is_transfer = 0'}`,
+       FROM transactions WHERE txn_date > ? AND amount_cents ${opts.direction === 'in' ? '>' : '<'} 0 ${opts.includeTransfers ? '' : 'AND is_transfer = 0'}`,
     )
     .all(since) as RecurringTxn[];
 }

@@ -78,3 +78,53 @@ describe('get_bills next_expected_date', () => {
     expect(r.bills.find((b) => b.payee === 'Rogers')).toMatchObject({ cadence: null, next_expected_date: null, recurring_id: null });
   });
 });
+
+describe('semi-monthly next date', () => {
+  it('alternates between the usual day in each half of the month', () => {
+    const dates = ['2026-09-15', '2026-09-30', '2026-10-15', '2026-10-31', '2026-11-13', '2026-11-30'];
+    expect(nextExpected('semi_monthly', dates, '2026-11-30')).toBe('2026-12-15');
+    expect(nextExpected('semi_monthly', dates.slice(0, 5), '2026-11-13')).toBe('2026-11-30');
+    expect(nextExpected('semi_monthly', ['2027-01-15', '2027-01-31', '2027-02-15'], '2027-02-15')).toBe('2027-02-28');
+    expect(nextExpected('semi_monthly', ['2026-12-31', '2027-01-15'], '2026-12-31')).toBe('2027-01-15');
+  });
+
+  it('falls back to 15 days when one half of the month has no charge yet', () => {
+    expect(nextExpected('semi_monthly', ['2026-11-01', '2026-11-03'], '2026-11-03')).toBe('2026-11-18');
+  });
+});
+
+describe('get_recurring_charges direction in', () => {
+  it('finds pay and a monthly benefit with their next dates; charges stay out of it', async () => {
+    const h = await createHarness();
+    const rows: [string, string, number][] = [];
+    for (let d = '2026-06-05'; d <= '2026-12-04'; ) {
+      rows.push([d, 'PAYROLL DEP SAMPLE EMPLOYER', 215000]);
+      const t = new Date(`${d}T00:00:00Z`);
+      t.setUTCDate(t.getUTCDate() + 14);
+      d = t.toISOString().slice(0, 10);
+    }
+    for (const m of ['06', '07', '08', '09', '10', '11']) {
+      rows.push([`2026-${m}-20`, 'CANADA CCB', 30000]);
+      rows.push([`2026-${m}-03`, 'SAMPLE STREAMING CO', -1699]);
+    }
+    rows.sort((a, b) => a[0].localeCompare(b[0]));
+    let bal = 100000;
+    const csv = rows
+      .map(([d, desc, c]) => {
+        bal += c;
+        const amt = (Math.abs(c) / 100).toFixed(2);
+        return `${d.slice(5, 7)}/${d.slice(8, 10)}/${d.slice(0, 4)},${desc},${c < 0 ? amt : ''},${c > 0 ? amt : ''},${(bal / 100).toFixed(2)}`;
+      })
+      .join('\n');
+    await h.call('ingest_statement', { path: h.putStatement('td.csv', csv + '\n'), bank: 'TD', format: 'chequing_csv' });
+    type R = { recurring: { merchant: string; cadence: string; typical_amount_cents: number; next_expected_date: string | null; annualized_cost_cents: number }[] };
+    const income = (await h.call('get_recurring_charges', { direction: 'in' })) as R;
+    expect(income.recurring.map((s) => s.merchant).sort()).toEqual(expect.arrayContaining([expect.stringMatching(/PAYROLL/i), expect.stringMatching(/CCB/i)]));
+    expect(income.recurring).toHaveLength(2);
+    const pay = income.recurring.find((s) => /PAYROLL/i.test(s.merchant));
+    expect(pay).toMatchObject({ cadence: 'biweekly', typical_amount_cents: 215000, next_expected_date: '2026-12-18', annualized_cost_cents: 215000 * 26 });
+    expect(income.recurring.find((s) => /CCB/i.test(s.merchant))).toMatchObject({ cadence: 'monthly', next_expected_date: '2026-12-20' });
+    const out = (await h.call('get_recurring_charges', {})) as R;
+    expect(out.recurring.map((s) => s.merchant)).toEqual([expect.stringMatching(/STREAMING/i)]);
+  });
+});
