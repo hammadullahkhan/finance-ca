@@ -108,7 +108,7 @@ file to begin a new database, then ingest your statements again.
 |---|---|---|
 | `statements_dir` | `./statements` | Where statements may be read from |
 | `inbox_dir` | `./statements/inbox` | Where `list_pending_statements` looks |
-| `province` | `ON` | Province for tax figures |
+| `province` | `ON` | Province for tax figures and RESP grants. The extension's Province field (`CANADIAN_FINANCE_PROVINCE`) takes its place; with neither set, answers that use it say Ontario was assumed |
 | `sensitive_categories` | Pharmacy, Dental, Vision, Practitioners | Merchant names hidden in output unless asked for. All four together cover everything under Health, your own sub-categories included |
 | `redact_merchants` | `false` | Hide every merchant name in output |
 

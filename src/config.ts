@@ -35,15 +35,27 @@ export const SettingsSchema = z
 
 export type Settings = z.infer<typeof SettingsSchema>;
 
+/** Where settings.province came from: nothing set means Ontario is assumed, which tools then say. */
+export type ProvinceSource = 'extension_setting' | 'settings_file' | 'default';
+
 export interface ResolvedConfig {
   home: string;
   dbPath: string;
   statementsDir: string;
   inboxDir: string;
   settings: Settings;
+  provinceSource: ProvinceSource;
 }
 
-export function loadConfig(home: string): ResolvedConfig {
+/** Set by the Claude Desktop extension from its Province field; empty when the field is left blank. */
+export const PROVINCE_ENV = 'CANADIAN_FINANCE_PROVINCE';
+
+/** For an answer that rests on a province nobody set. */
+export const provinceAssumed = (province: string): string =>
+  `No province is set, so ${province} is assumed. If the user lives elsewhere, ask which and pass it as province; it is set ` +
+  "for good in the extension's Province field, or as province in config/settings.json.";
+
+export function loadConfig(home: string, env: Readonly<Record<string, string | undefined>> = process.env): ResolvedConfig {
   const file = join(home, 'config', 'settings.json');
   let raw: unknown = {};
   if (existsSync(file)) {
@@ -60,6 +72,19 @@ export function loadConfig(home: string): ResolvedConfig {
     throw new ConfigError(`${file} has ${problems.length === 1 ? 'a problem' : `${problems.length} problems`}:\n${problems.join('\n')}`);
   }
   const settings = parsed.data;
+  let provinceSource: ProvinceSource = typeof raw === 'object' && raw !== null && 'province' in raw ? 'settings_file' : 'default';
+  // A client that leaves a blank field unsubstituted passes the placeholder itself.
+  const given = (env[PROVINCE_ENV] ?? '').trim().toUpperCase();
+  if (given !== '' && !given.startsWith('${USER_CONFIG.')) {
+    const province = PROVINCES.find((p) => p === given);
+    if (province === undefined) {
+      throw new ConfigError(
+        `the Province setting (${PROVINCE_ENV}) is "${given.slice(0, 20)}", which is not a province or territory code: one of ${PROVINCES.join(', ')}`, // not-a-figure: characters shown
+      );
+    }
+    settings.province = province;
+    provinceSource = 'extension_setting';
+  }
   const abs = (given: string): string => {
     const p = expandHome(given);
     return isAbsolute(p) ? p : resolve(home, p);
@@ -70,5 +95,6 @@ export function loadConfig(home: string): ResolvedConfig {
     statementsDir: abs(settings.statements_dir),
     inboxDir: abs(settings.inbox_dir),
     settings,
+    provinceSource,
   };
 }

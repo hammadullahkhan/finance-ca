@@ -76,6 +76,7 @@ describe('the Claude Desktop extension', () => {
     expect(manifest.long_description).toMatch(/Build: \d{4}-\d\d-\d\d(, commit [0-9a-f]{7,}( with uncommitted changes)?)?\.$/);
     expect(manifest.compatibility.platforms).toEqual([process.platform]);
     expect(manifest.user_config['data_folder']).toMatchObject({ type: 'directory', required: true });
+    expect(manifest.user_config['province']).toMatchObject({ type: 'string', required: false });
   });
 
   it('starts as its manifest says, with a new empty folder, and reads a PDF statement inside a desktop app', async () => {
@@ -88,7 +89,7 @@ describe('the Claude Desktop extension', () => {
     );
     const { command, args, env } = manifest.server.mcp_config;
     expect(command).toBe('node');
-    const fill = (s: string): string => s.replaceAll('${__dirname}', dir).replaceAll('${user_config.data_folder}', home);
+    const fill = (s: string): string => s.replaceAll('${__dirname}', dir).replaceAll('${user_config.data_folder}', home).replaceAll('${user_config.province}', ' bc ');
     const transport = new StdioClientTransport({
       command: process.execPath,
       args: ['-r', preload, ...args.map(fill)],
@@ -113,6 +114,8 @@ describe('the Claude Desktop extension', () => {
     writeFileSync(join(home, 'statements', 'inbox', 'card.pdf'), makePdf(spec));
     expect(await call('ingest_statement', { path: 'statements/inbox/card.pdf' })).toMatchObject({ status: 'ok', balance_reconciles: true });
     expect(await call('estimate_tax', { tax_year: 2026, province: 'ON', employment_income_cents: 10000000 })).toMatchObject({ rules_data_status: 'verified' });
+    // The Province field reaches the server.
+    expect(await call('estimate_tax', { tax_year: 2026, employment_income_cents: 10000000 })).toMatchObject({ province: 'BC', province_source: 'extension_setting' });
     expect(existsSync(join(home, 'data', 'finance.db'))).toBe(true);
   }, 60000);
 });

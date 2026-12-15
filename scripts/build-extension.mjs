@@ -59,7 +59,7 @@ const manifest = {
     mcp_config: {
       command: 'node',
       args: ['${__dirname}/dist/index.js'],
-      env: { CANADIAN_FINANCE_HOME: '${user_config.data_folder}' },
+      env: { CANADIAN_FINANCE_HOME: '${user_config.data_folder}', CANADIAN_FINANCE_PROVINCE: '${user_config.province}' },
     },
   },
   // The tool list belongs to the server: clients ask it at start.
@@ -71,6 +71,14 @@ const manifest = {
       title: 'Data folder',
       description: 'Where your statements and the database are kept. Pick the folder you already use, or a new empty one outside OneDrive, Dropbox and iCloud.',
       required: true,
+    },
+    province: {
+      type: 'string',
+      title: 'Province',
+      description:
+        'Two-letter code of the province or territory you live in (ON, BC, AB, QC...), for provincial tax and RESP grants. Left blank, Ontario is assumed and answers say so.',
+      required: false,
+      default: '',
     },
   },
 };

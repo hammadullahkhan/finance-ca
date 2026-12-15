@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { listSlips } from '../../facts/income-slips.js';
 import { DEFAULT_CATEGORIES } from '../../categorize/default-categories.js';
-import { PROVINCES } from '../../config.js';
+import { PROVINCES, provinceAssumed } from '../../config.js';
 import { roundRatio } from '../../money.js';
 import { rulesMeta } from '../../rules/loader.js';
 import { estimate, payrollRelief, type TaxInput } from '../../rules/tax.js';
@@ -50,7 +50,8 @@ export const estimateTaxTool = defineTool({
     const federal = tax?.federal;
     const provincial = tax?.provincial[province];
     const missing = [...(federal ? [] : ['federal tax data']), ...(provincial ? [] : [`${province} tax data`])];
-    const base = { tax_year: year, province, estimate_only: true, ...meta, unsupported };
+    const source = a.province !== undefined ? 'argument' : ctx.config.provinceSource;
+    const base = { tax_year: year, province, province_source: source, ...(source === 'default' ? { province_note: provinceAssumed(province) } : {}), estimate_only: true, ...meta, unsupported };
     if (!federal || !provincial) return { ...base, requires_user_input: missing.map((m) => `rules data: ${m} for ${year}`) };
 
     const paid = a.cpp_contributions_cents + a.cpp2_contributions_cents + a.ei_premiums_cents;

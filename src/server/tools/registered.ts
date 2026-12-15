@@ -1,3 +1,4 @@
+import { provinceAssumed } from '../../config.js';
 import { z } from 'zod';
 import { rulesMeta } from '../../rules/loader.js';
 import { computeRoom, RoomScopeError } from '../../rules/registered.js';
@@ -77,6 +78,9 @@ export const getRespStatusTool = defineTool({
       tax_year: year,
       ...rulesMeta(ctx.rules, year),
       ...computeResp(ctx.db, ctx.rules, year, localDate(ctx.clock()), a.beneficiary_id, ctx.config.settings.province),
+      // Provincial grants (BC, Quebec) follow the province, so an assumed one is said.
+      province_source: ctx.config.provinceSource,
+      ...(ctx.config.provinceSource === 'default' ? { province_note: provinceAssumed(ctx.config.settings.province) } : {}),
       // Lifetime contributions and grants: the whole history matters.
       coverage_warning: contributionWarning(ctx, undefined, `${year}-12-31`),
     };

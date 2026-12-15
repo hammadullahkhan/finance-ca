@@ -874,7 +874,10 @@ credits). Out-of-scope inputs (`capital_gains_cents`, `dividend_income_cents`,
 and `marginal_savings_per_1000_rrsp_cents`. The RRSP deduction cannot take
 taxable income below zero: `rrsp_deduction_applied_cents` and
 `rrsp_deduction_unused_cents` (CRA carries the rest forward) say how it split.
-A `province` that is not one of the 13 codes is refused.
+A `province` that is not one of the 13 codes is refused. `province_source` ∈
+`argument` | `extension_setting` | `settings_file` | `default`; with `default`
+(nothing set it, so Ontario), `province_note` says it was assumed and how to set
+it. `get_resp_status` carries the same two fields for its provincial programs.
 
 CPP and EI lower an employee's tax: base CPP and EI are credits, enhanced CPP
 and CPP2 are deductions (`cpp_ei_credit_base_cents`, `cpp_deduction_cents`).
