@@ -4,7 +4,7 @@
  * flags, recurring charges, balances and accounts. Download order must not
  * change what the model is told.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './helpers/harness.js';
@@ -94,9 +94,11 @@ async function ingestAll(order: number[]): Promise<Record<string, string[]>> {
 async function ingestWith(files: [string, Buffer][], replace?: { name: string; first: Buffer }): Promise<Record<string, string[]>> {
   const h = await createHarness({}, { clock: () => '2027-01-15T00:00:00.000Z' });
   let replaceId: string | undefined;
+  let replaced: string | undefined;
   for (const [name] of files) {
     if (replace && name === replace.name) {
-      const r = (await h.call('ingest_statement', { path: h.putStatement(`first-${name}`, replace.first), allow_matching_account: true })) as { status: string; batch_id: string };
+      replaced = h.putStatement(`first-${name}`, replace.first);
+      const r = (await h.call('ingest_statement', { path: replaced, allow_matching_account: true })) as { status: string; batch_id: string };
       expect(r.status, name).toBe('ok');
       replaceId = r.batch_id;
     }
@@ -108,6 +110,8 @@ async function ingestWith(files: [string, Buffer][], replace?: { name: string; f
     const r = (await h.call('ingest_statement', args)) as { status: string };
     expect(r.status, name).toBe('ok');
   }
+  // The user deletes the download that was replaced; left in the inbox, it would be listed as not yet read.
+  if (replaced !== undefined) rmSync(join(h.home, replaced));
   return { ...state(h), ...(await answers(h)) };
 }
 

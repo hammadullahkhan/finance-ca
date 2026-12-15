@@ -226,7 +226,7 @@ describe('ingest_statement', () => {
       const missing = await h.callError('ingest_statement', { path: 'config/no-such-file.json' });
       expect(real).toMatch(/outside the statements directory/);
       expect(missing).toMatch(/outside the statements directory/);
-      expect(await h.callError('ingest_statement', { path: 'statements/no-such.csv' })).toMatch(/file not found/);
+      expect(await h.callError('ingest_statement', { path: 'inbox/no-such.csv' })).toMatch(/file not found/);
     });
 
     it('accepts a file whose name starts with two dots', async () => {
@@ -235,30 +235,30 @@ describe('ingest_statement', () => {
       expect(((await h.call('ingest_statement', { path, bank: 'TD', format: 'chequing_csv' })) as IngestResult).status).toBe('ok');
     });
 
-    it('a link inside statements/ pointing outside is neither listed nor ingested', async () => {
+    it('a link inside the inbox pointing outside is neither listed nor ingested', async () => {
       const h = await createHarness();
       const home = h.ctx.config.home;
       const outsideDir = join(home, 'config');
       writeFileSync(join(outsideDir, 'secret.csv'), typical);
-      mkdirSync(join(home, 'statements'), { recursive: true });
+      mkdirSync(join(home, 'inbox'), { recursive: true });
       // A directory junction needs no privilege on Windows; a file symlink may, so it is tried and skipped if refused.
-      symlinkSync(outsideDir, join(home, 'statements', 'linked-dir'), 'junction');
+      symlinkSync(outsideDir, join(home, 'inbox', 'linked-dir'), 'junction');
       let fileLink = true;
       try {
-        symlinkSync(join(outsideDir, 'secret.csv'), join(home, 'statements', 'linked.csv'), 'file');
+        symlinkSync(join(outsideDir, 'secret.csv'), join(home, 'inbox', 'linked.csv'), 'file');
       } catch {
         fileLink = false;
       }
-      expect(await h.callError('ingest_statement', { path: 'statements/linked-dir/secret.csv' })).toMatch(/outside the statements directory/);
-      if (fileLink) expect(await h.callError('ingest_statement', { path: 'statements/linked.csv' })).toMatch(/outside the statements directory/);
+      expect(await h.callError('ingest_statement', { path: 'inbox/linked-dir/secret.csv' })).toMatch(/outside the statements directory/);
+      if (fileLink) expect(await h.callError('ingest_statement', { path: 'inbox/linked.csv' })).toMatch(/outside the statements directory/);
       const pending = (await h.call('list_pending_statements')) as { pending: { path: string }[] };
       expect(pending.pending.map((p) => p.path)).toEqual([]);
     });
 
     it('refuses a folder with a plain message', async () => {
       const h = await createHarness();
-      h.putStatement('inbox/chequing-a.csv', typical);
-      expect(await h.callError('ingest_statement', { path: 'statements/inbox' })).toMatch(/not a file: statements\/inbox/);
+      h.putStatement('november/chequing-a.csv', typical);
+      expect(await h.callError('ingest_statement', { path: 'inbox/november' })).toMatch(/not a file: inbox\/november/);
     });
   });
 });
@@ -269,11 +269,11 @@ describe('list_pending_statements', () => {
     const path = h.putStatement('inbox/td-chequing-2026-11.csv', typical);
     const before = (await h.call('list_pending_statements')) as { pending: { path: string; detected_bank: string; detection_confidence: number }[]; already_ingested_count: number };
     expect(before.pending).toEqual([
-      expect.objectContaining({ path: 'statements/inbox/td-chequing-2026-11.csv', detected_bank: 'TD', detection_confidence: 0.95 }),
+      expect.objectContaining({ path: 'inbox/td-chequing-2026-11.csv', detected_bank: 'TD', detection_confidence: 0.95 }),
     ]);
     await h.call('ingest_statement', { path });
     const after = (await h.call('list_pending_statements')) as { pending: unknown[]; already_ingested_count: number };
-    expect(after).toEqual({ inbox_folder: showPath(join(h.home, 'statements', 'inbox')), inbox_problem: null, pending: [], pending_total: 0, truncated: false, already_ingested_count: 1, other_files: [], other_files_count: 0, walk_stopped_early: false });
+    expect(after).toEqual({ inbox_folder: showPath(join(h.home, 'inbox')), inbox_problem: null, pending: [], pending_total: 0, truncated: false, already_ingested_count: 1, other_files: [], other_files_count: 0, walk_stopped_early: false });
   });
 
   it('a file over the size cap is listed as too_large and refused by ingest, without being read', async () => {
@@ -282,7 +282,7 @@ describe('list_pending_statements', () => {
     truncateSync(join(h.home, path), MAX_STATEMENT_BYTES + 1); // extends with zeros
     const list = (await h.call('list_pending_statements')) as { pending: unknown[] };
     expect(list.pending).toEqual([
-      { path: 'statements/inbox/huge.csv', detected_bank: null, detected_type: null, detection_confidence: 0, size_bytes: MAX_STATEMENT_BYTES + 1, too_large: true },
+      { path: 'inbox/huge.csv', detected_bank: null, detected_type: null, detection_confidence: 0, size_bytes: MAX_STATEMENT_BYTES + 1, too_large: true },
     ]);
     expect(await h.callError('ingest_statement', { path })).toMatch(/huge\.csv is \d+ bytes; files over \d+ bytes are not read/);
   });

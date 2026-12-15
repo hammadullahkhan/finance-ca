@@ -57,7 +57,7 @@ async function sweep(h: H, secret: RegExp): Promise<string[]> {
     const removable = (await h.call('set_category_rule', { match_type: 'merchant_exact', pattern: 'NO SUCH SHOP', category: 'Groceries', apply_to_existing: false })) as { rule_id: string };
 
     const overrides: Record<string, Record<string, unknown>> = {
-      ingest_statement: { path: 'statements/td.csv' },
+      ingest_statement: { path: 'inbox/td.csv' },
       get_ingest_report: { batch_id: r.batch_id },
       get_balance_history: { account_id: acct },
       find_anomalies: range,

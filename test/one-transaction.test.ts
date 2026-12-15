@@ -61,7 +61,7 @@ describe('set_category_rule with transaction_id', () => {
     await check('Gifts');
     const batch = h.ctx.db.prepare(`SELECT batch_id FROM ingest_batches WHERE account_id = 'td-chequing'`).pluck().get() as string;
     await h.call('remove_stored_data', { batch_id: batch, dry_run: false });
-    await h.call('ingest_statement', { path: 'statements/inbox/chq.csv', bank: 'TD', format: 'chequing_csv' });
+    await h.call('ingest_statement', { path: 'inbox/chq.csv', bank: 'TD', format: 'chequing_csv' });
     await check('Gifts');
     await h.call('remove_category_rule', { rule_id });
     await check('Dining');

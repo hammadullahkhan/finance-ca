@@ -91,7 +91,7 @@ const steps: Step[] = [
     const a = Math.floor(r() * (lines.length - 6));
     const b = a + 6 + Math.floor(r() * (lines.length - a - 6));
     const name = `td-${a}-${b}.csv`;
-    slices.set(`statements/${name}`, [a, b]);
+    slices.set(`inbox/${name}`, [a, b]);
     const res = (await h.call('ingest_statement', { path: h.putStatement(name, lines.slice(a, b).join('\n') + '\n'), bank: 'TD', format: 'chequing_csv' })) as { status: string };
     return `ingest ${name}: ${res.status}`;
   },
@@ -102,7 +102,7 @@ const steps: Step[] = [
     const lines = tdLines();
     const name = `td-replacement-${Math.floor(r() * 1e6)}.csv`;
     const end = 6 + Math.floor(r() * (lines.length - 6)); // a different download each time, so not already_ingested
-    slices.set(`statements/${name}`, [0, end]);
+    slices.set(`inbox/${name}`, [0, end]);
     const res = (await h.call('ingest_statement', { path: h.putStatement(name, lines.slice(0, end).join('\n') + '\n'), bank: 'TD', format: 'chequing_csv', replace_batch_id: victim.batch_id }).catch((e: unknown) => ({ status: `refused (${String(e).slice(0, 60)})` }))) as { status: string };
     return `replace ${victim.batch_id}: ${res.status}`;
   },
@@ -147,8 +147,8 @@ const batchSteps: Step[] = [
         const lines = tdLines();
         const a = Math.floor(r() * (lines.length - 6));
         const b = a + 6 + Math.floor(r() * (lines.length - a - 6));
-        const name = `inbox/td-${a}-${b}.csv`;
-        slices.set(`statements/${name}`, [a, b]);
+        const name = `td-${a}-${b}.csv`;
+        slices.set(`inbox/${name}`, [a, b]);
         paths.push(h.putStatement(name, lines.slice(a, b).join('\n') + '\n'));
       }
     }

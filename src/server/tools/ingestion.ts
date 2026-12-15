@@ -33,7 +33,7 @@ export const ingestStatementTool = defineTool({
   inputSchema: {
     path: pathInput
       .optional()
-      .describe('Path of the file, relative to the data home (e.g. "statements/inbox/td-2026-11.csv") or absolute. Must be inside the statements directory.'),
+      .describe('Path of the file, relative to the data home (e.g. "inbox/td-2026-11.csv") or absolute. Must be inside the statements directory.'),
     paths: z
       .array(pathInput)
       .min(1)

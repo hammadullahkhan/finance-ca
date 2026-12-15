@@ -46,7 +46,7 @@ const manifest = {
     'mortgage and registered accounts. It reports numbers and gives no advice.\n\n' +
     'The server makes no network requests: your files and its database stay in the folder you choose. What Claude reads from it to ' +
     'answer you goes to Claude, like the rest of the conversation.\n\n' +
-    'Put statements in the folder’s `statements/inbox`, then ask Claude to read them.\n\n' +
+    'Put statements in the folder’s `inbox` (Documents\\finance-ca\\inbox when no folder is chosen), then ask Claude to read them.\n\n' +
     `Build: ${buildLabel()}.`,
   author: { name: pkg.author },
   repository: { type: 'git', url: REPO },

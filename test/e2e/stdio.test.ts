@@ -47,15 +47,15 @@ afterEach(async () => {
 describe('built server over stdio', () => {
   it('ingests, answers, and keeps its data across a restart', async () => {
     home = mkdtempSync(join(tmpdir(), 'mcf-e2e-'));
-    mkdirSync(join(home, 'statements'), { recursive: true });
-    copyFileSync(FIX, join(home, 'statements', 'td-chequing-2026-11.csv'));
+    mkdirSync(join(home, 'inbox'), { recursive: true });
+    copyFileSync(FIX, join(home, 'inbox', 'td-chequing-2026-11.csv'));
 
     const a = await start();
     const { tools } = await a.client.listTools();
     expect(tools.length).toBeGreaterThanOrEqual(24);
     expect(a.stderr()).toMatch(/finance-ca ready/);
 
-    const ing = await a.call('ingest_statement', { path: 'statements/td-chequing-2026-11.csv' });
+    const ing = await a.call('ingest_statement', { path: 'inbox/td-chequing-2026-11.csv' });
     expect(ing).toMatchObject({ balance_reconciles: true });
     // Same totals as the in-process Phase 1 exit test (test/query-tools.test.ts).
     const nov = await a.call('get_spending_summary', { from: '2026-11-01', to: '2026-11-30', group_by: 'month' });
@@ -73,7 +73,7 @@ describe('built server over stdio', () => {
     // Second process, same home: data persisted, re-ingest is a no-op.
     expect(existsSync(join(home, 'data', 'finance.db'))).toBe(true);
     const b = await start();
-    const again = await b.call('ingest_statement', { path: 'statements/td-chequing-2026-11.csv' });
+    const again = await b.call('ingest_statement', { path: 'inbox/td-chequing-2026-11.csv' });
     expect(again).toMatchObject({ status: 'already_ingested', batch_id: ing['batch_id'] });
     const nov2 = await b.call('get_spending_summary', { from: '2026-11-01', to: '2026-11-30', group_by: 'month' });
     expect(nov2['grand_total_cents']).toBe(-69985);

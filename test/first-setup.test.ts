@@ -69,16 +69,30 @@ describe('the inbox', () => {
   it('is made for a new data folder, and its place is given without the name of the home folder', async () => {
     const home = mkdtempSync(join(tmpdir(), 'mcf-new-'));
     createApp(home).db.close();
-    const inbox = join(home, 'statements', 'inbox');
+    const inbox = join(home, 'inbox');
     expect(existsSync(inbox)).toBe(true);
     // Gone later, beside a database that has data: left missing, so it is reported.
-    rmSync(join(home, 'statements'), { recursive: true });
+    rmSync(inbox, { recursive: true });
     createApp(home).db.close();
     expect(existsSync(inbox)).toBe(false);
 
     const h = await createHarness();
     const r = (await h.call('list_pending_statements')) as { inbox_folder: string };
-    expect(r.inbox_folder).toBe(showPath(join(h.home, 'statements', 'inbox')));
+    expect(r.inbox_folder).toBe(showPath(join(h.home, 'inbox')));
+  });
+  it('in a folder set up before it moved up stays at statements/inbox, rather than an empty new inbox', () => {
+    const home = mkdtempSync(join(tmpdir(), 'mcf-old-'));
+    mkdirSync(join(home, 'statements', 'inbox'), { recursive: true });
+    const app = createApp(home);
+    expect(app.config.inboxDir).toBe(join(home, 'statements', 'inbox'));
+    expect(app.config.statementsDir).toBe(join(home, 'statements'));
+    app.db.close();
+    expect(existsSync(join(home, 'inbox'))).toBe(false);
+    // Once the new inbox exists, it is the one used.
+    mkdirSync(join(home, 'inbox'));
+    const again = createApp(home);
+    expect(again.config.inboxDir).toBe(join(home, 'inbox'));
+    again.db.close();
   });
   it('outside the data folder is not made', () => {
     const home = mkdtempSync(join(tmpdir(), 'mcf-new-'));
@@ -108,8 +122,8 @@ describe('the inbox', () => {
     locked.name = 'locked.csv';
     try {
       const r = (await h.call('list_pending_statements')) as Pending;
-      expect(r.pending.map((p) => [p.path, p.unreadable ?? false])).toEqual([['statements/inbox/a.csv', false], ['statements/inbox/locked.csv', true]]);
-      expect(await h.callError('ingest_statement', { path: 'statements/inbox/locked.csv' })).toMatch(/locked\.csv.*(another program|could not be opened)/);
+      expect(r.pending.map((p) => [p.path, p.unreadable ?? false])).toEqual([['inbox/a.csv', false], ['inbox/locked.csv', true]]);
+      expect(await h.callError('ingest_statement', { path: 'inbox/locked.csv' })).toMatch(/locked\.csv.*(another program|could not be opened)/);
     } finally {
       locked.name = '';
     }

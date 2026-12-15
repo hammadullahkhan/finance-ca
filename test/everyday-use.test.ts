@@ -126,7 +126,7 @@ describe('files in the inbox that are not statements', () => {
     const r = (await h.call('list_pending_statements')) as { other_files: string[]; other_files_count: number; pending: unknown[] };
     expect(r).toMatchObject({ pending: [], other_files_count: 25 });
     expect(r.other_files).toHaveLength(20);
-    expect(r.other_files[0]).toBe('statements/inbox/shot-10.png');
+    expect(r.other_files[0]).toBe('inbox/shot-10.png');
   });
 });
 
@@ -180,7 +180,7 @@ describe('shops whose name says what they sell', () => {
   it('a rule of the user wins', async () => {
     const h = await createHarness();
     h.putStatement('inbox/a.csv', '11/02/2026,FAKETOWN PIZZA,5.00,,95.00\n11/03/2026,FAKE MARLOW,5.00,,90.00\n');
-    await h.call('ingest_statement', { path: 'statements/inbox/a.csv', bank: 'TD', format: 'chequing_csv' });
+    await h.call('ingest_statement', { path: 'inbox/a.csv', bank: 'TD', format: 'chequing_csv' });
     const r = (await h.call('set_category_rule', { match_type: 'merchant_contains', pattern: 'Faketown', category: 'Gifts' })) as { preview: { from_category: string; to_category: string }[] };
     expect(r.preview).toMatchObject([{ from_category: 'Dining', to_category: 'Gifts' }]);
   });

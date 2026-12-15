@@ -131,7 +131,7 @@ describe('remove_stored_data', () => {
     expect(got['recurring_charges']).toEqual(want['recurring_charges']);
     // The file is untouched, pending again, and can be put back.
     const pending = (await h.call('list_pending_statements')) as { pending: { path: string }[] };
-    expect(pending.pending.map((p) => p.path)).toEqual(['statements/inbox/visa.csv']);
+    expect(pending.pending.map((p) => p.path)).toEqual(['inbox/visa.csv']);
     expect(await ingest(h, 'visa.csv', card, { format: 'credit_card_csv' })).toBe(id);
   });
 
@@ -162,7 +162,7 @@ describe('remove_stored_data', () => {
     const id = await ingest(h, 'a.csv', JAN);
     const r = (await h.call('list_accounts', { include_statements: true })) as { accounts: { statements: unknown[] }[] };
     expect(r.accounts[0]?.statements).toEqual([
-      { batch_id: id, source_path: 'statements/inbox/a.csv', period: { from: '2026-01-02', to: '2026-01-09' }, transactions: 2, rows_failed: 0, balance_reconciles: true },
+      { batch_id: id, source_path: 'inbox/a.csv', period: { from: '2026-01-02', to: '2026-01-09' }, transactions: 2, rows_failed: 0, balance_reconciles: true },
     ]);
     expect(((await h.call('list_accounts')) as { accounts: object[] }).accounts[0]).not.toHaveProperty('statements');
   });

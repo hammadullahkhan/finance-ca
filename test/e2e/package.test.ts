@@ -41,12 +41,12 @@ describe('the packed package', () => {
     expect(files).toContain('dist/index.js');
     expect(files).toContain('package.json');
     expect(files.some((f) => /^dist\/rules\/data\/\d{4}\.json$/.test(f))).toBe(true);
-    expect(files.filter((f) => /^(src|test|statements|data|config)\//.test(f) || /\.(csv|ofx|qfx|pdf|db)$/.test(f))).toEqual([]);
+    expect(files.filter((f) => /^(src|test|statements|inbox|exports|data|config)\//.test(f) || /\.(csv|ofx|qfx|pdf|db)$/.test(f))).toEqual([]);
   });
 
   it('starts from the unpacked folder and answers a rules-backed tool', async () => {
     const home = mkdtempSync(join(tmpdir(), 'mcf-pack-home-'));
-    mkdirSync(join(home, 'statements'), { recursive: true });
+    mkdirSync(join(home, 'inbox'), { recursive: true });
     const transport = new StdioClientTransport({ command: process.execPath, args: [join(pkgDir, 'dist', 'index.js'), '--home', home], stderr: 'pipe' });
     client = new Client({ name: 'pack', version: '0' });
     await client.connect(transport);
@@ -82,7 +82,7 @@ describe('the Claude Code plugin', () => {
       expect(listed.isError).not.toBe(true);
       const text = (listed.content as { text: string }[])[0]?.text ?? '';
       expect(JSON.parse(text)).toMatchObject({ inbox_folder: expect.stringContaining('inbox') });
-      expect(existsSync(join(home, 'statements', 'inbox'))).toBe(true);
+      expect(existsSync(join(home, 'inbox'))).toBe(true);
     } finally {
       await plugin.close();
     }

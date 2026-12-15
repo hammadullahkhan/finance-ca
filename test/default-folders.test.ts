@@ -97,27 +97,30 @@ describe('statements in one folder, the database in another', () => {
     const files = join(root, 'Documents', 'finance-ca');
     const s = await connect(home, files);
     // First start makes the inbox in the files folder, and nothing for statements in home.
-    expect(existsSync(join(files, 'statements', 'inbox'))).toBe(true);
+    expect(existsSync(join(files, 'inbox'))).toBe(true);
     expect(existsSync(join(home, 'data', 'finance.db'))).toBe(true);
-    expect(existsSync(join(home, 'statements'))).toBe(false);
+    expect(existsSync(join(home, 'inbox'))).toBe(false);
+    expect(existsSync(join(files, 'statements'))).toBe(false);
 
-    writeFileSync(join(files, 'statements', 'inbox', 'td.csv'), '11/03/2026,FAKE GROCER,40.00,,960.00\n11/05/2026,SAMPLE BISTRO,25.00,,935.00\n');
+    writeFileSync(join(files, 'inbox', 'td.csv'), '11/03/2026,FAKE GROCER,40.00,,960.00\n11/05/2026,SAMPLE BISTRO,25.00,,935.00\n');
     const pending = (await s.call('list_pending_statements')) as { pending: { path: string }[]; storage_warning?: string };
-    expect(pending.pending.map((p) => p.path)).toEqual(['statements/inbox/td.csv']);
+    expect(pending.pending.map((p) => p.path)).toEqual(['inbox/td.csv']);
     expect(pending).not.toHaveProperty('storage_warning');
-    const r = (await s.call('ingest_statement', { path: 'statements/inbox/td.csv', bank: 'TD', format: 'chequing_csv' })) as { status: string };
+    const r = (await s.call('ingest_statement', { path: 'inbox/td.csv', bank: 'TD', format: 'chequing_csv' })) as { status: string };
     expect(r.status).toBe('ok');
     const x = (await s.call('export_transactions', {})) as { file: string };
     expect(x.file).toMatch(/exports[\\/]transactions-2026-12-10\.csv$/);
     expect(readdirSync(join(files, 'exports'))).toEqual(['transactions-2026-12-10.csv']);
     expect(existsSync(join(home, 'exports'))).toBe(false);
+    // An export is beside the inbox, never in it, so it is not taken for a statement to import.
+    expect(((await s.call('list_pending_statements')) as { pending: unknown[] }).pending).toEqual([]);
     s.close();
   });
 
   it('a chosen data folder keeps everything in it, as before', async () => {
     const home = mkdtempSync(join(tmpdir(), 'fca-one-'));
     const s = await connect(home);
-    expect(existsSync(join(home, 'statements', 'inbox'))).toBe(true);
+    expect(existsSync(join(home, 'inbox'))).toBe(true);
     expect(existsSync(join(home, 'data', 'finance.db'))).toBe(true);
     s.close();
   });

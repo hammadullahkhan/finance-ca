@@ -92,7 +92,7 @@ async function run(seed: number): Promise<{ refused: number; stored: number }> {
       if (res.status === 'ok') files.delete(over.source_path);
     }
     if (res.status === 'ok') {
-      files.set(`statements/${name}`, rows);
+      files.set(`inbox/${name}`, rows);
       expect(res.balance_reconciles).toBe(true);
     } else if (res.status !== 'already_ingested') refused++;
     if (r() < 0.2) {

@@ -71,7 +71,7 @@ describe('the Claude Desktop extension', () => {
     const names = [...files.keys()];
     expect(names).toEqual(expect.arrayContaining(['manifest.json', 'dist/index.js', 'LICENSE', 'node_modules/better-sqlite3/LICENSE']));
     expect(names.filter((f) => /\.node$/.test(f) && !f.includes(`/prebuilds/${process.platform}`))).toEqual([]);
-    expect(names.filter((f) => /^(src|test|statements|data|config|docs)\//.test(f) || /\.(csv|ofx|qfx|pdf|db|map)$/.test(f))).toEqual([]);
+    expect(names.filter((f) => /^(src|test|statements|inbox|exports|data|config|docs)\//.test(f) || /\.(csv|ofx|qfx|pdf|db|map)$/.test(f))).toEqual([]);
     expect(names.filter((f) => /node_modules\/(vitest|typescript|eslint)\//.test(f))).toEqual([]);
     expect(manifest.long_description).toMatch(/Build: \d{4}-\d\d-\d\d(, commit [0-9a-f]{7,}( with uncommitted changes)?)?\.$/);
     expect(manifest.compatibility.platforms).toEqual([process.platform]);
@@ -111,8 +111,8 @@ describe('the Claude Desktop extension', () => {
     await call('list_pending_statements');
     // The server made the inbox in the new folder.
     const spec = readFileSync(join(ROOT, 'test', 'fixtures', 'td-credit-card-pdf', 'typical.txt'), 'utf8');
-    writeFileSync(join(home, 'statements', 'inbox', 'card.pdf'), makePdf(spec));
-    expect(await call('ingest_statement', { path: 'statements/inbox/card.pdf' })).toMatchObject({ status: 'ok', balance_reconciles: true });
+    writeFileSync(join(home, 'inbox', 'card.pdf'), makePdf(spec));
+    expect(await call('ingest_statement', { path: 'inbox/card.pdf' })).toMatchObject({ status: 'ok', balance_reconciles: true });
     expect(await call('estimate_tax', { tax_year: 2026, province: 'ON', employment_income_cents: 10000000 })).toMatchObject({ rules_data_status: 'verified' });
     // The Province field reaches the server.
     expect(await call('estimate_tax', { tax_year: 2026, employment_income_cents: 10000000 })).toMatchObject({ province: 'BC', province_source: 'extension_setting' });

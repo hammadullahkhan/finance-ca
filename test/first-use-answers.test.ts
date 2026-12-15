@@ -48,7 +48,7 @@ describe('ingest_statement', () => {
     const h = await createHarness();
     expect(await h.call('ingest_statement', { path: h.putStatement('inbox/stub.png', 'x') })).toMatchObject({ status: 'needs_bank', message: expect.stringMatching(/not a bank export.*record_income_slip/) });
     expect(await h.call('ingest_statement', { path: h.putStatement('inbox/other.csv', 'a,b\n1,2\n') })).toMatchObject({ status: 'needs_bank', message: expect.stringMatching(/OFX, QFX or QBO/) });
-    expect(await h.callError('ingest_statement', { path: 'a.csv' })).toMatch(/Only files in statements\/ are read: list_pending_statements gives their paths/);
+    expect(await h.callError('ingest_statement', { path: 'a.csv' })).toMatch(/Only files in inbox\/ are read: list_pending_statements gives their paths/);
   });
 });
 

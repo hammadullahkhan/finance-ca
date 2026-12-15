@@ -54,8 +54,8 @@ function freshHome(files: Record<string, Buffer | string>): string {
   const home = mkdtempSync(join(tmpdir(), 'mcf-concurrent-'));
   mkdirSync(join(home, 'config'));
   writeFileSync(join(home, 'config', 'settings.json'), '{}');
-  mkdirSync(join(home, 'statements'));
-  for (const [name, bytes] of Object.entries(files)) writeFileSync(join(home, 'statements', name), bytes);
+  mkdirSync(join(home, 'inbox'));
+  for (const [name, bytes] of Object.entries(files)) writeFileSync(join(home, 'inbox', name), bytes);
   return home;
 }
 
@@ -73,7 +73,7 @@ describe('several processes on one database', () => {
     const home = freshHome({ 'a.csv': TYPICAL });
     const startAt = Date.now() + 1500;
     // Eight at once: creating a new file races on switching it to WAL (SQLITE_BUSY without waiting; seen on Windows CI).
-    const results = await Promise.all(Array.from({ length: 8 }, () => run(home, 'statements/a.csv', startAt)));
+    const results = await Promise.all(Array.from({ length: 8 }, () => run(home, 'inbox/a.csv', startAt)));
     expect(results.filter((r) => r.error)).toEqual([]);
     expect(results.map((r) => r.status).sort()).toEqual([...Array<string>(7).fill('already_ingested'), 'ok']);
     expect(count(home, 'SELECT COUNT(*) AS n FROM ingest_batches')).toBe(1);
@@ -96,7 +96,7 @@ describe('several processes on one database', () => {
     raw.close();
 
     const startAt = Date.now() + 1500;
-    const results = await Promise.all(Array.from({ length: 4 }, () => run(home, 'statements/a.csv', startAt)));
+    const results = await Promise.all(Array.from({ length: 4 }, () => run(home, 'inbox/a.csv', startAt)));
     expect(results.filter((r) => r.error)).toEqual([]);
     expect(count(home, "SELECT CAST(value AS INTEGER) AS n FROM schema_meta WHERE key = 'schema_version'")).toBe(latest);
     expect(existsSync(join(home, 'data', `finance.db.pre-v${old}.bak`))).toBe(true);
@@ -109,7 +109,7 @@ describe('several processes on one database', () => {
     // Two different files: all rows, and all rows but the last. Their overlap must be deduplicated.
     const home = freshHome({ 'all.csv': text, 'most.csv': lines.slice(0, -1).join('\n') + '\n' });
     const startAt = Date.now() + 1500;
-    const results = await Promise.all([run(home, 'statements/all.csv', startAt), run(home, 'statements/most.csv', startAt)]);
+    const results = await Promise.all([run(home, 'inbox/all.csv', startAt), run(home, 'inbox/most.csv', startAt)]);
     expect(results.filter((r) => r.error)).toEqual([]);
     expect(results.map((r) => r.status)).toEqual(['ok', 'ok']);
     expect(count(home, 'SELECT COUNT(*) AS n FROM transactions')).toBe(lines.length);

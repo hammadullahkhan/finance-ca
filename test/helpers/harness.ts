@@ -15,7 +15,7 @@ export interface Harness {
   call: (name: string, args?: Record<string, unknown>) => Promise<unknown>;
   /** Calls a tool and returns the error text; throws if it did not fail. */
   callError: (name: string, args?: Record<string, unknown>) => Promise<string>;
-  /** Writes a file under <home>/statements/ and returns its path relative to home. */
+  /** Writes a file under <home>/inbox/ (a leading "inbox/" is the same folder) and returns its path relative to home. */
   putStatement: (relPath: string, content: string | Buffer) => string;
 }
 
@@ -51,10 +51,11 @@ export async function createHarness(settings: Record<string, unknown> = {}, opts
       return r.text;
     },
     putStatement: (relPath, content) => {
-      const full = join(home, 'statements', relPath);
+      const rest = relPath.replace(/^inbox\//, '');
+      const full = join(home, 'inbox', rest);
       mkdirSync(join(full, '..'), { recursive: true });
       writeFileSync(full, content);
-      return `statements/${relPath}`;
+      return `inbox/${rest}`;
     },
   };
 }

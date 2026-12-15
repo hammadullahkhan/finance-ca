@@ -91,7 +91,7 @@ and the database is where no sync service can reach it:
 
 ```
 Documents/finance-ca/
-  statements/inbox/        put downloaded statements here (made on first start)
+  inbox/                   put downloaded statements here (made on first start)
   exports/                 spreadsheets you ask for
 <local folder>/
   data/finance.db          the database
@@ -115,12 +115,13 @@ or the Data folder field of the extension or plugin) keeps everything in it:
 ```
 finance/
   config/settings.json
-  statements/inbox/
+  inbox/
   exports/
   data/finance.db
 ```
 
-A folder you already use keeps all its data. If it is inside OneDrive, Dropbox, iCloud,
+A folder you already use keeps all its data. One set up before version 0.1 keeps its
+`statements/inbox/` until a folder named `inbox` is made beside it. If it is inside OneDrive, Dropbox, iCloud,
 Google Drive or Box, answers carry a `storage_warning` saying so. A leading `~` means your
 home folder; variables such as `%USERPROFILE%` are not expanded, so write the full path
 instead. An unknown or misspelt option stops the server rather than guessing a folder.
@@ -143,8 +144,8 @@ file to begin a new database, then ingest your statements again.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `statements_dir` | `./statements` | Where statements may be read from |
-| `inbox_dir` | `./statements/inbox` | Where `list_pending_statements` looks |
+| `statements_dir` | `./inbox` | Where statements may be read from (this folder and the folders in it) |
+| `inbox_dir` | `./inbox` | Where `list_pending_statements` looks; inside `statements_dir` |
 | `province` | `ON` | Province for tax figures and RESP grants. The extension's Province field (`CANADIAN_FINANCE_PROVINCE`) takes its place; with neither set, answers that use it say Ontario was assumed |
 | `sensitive_categories` | Pharmacy, Dental, Vision, Practitioners | Merchant names hidden in output unless asked for. All four together cover everything under Health, your own sub-categories included |
 | `redact_merchants` | `false` | Hide every merchant name in output |
@@ -210,12 +211,12 @@ appear after a restart, add it to the file there, keeping what it already holds:
 }
 ```
 
-Restart Claude Desktop, put a statement in `statements/inbox/`, and ask:
+Restart Claude Desktop, put a statement in `inbox/`, and ask:
 *"Ingest my new statements and summarize last month's spending."*
 
 ### Using it day to day
 
-- **Statements** go in `statements/inbox/`. Pictures put there are not read.
+- **Statements** go in `inbox/`, or a folder inside it. Pictures put there are not read.
 - **Figures no statement has** (a home value, a loan balance, a T4 or pay stub) are
   told to Claude in the chat, typed or as a screenshot, and it stores them: *"Record my
   latest pay stub"*. Whatever you attach goes to the model, so cover your SIN, address

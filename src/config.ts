@@ -9,7 +9,8 @@ import { decodeText } from './ingest/parsers/shared/decode.js';
  * config/settings.json (doc 06 §2.1). The home directory (`--home <dir>`, else $CANADIAN_FINANCE_HOME, parsed in
  * src/cli.ts) holds the settings and the database. The user's files (statements, inbox, exports) are in the files
  * folder: the home directory itself, or with no folder chosen Documents/finance-ca while home is a local application
- * folder (src/default-folders.ts). Relative paths in settings resolve against the files folder.
+ * folder (src/default-folders.ts). Relative paths in settings resolve against the files folder. Statements go in its
+ * inbox folder.
  */
 /** Canadian province and territory codes. Tax figures exist only for the ones in the rules data. */
 export const PROVINCES = ['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT'] as const;
@@ -26,10 +27,19 @@ export class ConfigError extends Error {
  */
 export const expandHome = (p: string): string => (/^~(?=$|[\\/])/.test(p) ? join(homedir(), p.slice(1)) : p);
 
+/**
+ * The inbox is one level down from the files folder (Documents/finance-ca/inbox), and is also the statements folder:
+ * every file ingest_statement reads is in it or in a folder inside it.
+ */
+const INBOX = './inbox';
+/** The layout before the inbox moved up: a folder set up then keeps it, rather than looking in a new, empty inbox. */
+const OLD_STATEMENTS = './statements';
+const OLD_INBOX = './statements/inbox';
+
 export const SettingsSchema = z
   .object({
-    statements_dir: z.string().default('./statements'),
-    inbox_dir: z.string().default('./statements/inbox'),
+    statements_dir: z.string().default(INBOX),
+    inbox_dir: z.string().default(INBOX),
     province: z.enum(PROVINCES).default('ON'),
     sensitive_categories: z.array(z.string()).default(['Pharmacy', 'Dental', 'Vision', 'Practitioners']),
     redact_merchants: z.boolean().default(false),
@@ -79,6 +89,11 @@ export function loadConfig(home: string, env: Readonly<Record<string, string | u
     throw new ConfigError(`${file} has ${problems.length === 1 ? 'a problem' : `${problems.length} problems`}:\n${problems.join('\n')}`);
   }
   const settings = parsed.data;
+  const named = (key: string): boolean => typeof raw === 'object' && raw !== null && key in raw;
+  if (!named('statements_dir') && !named('inbox_dir') && !existsSync(resolve(filesDir, INBOX)) && existsSync(resolve(filesDir, OLD_INBOX))) {
+    settings.statements_dir = OLD_STATEMENTS;
+    settings.inbox_dir = OLD_INBOX;
+  }
   let provinceSource: ProvinceSource = typeof raw === 'object' && raw !== null && 'province' in raw ? 'settings_file' : 'default';
   // A client that leaves a blank field unsubstituted passes the placeholder itself.
   const given = (env[PROVINCE_ENV] ?? '').trim().toUpperCase();

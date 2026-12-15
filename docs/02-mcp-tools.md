@@ -118,18 +118,18 @@ Lists files in the configured inbox directory that have not yet been ingested.
 ```json
 {
   "pending": [
-    { "path": "statements/inbox/td-visa-2026-11.pdf",
+    { "path": "inbox/td-visa-2026-11.pdf",
       "detected_bank": "TD",
       "detected_type": "credit_card_pdf",
       "detection_confidence": 0.94,
       "size_bytes": 184203,
       "too_large": false }
   ],
-  "inbox_folder": "%USERPROFILE%\\finance\\statements\\inbox",
+  "inbox_folder": "%USERPROFILE%\\Documents\\finance-ca\\inbox",
   "inbox_problem": null,
   "pending_total": 1, "truncated": false,
   "already_ingested_count": 37,
-  "other_files": ["statements/inbox/balances.png", "statements/inbox/notes.docx"],
+  "other_files": ["inbox/balances.png", "inbox/notes.docx"],
   "other_files_count": 2, "walk_stopped_early": false
 }
 ```

@@ -9,6 +9,7 @@ data/
 *.sqlite3
 statements/
 inbox/
+exports/
 *.pdf
 *.csv
 *.ofx

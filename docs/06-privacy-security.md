@@ -78,8 +78,8 @@ none.
 
 ```json
 {
-  "statements_dir": "./statements",
-  "inbox_dir": "./statements/inbox",
+  "statements_dir": "./inbox",
+  "inbox_dir": "./inbox",
   "province": "ON",
   "sensitive_categories": ["Pharmacy", "Dental", "Vision", "Practitioners"],
   "redact_merchants": false
