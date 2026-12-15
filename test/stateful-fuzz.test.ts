@@ -131,6 +131,39 @@ const steps: Step[] = [
   },
 ];
 
+/**
+ * Several files and several rules in one call. Kept apart from `steps` so the seeds above still take the same steps
+ * (115, 337 and 429 reproduce a bug); the seeds below draw from both lists.
+ */
+const batchSteps: Step[] = [
+  async (h, r) => {
+    const paths: string[] = [];
+    for (let k = 2 + Math.floor(r() * 3); k > 0; k--) {
+      if (r() < 0.5) {
+        const [name, bytes, extra] = pick(r, FILES)();
+        if (Object.keys(extra).length > 0) continue; // needs bank and format: one file at a time
+        paths.push(h.putStatement(name, bytes));
+      } else {
+        const lines = tdLines();
+        const a = Math.floor(r() * (lines.length - 6));
+        const b = a + 6 + Math.floor(r() * (lines.length - a - 6));
+        const name = `inbox/td-${a}-${b}.csv`;
+        slices.set(`statements/${name}`, [a, b]);
+        paths.push(h.putStatement(name, lines.slice(a, b).join('\n') + '\n'));
+      }
+    }
+    if (paths.length === 0) return 'ingest several: none picked';
+    const res = (await h.call('ingest_statement', { paths })) as { counts: Record<string, number> };
+    return `ingest several ${paths.join(' ')}: ${JSON.stringify(res.counts)}`;
+  },
+  async (h, r) => {
+    const chosen = RULES.filter(() => r() < 0.5);
+    if (chosen.length === 0) return 'rules: none picked';
+    await h.call('set_category_rule', { rules: chosen.map(([match_type, pattern, category]) => ({ match_type, pattern, category })), apply_to_existing: r() < 0.7 });
+    return `rules ${chosen.map(([, p, c]) => `${p} -> ${c}`).join(', ')}`;
+  },
+];
+
 async function checkInvariants(h: Harness): Promise<string[]> {
   const problems: string[] = [];
   const range = { from: '2026-01-01', to: '2026-12-31' };
@@ -186,6 +219,22 @@ describe('stateful fuzz', () => {
       const log: string[] = [];
       for (let i = 0; i < 40; i++) {
         log.push(await pick(r, steps)(h, r));
+        const problems = await checkInvariants(h);
+        if (logged.mock.calls.length > 0) problems.push(`stderr: ${String(logged.mock.calls[0]?.[0]).slice(0, 200)}`);
+        expect(problems, `seed ${seed} step ${i}; steps so far:\n${log.join('\n')}`).toEqual([]);
+      }
+      if (process.env['FUZZ_LOG']) (await import('node:fs')).appendFileSync(process.env['FUZZ_LOG'], `seed ${seed}\n${log.join('\n')}\n`);
+    });
+  }
+
+  for (const seed of [21, 22, 23, 24, 25, 26]) {
+    it(`seed ${seed}: 40 random steps with several files and rules per call keep every invariant`, { timeout: 60_000 }, async () => {
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const h = await createHarness();
+      const r = rng(seed);
+      const log: string[] = [];
+      for (let i = 0; i < 40; i++) {
+        log.push(await pick(r, [...steps, ...batchSteps, ...batchSteps])(h, r));
         const problems = await checkInvariants(h);
         if (logged.mock.calls.length > 0) problems.push(`stderr: ${String(logged.mock.calls[0]?.[0]).slice(0, 200)}`);
         expect(problems, `seed ${seed} step ${i}; steps so far:\n${log.join('\n')}`).toEqual([]);
