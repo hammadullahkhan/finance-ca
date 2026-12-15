@@ -7,11 +7,11 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
-import { defaultFilesFolder, defaultHome, documentsFolder, parseRegPersonal, syncedBy, syncWarning } from '../src/default-folders.js';
+import { defaultFilesFolder, defaultHome, documentsFolder, syncedBy, syncWarning } from '../src/default-folders.js';
 import { createServer } from '../src/server/register.js';
 
 describe('default folders', () => {
@@ -23,14 +23,10 @@ describe('default folders', () => {
     expect(defaultHome({ XDG_DATA_HOME: '/data/sam' }, 'linux', '/home/sam')).toBe(join('/data/sam', 'finance-ca'));
   });
 
-  it("read Windows' Documents folder as the registry has it, OneDrive and language included", () => {
-    const out = '\r\nHKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders\r\n    Personal    REG_EXPAND_SZ    %USERPROFILE%\\OneDrive\\Documentos\r\n\r\n';
-    expect(parseRegPersonal(out, { USERPROFILE: 'C:\\Users\\sam' })).toBe('C:\\Users\\sam\\OneDrive\\Documentos');
-    expect(parseRegPersonal(out, { userprofile: 'C:\\Users\\sam' })).toBe('C:\\Users\\sam\\OneDrive\\Documentos');
-    // A variable not set, or no value: unknown, so the caller falls back to <home>/Documents.
-    expect(parseRegPersonal(out, {})).toBeNull();
-    expect(parseRegPersonal('ERROR: The system was unable to find the specified registry key or value.', {})).toBeNull();
-    expect(parseRegPersonal('    Personal    REG_SZ    D:\\Docs\r\n', {})).toBe('D:\\Docs');
+  it("use Documents in the user's own folder on Windows and macOS, not one OneDrive moved", () => {
+    const onedrive = { OneDrive: 'C:\\Users\\sam\\OneDrive', USERPROFILE: 'C:\\Users\\sam' };
+    expect(documentsFolder(onedrive, 'win32', 'C:\\Users\\sam')).toBe(join('C:\\Users\\sam', 'Documents'));
+    expect(documentsFolder({}, 'darwin', '/Users/sam')).toBe(join('/Users/sam', 'Documents'));
   });
 
   it('read the XDG Documents folder on Linux, in the user language', () => {
@@ -45,7 +41,7 @@ describe('default folders', () => {
   it.runIf(process.platform === 'win32')('find this computer’s Documents folder (read only)', () => {
     const docs = documentsFolder();
     expect(isAbsolute(docs)).toBe(true);
-    expect(existsSync(docs)).toBe(true);
+    expect(docs).toBe(join(homedir(), 'Documents'));
   });
 });
 

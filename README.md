@@ -98,9 +98,11 @@ Documents/finance-ca/
   config/settings.json     optional, see config/settings.example.json
 ```
 
-Documents is the folder your system names as Documents, wherever it is (Windows often
-keeps it in OneDrive, under a name in your language; the server asks Windows rather than
-guessing). The local folder is `.finance-ca` in your user folder on Windows (not AppData:
+Documents is the system's own Documents folder in your user folder:
+`C:\Users\<you>\Documents` on Windows, `~/Documents` on macOS, and on Linux the
+Documents folder your desktop names (`XDG_DOCUMENTS_DIR`). On Windows this holds even when
+OneDrive's folder backup has pointed File Explorer's Documents at OneDrive: statements are
+kept out of the cloud unless you choose a synced folder yourself. The local folder is `.finance-ca` in your user folder on Windows (not AppData:
 Claude Desktop is a packaged app, and Windows keeps AppData files written by the programs
 it starts inside Claude's own package, deleting them with it), `~/Library/Application
 Support/finance-ca` on macOS and `~/.local/share/finance-ca` on Linux. OneDrive, Dropbox

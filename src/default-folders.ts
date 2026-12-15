@@ -4,10 +4,8 @@
  * Two places, for two reasons. The user's files (statements, the inbox, exports) go in Documents, where people
  * look for them. The database goes in a local folder that no sync service touches: OneDrive,
  * Dropbox or iCloud copy a database while SQLite writes it and its -wal and -shm files, which can damage it, and
- * they put every transaction in the cloud. Documents itself is often synced (Windows moves it into OneDrive), which
- * is harmless for statement files.
+ * they put every transaction in the cloud.
  */
-import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, posix, resolve, win32 } from 'node:path';
@@ -28,45 +26,6 @@ export function defaultHome(env: Env = process.env, platform: NodeJS.Platform = 
   return join(env['XDG_DATA_HOME'] ?? join(home, '.local', 'share'), APP_FOLDER);
 }
 
-/** %NAME% in a Windows registry path, from the environment; null if one is not set. */
-const expandWindows = (p: string, env: Env): string | null => {
-  let missing = false;
-  const out = p.replace(/%([^%]+)%/g, (_m, name: string) => {
-    const key = Object.keys(env).find((k) => k.toUpperCase() === name.toUpperCase());
-    const v = key === undefined ? undefined : env[key];
-    if (v === undefined) missing = true;
-    return v ?? '';
-  });
-  return missing ? null : out;
-};
-
-/**
- * Reads Windows' own record of the Documents folder. It is often not %USERPROFILE%\Documents: OneDrive moves it, and
- * its name is in the user's language ("Documentos"). reg.exe reads the local registry; the server starts no other program.
- */
-function windowsDocuments(env: Env): string | null {
-  const reg = join(env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'reg.exe');
-  try {
-    const out = execFileSync(reg, ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders', '/v', 'Personal'], {
-      encoding: 'utf8',
-      timeout: 5000, // not-a-figure: milliseconds
-      windowsHide: true,
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
-    return parseRegPersonal(out, env);
-  } catch {
-    return null;
-  }
-}
-
-/** The Personal (Documents) value from `reg query` output. */
-export function parseRegPersonal(output: string, env: Env): string | null {
-  const m = /^\s*Personal\s+REG_(?:EXPAND_)?SZ\s+(.+?)\s*$/m.exec(output);
-  if (!m?.[1]) return null;
-  const p = expandWindows(m[1], env);
-  return p !== null && win32.isAbsolute(p) ? p : null;
-}
-
 /** Windows or POSIX path rules, by the path's own form: a drive letter or a backslash is Windows. */
 const rulesFor = (p: string): typeof win32 => (/^[A-Za-z]:|\\/.test(p) ? win32 : posix);
 
@@ -80,10 +39,14 @@ function xdgDocuments(env: Env, home: string): string | null {
   return isAbsolute(p) && resolve(p) !== resolve(home) ? p : null;
 }
 
-/** The user's Documents folder. */
+/**
+ * The user's Documents folder: Documents in the user's own folder (C:\Users\<name>\Documents, ~/Documents), the
+ * system's default. On Windows that is so even when OneDrive's folder backup has moved Explorer's Documents into
+ * OneDrive: the user asked for the system folder, not a synced one. Linux names it in the user's language
+ * (XDG_DOCUMENTS_DIR), so it is read there.
+ */
 export function documentsFolder(env: Env = process.env, platform: NodeJS.Platform = process.platform, home: string = homedir()): string {
-  const found = platform === 'win32' ? windowsDocuments(env) : platform === 'darwin' ? null : xdgDocuments(env, home);
-  return found ?? join(home, 'Documents');
+  return (platform === 'linux' ? xdgDocuments(env, home) : null) ?? join(home, 'Documents');
 }
 
 /** Statements, the inbox and exports, when no data folder is chosen. */
