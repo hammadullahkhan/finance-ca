@@ -10,7 +10,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { isAbsolute, join, posix, resolve, win32 } from 'node:path';
 
 export const APP_FOLDER = 'finance-ca';
 
@@ -59,8 +59,11 @@ export function parseRegPersonal(output: string, env: Env): string | null {
   const m = /^\s*Personal\s+REG_(?:EXPAND_)?SZ\s+(.+?)\s*$/m.exec(output);
   if (!m?.[1]) return null;
   const p = expandWindows(m[1], env);
-  return p !== null && isAbsolute(p) ? p : null;
+  return p !== null && win32.isAbsolute(p) ? p : null;
 }
+
+/** Windows or POSIX path rules, by the path's own form: a drive letter or a backslash is Windows. */
+const rulesFor = (p: string): typeof win32 => (/^[A-Za-z]:|\\/.test(p) ? win32 : posix);
 
 /** XDG_DOCUMENTS_DIR from ~/.config/user-dirs.dirs, which names Documents in the user's language. */
 function xdgDocuments(env: Env, home: string): string | null {
@@ -98,12 +101,13 @@ const SYNCED_NAME: readonly [RegExp, string][] = [
  * the environment (a business OneDrive can have any name).
  */
 export function syncedBy(path: string, env: Env = process.env): string | null {
-  const full = resolve(path);
+  const p = rulesFor(path);
+  const full = p.resolve(path);
   for (const name of ['OneDrive', 'OneDriveConsumer', 'OneDriveCommercial']) {
     const root = env[name];
-    if (root === undefined || root === '') continue;
-    const rel = relative(resolve(root), full);
-    if (rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))) return 'OneDrive';
+    if (root === undefined || root === '' || rulesFor(root) !== p) continue;
+    const rel = p.relative(p.resolve(root), full);
+    if (rel === '' || (!rel.startsWith('..') && !p.isAbsolute(rel))) return 'OneDrive';
   }
   for (const part of full.split(/[\\/]/).filter((s) => s !== '')) {
     for (const [re, service] of SYNCED_NAME) if (re.test(part)) return service;
@@ -116,7 +120,7 @@ export function syncWarning(dbFolder: string, env: Env = process.env): string | 
   const service = syncedBy(dbFolder, env);
   if (service === null) return null;
   return (
-    `the database is in a folder ${service} syncs (${dbFolder.split(sep).slice(-2).join('/')}). A sync service can copy the ` +
+    `the database is in a folder ${service} syncs (${dbFolder.split(/[\\/]/).slice(-2).join('/')}). A sync service can copy the ` +
     'database while it is being written, which can damage it, and it puts every stored transaction in the cloud. Tell the ' +
     'user: a data folder outside it, or a blank data folder setting (the database then goes in a local folder and ' +
     'statements in Documents), avoids both.'
