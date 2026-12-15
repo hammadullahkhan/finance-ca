@@ -215,6 +215,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.148 export_transactions in the invariant sweeps: the cross-tool consistency test checks its rows and dollar amounts against query_transactions and cash flow for every account filter; the redaction sweep reads the files it writes (a deliberate leak was caught)
 - [x] 5.149 "What is coming up this month?" left the date arithmetic to the model (`test/next-expected.test.ts`): `get_recurring_charges.next_expected_date` for active charges, last_seen plus one interval, monthly and rarer on the series' usual day of the month (31st → Apr 30 → May 31), null when not active
 - [x] 5.150 Year-over-year spending took twelve month rows per year per category for the model to add: `get_spending_summary` group_by `quarter` (labelled 2026-Q1 as in get_cash_flow), `year`, `year_category` (`test/spending-by-period.test.ts`, charges in every month; the cross-tool sweep now checks per-period spending against cash flow outflow for month, quarter and year)
+- [x] 5.151 "Which bills are due before payday?" was get_bills plus get_recurring_charges matched by name: each bill whose latest payment is in a stored recurring series carries its `recurring_id`, `cadence` and `next_expected_date` (`test/next-expected.test.ts`)
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user

@@ -817,7 +817,10 @@ increases. (One tool with a filter rather than a list/history pair; see "Tool
 count discipline".) Bills are money-out rows in Mortgage/Rent, Property Tax,
 Utilities, Home Insurance, Auto Insurance, Insurance, Loan Payment and Childcare, and in any
 sub-category the user added under Housing, grouped by payee;
-`categories_counted` lists them.
+`categories_counted` lists them. When a bill's latest payment belongs to a
+`get_recurring_charges` series, the bill carries its `recurring_id`, `cadence`
+and `next_expected_date` (null once the series is no longer active); otherwise
+all three are null.
 Manual bill entry is not in v1.
 
 ---

@@ -60,3 +60,21 @@ describe('get_recurring_charges next_expected_date', () => {
     expect(gym?.next_expected_date ?? null).toBeNull();
   });
 });
+
+describe('get_bills next_expected_date', () => {
+  it('a bill paid on a regular cadence has one; a one-off bill does not', async () => {
+    const h = await createHarness();
+    let bal = 500000;
+    const lines: string[] = [];
+    for (const m of ['06', '07', '08', '09', '10', '11']) {
+      bal -= 8500;
+      lines.push(`${m}/14/2026,BELL CANADA PAYMENT,85.00,,${(bal / 100).toFixed(2)}`);
+    }
+    bal -= 30000;
+    lines.push(`11/20/2026,ROGERS ONE TIME FEE,300.00,,${(bal / 100).toFixed(2)}`);
+    await h.call('ingest_statement', { path: h.putStatement('td.csv', lines.join('\n') + '\n'), bank: 'TD', format: 'chequing_csv' });
+    const r = (await h.call('get_bills', {})) as { bills: { payee: string; cadence: string | null; next_expected_date: string | null; recurring_id: string | null }[] };
+    expect(r.bills.find((b) => b.payee === 'Bell')).toMatchObject({ cadence: 'monthly', next_expected_date: '2026-12-14', recurring_id: expect.stringMatching(/^rc_/) });
+    expect(r.bills.find((b) => b.payee === 'Rogers')).toMatchObject({ cadence: null, next_expected_date: null, recurring_id: null });
+  });
+});

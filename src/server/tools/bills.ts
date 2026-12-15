@@ -1,3 +1,4 @@
+import { nextExpected, type Cadence } from '../../analysis/recurring.js';
 import { DEFAULT_CATEGORIES } from '../../categorize/default-categories.js';
 import { cleanDescription } from '../../categorize/merchants.js';
 import { sha256 } from '../../ingest/natural-key.js';
@@ -16,6 +17,22 @@ function billCategories(ctx: AppContext): string[] {
   return [...BILL_CATEGORIES, ...housing.filter((n) => !shipped.has(n))];
 }
 
+/** The stored recurring series a payment belongs to: its cadence and, while it is active, the next date it is expected. */
+function seriesOf(ctx: AppContext, transactionId: string): { recurring_id: string; cadence: Cadence; next_expected_date: string | null } | null {
+  const s = ctx.db
+    .prepare(
+      `SELECT c.recurring_id, c.cadence, c.last_seen, c.appears_active FROM recurring_members m JOIN recurring_charges c USING (recurring_id)
+       WHERE m.transaction_id = ? ORDER BY c.recurring_id LIMIT 1`,
+    )
+    .get(transactionId) as { recurring_id: string; cadence: Cadence; last_seen: string; appears_active: number } | undefined;
+  if (!s) return null;
+  const dates = ctx.db
+    .prepare(`SELECT t.txn_date FROM recurring_members m JOIN transactions t ON t.id = m.transaction_id WHERE m.recurring_id = ? ORDER BY t.txn_date`)
+    .pluck()
+    .all(s.recurring_id) as string[];
+  return { recurring_id: s.recurring_id, cadence: s.cadence, next_expected_date: s.appears_active === 1 ? nextExpected(s.cadence, dates, s.last_seen) : null };
+}
+
 interface Row {
   id: string;
   account_id: string;
@@ -30,7 +47,7 @@ export const getBillsTool = defineTool({
   name: 'get_bills',
   description:
     'Returns bills seen in transactions (utilities, phone and internet, property tax, insurance, rent or mortgage, loan ' +
-    'payments, childcare) by payee: latest and previous amount, count and average. With bill_id: that bill\'s full history. ' +
+    'payments, childcare) by payee: latest and previous amount, count and average, and cadence and next_expected_date (an estimate) when the latest payment belongs to a get_recurring_charges series. With bill_id: that bill\'s full history. ' +
     'Bills are found by category (categories_counted): an uncategorized one appears once categorized, and ' +
     'get_recurring_charges finds those filed elsewhere.',
   inputSchema: {
@@ -74,6 +91,7 @@ export const getBillsTool = defineTool({
           const last = g.rows[g.rows.length - 1];
           const prev = g.rows[g.rows.length - 2];
           const total = g.rows.reduce((s, r) => s + r.amount_cents, 0);
+          const series = last ? seriesOf(ctx, last.id) : null;
           return {
             bill_id: g.bill_id,
             payee: redact ? null : g.payee,
@@ -85,6 +103,9 @@ export const getBillsTool = defineTool({
             latest_amount_display: last ? display(last.amount_cents) : null,
             previous_amount_cents: prev?.amount_cents ?? null,
             average_amount_cents: prorate(total, 1, g.rows.length),
+            recurring_id: series?.recurring_id ?? null,
+            cadence: series?.cadence ?? null,
+            next_expected_date: series?.next_expected_date ?? null,
           };
         })
         .sort((x, y) => (x.latest_amount_cents ?? 0) - (y.latest_amount_cents ?? 0) || (x.bill_id < y.bill_id ? -1 : x.bill_id > y.bill_id ? 1 : 0)),
