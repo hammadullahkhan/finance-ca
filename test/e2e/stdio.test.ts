@@ -89,7 +89,7 @@ describe('built server over stdio', () => {
     await expect(s.call('list_accounts')).rejects.toThrow(/cannot use its data: .*settings\.json is not valid JSON/);
     expect(s.stderr()).toMatch(/^mcp-canadian-finance: .*settings\.json is not valid JSON/);
     writeFileSync(settings, '{ "province": "ON" }');
-    expect(await s.call('list_accounts')).toEqual({ accounts: [] });
+    expect(await s.call('list_accounts')).toEqual({ accounts: [], nothing_stored: expect.stringMatching(/list_pending_statements/) });
     expect(s.stderr()).toMatch(/mcp-canadian-finance ready/);
   });
 
