@@ -162,6 +162,7 @@ First public version. Local only: no network access at runtime.
 - When the server cannot open its data (a settings mistake, a drive that is not connected, a damaged database), it
   stays connected, answers with the reason, and works once that is fixed, without a restart
 - A copy of the server still running after a newer one upgraded the database stops reading and writing it, and says so
+- `get_recurring_charges` gives `next_expected_date` for each active charge, on its usual day of the month
 - New tool `export_transactions` (30 of at most 30): the transactions a filter selects, written to a CSV file in
   the data folder's `exports` folder for a spreadsheet; health rows blank unless asked for, formulas defused
 - `from` and `to` take a whole month (`2026-11`) or year (`2026`) as well as a date

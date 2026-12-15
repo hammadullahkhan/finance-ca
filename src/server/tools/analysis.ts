@@ -22,7 +22,7 @@ export const getRecurringChargesTool = defineTool({
     'Returns recurring charges (subscriptions, bills): the same merchant at regular intervals, with similar amounts, or ' +
     'varying ones when the dates alone are regular (amount_varies). typical_amount is the latest price, or the median when ' +
     'it varies; amount_changes lists price changes. appears_active is false when the next charge is more than 1.5 intervals ' +
-    'overdue at the end of the account\'s data: annualized cost is then null, and later_charges counts what the merchant ' +
+    'overdue at the end of the account\'s data: annualized cost and next_expected_date (an estimate) are then null, and later_charges counts what the merchant ' +
     'charged since outside the pattern, so it has not stopped charging. Fields with nothing to say are left out. The ' +
     'lookback window ends at the latest transaction on file, not today; cadences_outside_window lists the intervals it is ' +
     'too short to show (a yearly charge needs lookback_months above 24, or above 12 with min_occurrences 2).',
@@ -57,6 +57,7 @@ export const getRecurringChargesTool = defineTool({
           last_seen: s.last_seen,
           appears_active: s.appears_active,
           days_since_last_seen: s.days_since_last_seen,
+          next_expected_date: s.next_expected_date,
           annualized_cost_cents: s.appears_active ? s.annualized_cost_cents : null,
           annualized_cost_display: s.appears_active ? display(s.annualized_cost_cents) : null,
           ...whenSet({ amount_changes: s.amount_changes, later_charges: s.later_charges, redacted: r.redacted }),

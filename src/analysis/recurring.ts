@@ -13,7 +13,7 @@
  * the clock, so an old export does not make everything look cancelled.
  */
 import { cleanDescription } from '../categorize/merchants.js';
-import { addMonths, daysBetween } from '../ingest/dates.js';
+import { addDays, addMonths, daysBetween } from '../ingest/dates.js';
 import { prorate, sumCents } from '../money.js';
 import type { DB } from '../store/db.js';
 import type { Clock } from '../store/db.js';
@@ -88,6 +88,8 @@ export interface RecurringSeries {
   appears_active: boolean;
   /** Days from last_seen to the last date the account has data for. */
   days_since_last_seen: number;
+  /** last_seen plus one interval, on the series' usual day of the month for monthly and rarer; null when not active. */
+  next_expected_date: string | null;
   annualized_cost_cents: number;
   /** A regular bill with a different amount each time: the typical amount is the median, the yearly cost the average. */
   amount_varies: boolean;
@@ -283,6 +285,7 @@ export function detectRecurring(txns: readonly RecurringTxn[], opts: DetectOptio
         amount_changes: changes,
         appears_active: active,
         days_since_last_seen: since,
+        next_expected_date: active ? nextExpected(c.cadence, members.map((m) => m.txn_date), last.txn_date) : null,
         annualized_cost_cents: varies ? prorate(sumCents(members.map((t) => t.amount_cents)), c.perYear, members.length) : typical * c.perYear,
         amount_varies: varies,
         later_charges: latest ? { txn_count: later.length, last_date: latest.txn_date, last_amount_cents: latest.amount_cents } : null,
@@ -292,6 +295,26 @@ export function detectRecurring(txns: readonly RecurringTxn[], opts: DetectOptio
   }
   return out.sort((a, b) => a.annualized_cost_cents - b.annualized_cost_cents || a.merchant.localeCompare(b.merchant));
 }
+
+/** Months per interval for the cadences a calendar month measures. */
+const MONTHS: Partial<Record<Cadence, number>> = { monthly: 1, bimonthly: 2, quarterly: 3, semi_annual: 6, annual: 12 }; // not-a-figure: months per cadence
+
+/**
+ * The date one interval after `last`. A monthly charge keeps its usual day (the most frequent among `dates`, the later
+ * one on a tie), so one on the 31st that fell on Feb 28 is next expected on Mar 31, not Mar 28.
+ */
+export function nextExpected(cadence: Cadence, dates: readonly string[], last: string): string {
+  const months = MONTHS[cadence];
+  const range = CADENCES.find((c) => c.cadence === cadence) ?? SEMI_MONTHLY;
+  if (months === undefined) return addDays(last, range.nominal);
+  const counts = new Map<number, number>();
+  for (const d of dates) counts.set(Number(d.slice(8, 10)), (counts.get(Number(d.slice(8, 10))) ?? 0) + 1);
+  const day = [...counts.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? Number(last.slice(8, 10));
+  const month = addMonths(`${last.slice(0, 8)}01`, months);
+  return `${month.slice(0, 8)}${String(Math.min(day, daysIn(month))).padStart(2, '0')}`;
+}
+
+const daysIn = (monthStart: string): number => Number(addDays(addMonths(monthStart, 1), -1).slice(8, 10));
 
 /** Last transaction date per account: "now" for activity purposes. */
 export function dataEndByAccount(db: DB): Map<string, string> {

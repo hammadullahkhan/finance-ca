@@ -551,7 +551,7 @@ the latest transaction on file, not today. Money-out rows only.
       "first_seen": "2025-12-03", "last_seen": "2026-11-03",
       "amount_changes": [ { "date": "2026-06-03", "from_cents": -1899, "to_cents": -2099 } ],
       "amount_varies": false, "appears_active": true,
-      "days_since_last_seen": 12,
+      "days_since_last_seen": 12, "next_expected_date": "2026-12-03",
       "annualized_cost_cents": -25188 }
   ]
 }
@@ -559,7 +559,11 @@ the latest transaction on file, not today. Money-out rows only.
 
 `appears_active` is `false` when the expected next occurrence is more than
 1.5 cadences overdue, measured to the last date the account has data for
-(returned as `days_since_last_seen`); `annualized_cost_cents` is then `null`. Cadence ranges in days: weekly 6–8,
+(returned as `days_since_last_seen`); `annualized_cost_cents` and `next_expected_date` are then `null`.
+`next_expected_date` is `last_seen` plus one interval: 7 or 14 days, 15 for
+semi-monthly, and for monthly and rarer the same day of the month as most of the
+charges (one on the 31st is next due Apr 30, then May 31). An estimate: banks
+move charges around weekends and holidays. Cadence ranges in days: weekly 6–8,
 biweekly 13–16, monthly 27–33, bimonthly 57–65, quarterly 85–95, semi_annual
 175–190, annual 355–375; at least two thirds of intervals must fit (a single
 missed charge counts as fitting). `semi_monthly` (24 a year) is told from
