@@ -155,7 +155,7 @@ First public version. Local only: no network access at runtime.
 - Money facts other than contribution room and balance refuse negative values; a refused call no longer leaves a new account behind
 - Scanned and password-protected PDFs are refused with what they are and what to download instead
 - list_pending_statements reads only statement file types and lists at most `limit` files
-- Read-only, full-disk and unopenable-path failures are explained in plain words
+- Read-only, full-disk and unopenable-path failures are explained in plain words; a read-only database also names its -wal and -shm files, which SQLite gives the same permissions
 - `list_pending_statements` says which folder downloaded files go in, and a new data folder gets its
   `statements/inbox` on first start
 - A damaged database file stops startup with a plain message and recovery steps, not a stack trace

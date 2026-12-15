@@ -4,7 +4,7 @@
  * changes nothing, and says how to start again. It used to crash with a raw
  * SQLite stack trace.
  */
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -60,7 +60,7 @@ describe('other storage failures', () => {
   ])('%s: a plain StorageError naming --home', (_label, make) => {
     const p = make(mkdtempSync(join(tmpdir(), 'mcf-open-')));
     expect(() => openDatabase(p)).toThrow(StorageError);
-    expect(() => openDatabase(p)).toThrow(/^cannot open the database at .* check --home \(or CANADIAN_FINANCE_HOME\) and its permissions\.$/);
+    expect(() => openDatabase(p)).toThrow(/^cannot open the database at .* check --home \(or CANADIAN_FINANCE_HOME\) and its permissions, .*-wal and .*-shm beside the database if they are there .*\.$/);
   });
 
   it('a drive that is not connected: says so, instead of a stack trace', () => {
@@ -75,9 +75,10 @@ describe('other storage failures', () => {
     chmodSync(file, 0o444);
     try {
       expect(() => createApp(home)).toThrow(StorageError);
-      expect(() => createApp(home)).toThrow(/^cannot open the database at .*read-?only/i);
+      expect(() => createApp(home)).toThrow(/^cannot open the database at .*read-?only.*finance\.db-wal and finance\.db-shm/i);
     } finally {
-      chmodSync(file, 0o644);
+      // On Linux the failed open leaves -wal and -shm with the database file's read-only mode.
+      for (const f of [file, `${file}-wal`, `${file}-shm`]) if (existsSync(f)) chmodSync(f, 0o644);
     }
     createApp(home).db.close();
   });

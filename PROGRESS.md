@@ -202,6 +202,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.135 Two copies on one database, seen while the extension was installed beside the old entry (`test/start-problem.test.ts`): a running older build went on reading and writing after the newer one upgraded the schema (`assertKnownSchema` before each call); a start failure left the client with "disconnected" (`src/server/start-problem.ts`: answers with the reason, retries on each call); a data folder on a missing drive crashed with a stack trace
 - [x] 5.136 "Where do I put my CSV files?" had no answer in a chat (`test/first-setup.test.ts`): `list_pending_statements.inbox_folder`, home folder name left out (`src/show-path.ts`); a new data folder gets its inbox
 - [x] 5.137 The extension's description ends with its build date and commit: every build is 0.1.0 until a release, so which one was installed could not be told
+- [x] 5.138 CI failed on Linux only (`test/damaged-database.test.ts`): after a start against a read-only `finance.db`, making it writable again was not enough, because SQLite had created `finance.db-wal` and `-shm` with the same read-only mode. The test restores all three; the error now names them, since a user fixing only the main file would meet the same wall.
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user

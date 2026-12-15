@@ -57,7 +57,8 @@ export function unopenable(path: string, err: unknown): StorageError | null {
   if (typeof code !== 'string' || !CANNOT_OPEN.test(code)) return null;
   return new StorageError(
     `cannot open the database at ${path} (${err instanceof Error ? err.message : code}). The data folder must be a folder this ` +
-      'user can create and write files in: check --home (or CANADIAN_FINANCE_HOME) and its permissions.' +
+      'user can create and write files in: check --home (or CANADIAN_FINANCE_HOME) and its permissions, and those of ' +
+      `${basename(path)}-wal and ${basename(path)}-shm beside the database if they are there (SQLite gives them the database file's permissions).` +
       (code === 'ENOENT' ? ' If it is on a removable or network drive, the drive is not connected.' : ''),
   );
 }
