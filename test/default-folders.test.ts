@@ -15,8 +15,9 @@ import { defaultFilesFolder, defaultHome, documentsFolder, parseRegPersonal, syn
 import { createServer } from '../src/server/register.js';
 
 describe('default folders', () => {
-  it('keep the database in local application data on each system', () => {
-    expect(defaultHome({ LOCALAPPDATA: 'C:\\Users\\sam\\AppData\\Local' }, 'win32', 'C:\\Users\\sam')).toBe(join('C:\\Users\\sam\\AppData\\Local', 'finance-ca'));
+  it('keep the database in a local, unsynced folder on each system', () => {
+    // Not %LOCALAPPDATA% on Windows: a packaged app's children have AppData writes redirected into the package.
+    expect(defaultHome({ LOCALAPPDATA: 'C:\\Users\\sam\\AppData\\Local' }, 'win32', 'C:\\Users\\sam')).toBe(join('C:\\Users\\sam', '.finance-ca'));
     expect(defaultHome({}, 'darwin', '/Users/sam')).toBe(join('/Users/sam', 'Library', 'Application Support', 'finance-ca'));
     expect(defaultHome({}, 'linux', '/home/sam')).toBe(join('/home/sam', '.local', 'share', 'finance-ca'));
     expect(defaultHome({ XDG_DATA_HOME: '/data/sam' }, 'linux', '/home/sam')).toBe(join('/data/sam', 'finance-ca'));

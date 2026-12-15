@@ -79,16 +79,18 @@ and the database is where no sync service can reach it:
 Documents/finance-ca/
   statements/inbox/        put downloaded statements here (made on first start)
   exports/                 spreadsheets you ask for
-<local app folder>/finance-ca/
+<local folder>/
   data/finance.db          the database
   config/settings.json     optional, see config/settings.example.json
 ```
 
 Documents is the folder your system names as Documents, wherever it is (Windows often
 keeps it in OneDrive, under a name in your language; the server asks Windows rather than
-guessing). The local app folder is `%LOCALAPPDATA%` on Windows, `~/Library/Application
-Support` on macOS and `~/.local/share` on Linux. OneDrive, Dropbox and iCloud can damage
-a database by copying it while it is written, and would put every transaction in the
+guessing). The local folder is `.finance-ca` in your user folder on Windows (not AppData:
+Claude Desktop is a packaged app, and Windows keeps AppData files written by the programs
+it starts inside Claude's own package, deleting them with it), `~/Library/Application
+Support/finance-ca` on macOS and `~/.local/share/finance-ca` on Linux. OneDrive, Dropbox
+and iCloud can damage a database by copying it while it is written, and would put every transaction in the
 cloud; statement files are not harmed by syncing.
 
 **Choosing a folder** (`--home <dir>`, the `CANADIAN_FINANCE_HOME` environment variable,

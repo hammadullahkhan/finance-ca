@@ -2,7 +2,7 @@
  * Where the server keeps things when no data folder is chosen, and whether a folder is synced to the cloud.
  *
  * Two places, for two reasons. The user's files (statements, the inbox, exports) go in Documents, where people
- * look for them. The database goes in a local application-data folder that no sync service touches: OneDrive,
+ * look for them. The database goes in a local folder that no sync service touches: OneDrive,
  * Dropbox or iCloud copy a database while SQLite writes it and its -wal and -shm files, which can damage it, and
  * they put every transaction in the cloud. Documents itself is often synced (Windows moves it into OneDrive), which
  * is harmless for statement files.
@@ -16,9 +16,14 @@ export const APP_FOLDER = 'finance-ca';
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-/** The database's folder: local application data, never roamed or synced. */
+/**
+ * The database's folder, which no sync service touches. On Windows it is .finance-ca in the user's profile, not
+ * %LOCALAPPDATA%: a packaged app such as Claude Desktop has its AppData writes, and those of the programs it starts,
+ * redirected into its own package folder, which Windows deletes with the app. The profile folder itself is not synced
+ * (OneDrive moves Desktop, Documents and Pictures, not the profile).
+ */
 export function defaultHome(env: Env = process.env, platform: NodeJS.Platform = process.platform, home: string = homedir()): string {
-  if (platform === 'win32') return join(env['LOCALAPPDATA'] ?? join(home, 'AppData', 'Local'), APP_FOLDER);
+  if (platform === 'win32') return join(home, `.${APP_FOLDER}`);
   if (platform === 'darwin') return join(home, 'Library', 'Application Support', APP_FOLDER);
   return join(env['XDG_DATA_HOME'] ?? join(home, '.local', 'share'), APP_FOLDER);
 }
