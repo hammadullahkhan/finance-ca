@@ -47,7 +47,7 @@ export const getBillsTool = defineTool({
   name: 'get_bills',
   description:
     'Returns bills seen in transactions (utilities, phone and internet, property tax, insurance, rent or mortgage, loan ' +
-    'payments, childcare) by payee: latest and previous amount, count and average, and cadence and next_expected_date (an estimate) when the latest payment belongs to a get_recurring_charges series. With bill_id: that bill\'s full history. ' +
+    'payments, childcare) by payee: latest and previous amount, count and average; cadence and next_expected_date if it recurs (get_recurring_charges). With bill_id: that bill\'s full history. ' +
     'Bills are found by category (categories_counted): an uncategorized one appears once categorized, and ' +
     'get_recurring_charges finds those filed elsewhere.',
   inputSchema: {

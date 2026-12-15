@@ -33,7 +33,7 @@ export const textInput = z.string().min(1).max(200); // not-a-figure: character 
  * A range end may be a whole month or year: "2026-11" is the month a person names, and refusing it cost a call. `from`
  * takes its first day and `to` its last; answers echo the dates used.
  */
-function rangeEnd(edge: 'first' | 'last') {
+export function rangeEnd(edge: 'first' | 'last') {
   return z
     .string()
     .transform((v) => {

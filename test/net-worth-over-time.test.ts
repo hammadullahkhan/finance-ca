@@ -52,3 +52,34 @@ describe('get_net_worth', () => {
     expect((await at('2026-12-12')).coverage_warning).toBeNull();
   });
 });
+
+describe('get_net_worth history_from', () => {
+  type Point = { as_of: string; total_cents: number; accounts_counted: string[]; accounts_changed: boolean };
+  it('gives the total at each month end, marking where an account joined', async () => {
+    let today = '2026-10-15';
+    const h = await createHarness({}, { clock: () => `${today}T12:00:00.000Z` });
+    // Chequing: closes August at $1,000, September at $1,500, October at $1,200, November at $1,800.
+    const csv = ['08/03/2026,SAMPLE DEPOSIT,,1000.00,1000.00', '09/03/2026,SAMPLE DEPOSIT,,500.00,1500.00', '10/03/2026,FAKE GROCER,300.00,,1200.00', '11/03/2026,SAMPLE DEPOSIT,,600.00,1800.00'];
+    await h.call('upsert_account_facts', { account_id: 'tfsa', create_account: { institution: 'TD', kind: 'tfsa' }, facts: { balance_cents: 500000 } });
+    today = '2026-12-10';
+    await h.call('ingest_statement', { path: h.putStatement('td.csv', csv.join('\n') + '\n'), bank: 'TD', format: 'chequing_csv' });
+    const r = (await h.call('get_net_worth', { history_from: '2026-08' })) as { total_cents: number; history: Point[] };
+    const chq = r.history[0]?.accounts_counted[0] ?? '';
+    expect(r.history.map((p) => [p.as_of, p.total_cents, p.accounts_changed])).toEqual([
+      ['2026-08-31', 100000, false],
+      ['2026-09-30', 150000, false],
+      ['2026-10-31', 620000, true],
+      ['2026-11-30', 680000, false],
+      ['2026-12-10', 680000, false],
+    ]);
+    expect(r.history[2]?.accounts_counted).toEqual([chq, 'tfsa'].sort());
+    expect(r.total_cents).toBe(680000);
+    const plain = (await h.call('get_net_worth')) as Record<string, unknown>;
+    expect(plain).not.toHaveProperty('history');
+  });
+
+  it('refuses more than ten years of month ends', async () => {
+    const h = await createHarness();
+    expect(await h.callError('get_net_worth', { history_from: '2010-01' })).toMatch(/at most 120 per call/);
+  });
+});

@@ -1058,7 +1058,12 @@ number is getting stale.
 
 ### `get_net_worth`
 **Input:** `as_of?` (today or earlier; a later date is refused, since
-balances are recorded figures and a later total would be a projection)
+balances are recorded figures and a later total would be a projection),
+`history_from?` (YYYY-MM or a date: also returns `history`, the total at each
+month end from that month to `as_of`, and at `as_of`, at most 120 points. Each
+point lists `accounts_counted`, and `accounts_changed` is true when they differ
+from the point before, since a jump may be an account joining the total or
+dropping out of it rather than money gained or lost)
 **Returns:** assets and liabilities by account, total, and
 `excluded_accounts` — accounts closed by `as_of`, or with no recent balance,
 each with its `reason`. Recent is 62 days before `as_of` for chequing, savings,

@@ -162,6 +162,7 @@ First public version. Local only: no network access at runtime.
 - When the server cannot open its data (a settings mistake, a drive that is not connected, a damaged database), it
   stays connected, answers with the reason, and works once that is fixed, without a restart
 - A copy of the server still running after a newer one upgraded the database stops reading and writing it, and says so
+- `get_net_worth` takes `history_from` for the total at each month end
 - `get_spending_summary` groups by `quarter`, `year` and `year_category`
 - `get_recurring_charges` takes `direction: "in"` to find pay and benefits; semi-monthly next dates keep the 15th and the month end
 - `get_bills` gives each regular bill its `cadence` and `next_expected_date`
