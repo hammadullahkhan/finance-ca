@@ -162,6 +162,8 @@ First public version. Local only: no network access at runtime.
 - When the server cannot open its data (a settings mistake, a drive that is not connected, a damaged database), it
   stays connected, answers with the reason, and works once that is fixed, without a restart
 - A copy of the server still running after a newer one upgraded the database stops reading and writing it, and says so
+- `get_spending_summary` takes `merchant_contains`, so one merchant's total ("how much at Costco") comes with its
+  refunds and coverage warning instead of being added up from transaction rows
 - coverage_warning writes consecutive missing months as one "YYYY-MM..YYYY-MM" run
 - get_spending_summary lists at most `limit` groups (default 200) and sums the rest in `other`
 - find_anomalies returns at most `limit` flags (default 100), newest first, and says when it cut the list

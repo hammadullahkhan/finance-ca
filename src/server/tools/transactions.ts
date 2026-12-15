@@ -55,6 +55,55 @@ function decodeCursor(text: string, order: 'date' | 'amount'): Cursor {
   return cur;
 }
 
+const merchantTextInput = textInput
+  .optional()
+  .describe('Case-insensitive substring of the merchant or of the bank description (a store number, a city). Punctuation and spaces may differ: "mcdonalds" finds McDonald\'s.');
+
+/**
+ * Narrows `w` to rows whose merchant or bank description contains `text`, and returns how many rows the search did
+ * not look at because their merchant is redacted. That count is taken over the other filters only (never the search
+ * text, so it cannot probe for one merchant) plus `countOnly`, filters the caller applies later: without it, "no
+ * Rexall purchases" would be the model's reading of 0.
+ * A text filter never matches a redacted row, or it could be used to probe for one (doc 06 §3.1).
+ */
+function addMerchantText(ctx: AppContext, w: Where, text: string | undefined, includeSensitive: boolean, countOnly: string[] = []): number {
+  if (text === undefined) return 0;
+  const redactAll = ctx.config.settings.redact_merchants && !includeSensitive;
+  let notSearched = 0;
+  if (!includeSensitive) {
+    const hidden = new Where();
+    hidden.clauses.push(...w.clauses);
+    hidden.params.push(...w.params);
+    hidden.clauses.push(...countOnly);
+    if (!redactAll) hidden.add(`${SENSITIVE_SQL} = 1`);
+    notSearched = (ctx.db.prepare(`SELECT COUNT(*) AS n ${TXN_FROM} ${hidden.toSql()}`).get(...hidden.params) as { n: number }).n;
+  }
+  if (redactAll) {
+    w.add('0 = 1');
+    return notSearched;
+  }
+  // Both sides folded (case, accents). The two texts are joined by a line break, so no match spans them.
+  const literal = `INSTR(fold(COALESCE(t.merchant, '') || char(10) || t.raw_description), ?) > 0`; // not-a-figure: a line break
+  const squashed = squashText(text);
+  // Then without punctuation and spaces, which people leave out and banks drop. Not for a short text: "esso" is inside "PRINCESS OAKDALE".
+  if (squashed.length < MIN_SQUASHED) w.add(literal, foldText(text));
+  else w.add(`(${literal} OR INSTR(squash(t.merchant), ?) > 0 OR INSTR(squash(t.raw_description), ?) > 0)`, foldText(text), squashed, squashed);
+  if (!includeSensitive) w.add(`${SENSITIVE_SQL} = 0`);
+  return notSearched;
+}
+
+function rowsNotSearched(count: number, redactAll: boolean): { rows_not_searched?: { count: number; reason: string } } {
+  if (count === 0) return {};
+  return {
+    rows_not_searched: {
+      count,
+      reason: redactAll
+        ? 'merchant names are redacted (redact_merchants), so merchant_contains matched none of these rows; include_sensitive_detail: true searches them'
+        : 'rows in health categories have their merchant redacted, so merchant_contains did not search them; include_sensitive_detail: true does',
+    },
+  };
+}
+
 export const queryTransactionsTool = defineTool({
   name: 'query_transactions',
   description:
@@ -68,7 +117,7 @@ export const queryTransactionsTool = defineTool({
     ...rangeInput,
     account_ids: idListInput.optional().describe('Omit for all accounts.'),
     categories: categoryListInput.optional().describe('Category or parent-category names. Omit for all.'),
-    merchant_contains: textInput.optional().describe('Case-insensitive substring of the merchant or of the bank description (a store number, a city). Punctuation and spaces may differ: "mcdonalds" finds McDonald\'s.'),
+    merchant_contains: merchantTextInput,
     min_amount_cents: centsInput.optional().describe('On the absolute amount.'),
     max_amount_cents: centsInput.optional().describe('On the absolute amount.'),
     direction: z.enum(['in', 'out', 'both']).default('both'),
@@ -90,29 +139,7 @@ export const queryTransactionsTool = defineTool({
     if (!a.include_transfers) w.add('t.is_transfer = 0');
 
     const redactAll = ctx.config.settings.redact_merchants && !a.include_sensitive_detail;
-    // Rows the text filter will not look at, counted over the other filters only (never the search text, so the
-    // count cannot probe for one merchant). Without it, "no Rexall purchases" would be the model's reading of 0.
-    let notSearched = 0;
-    if (a.merchant_contains !== undefined && !a.include_sensitive_detail) {
-      const hidden = new Where();
-      hidden.clauses.push(...w.clauses);
-      hidden.params.push(...w.params);
-      if (!redactAll) hidden.add(`${SENSITIVE_SQL} = 1`);
-      notSearched = (ctx.db.prepare(`SELECT COUNT(*) AS n ${TXN_FROM} ${hidden.toSql()}`).get(...hidden.params) as { n: number }).n;
-    }
-    if (a.merchant_contains !== undefined) {
-      // A text filter must never match a redacted row, or it could be used to probe for one (doc 06 §3.1).
-      if (redactAll) w.add('0 = 1');
-      else {
-        // Both sides folded (case, accents). The two texts are joined by a line break, so no match spans them.
-        const literal = `INSTR(fold(COALESCE(t.merchant, '') || char(10) || t.raw_description), ?) > 0`; // not-a-figure: a line break
-        const squashed = squashText(a.merchant_contains);
-        // Then without punctuation and spaces, which people leave out and banks drop. Not for a short text: "esso" is inside "PRINCESS OAKDALE".
-        if (squashed.length < MIN_SQUASHED) w.add(literal, foldText(a.merchant_contains));
-        else w.add(`(${literal} OR INSTR(squash(t.merchant), ?) > 0 OR INSTR(squash(t.raw_description), ?) > 0)`, foldText(a.merchant_contains), squashed, squashed);
-        if (!a.include_sensitive_detail) w.add(`${SENSITIVE_SQL} = 0`);
-      }
-    }
+    const notSearched = addMerchantText(ctx, w, a.merchant_contains, a.include_sensitive_detail);
 
     const order = a.order_by === 'amount' ? 'ABS(t.amount_cents) DESC, t.txn_date DESC, t.id' : 't.txn_date DESC, t.id';
     const total = (ctx.db.prepare(`SELECT COUNT(*) AS n ${TXN_FROM} ${w.toSql()}`).get(...w.params) as { n: number }).n;
@@ -175,16 +202,7 @@ export const queryTransactionsTool = defineTool({
       // More rows after this page: pass next_cursor to get them.
       truncated: more,
       next_cursor: more && last ? encodeCursor(a.order_by, last) : null,
-      ...(notSearched > 0
-        ? {
-            rows_not_searched: {
-              count: notSearched,
-              reason: redactAll
-                ? 'merchant names are redacted (redact_merchants), so merchant_contains matched none of these rows; include_sensitive_detail: true searches them'
-                : 'rows in health categories have their merchant redacted, so merchant_contains did not search them; include_sensitive_detail: true does',
-            },
-          }
-        : {}),
+      ...rowsNotSearched(notSearched, redactAll),
       coverage_warning: coverageWarning(ctx, a.from, a.to, a.account_ids),
     };
   },
@@ -216,13 +234,15 @@ export const getSpendingSummaryTool = defineTool({
     '(negative), before refunds (refunds_not_counted; direction both nets them) and without transfers (transfers_excluded; ' +
     'its other_side_not_stored part, such as e-transfers to people, may be spending no category shows). Health categories ' +
     'are one row under their parent unless include_sensitive_detail is true. At most `limit` rows (default 200, merchants ' +
-    '75), the largest totals; `other` sums the rest, so grand_total covers everything.',
+    '75), the largest totals; `other` sums the rest, so grand_total covers everything. merchant_contains totals one ' +
+    'merchant ("how much at Costco"), with the same matching and rows_not_searched as query_transactions.',
   inputSchema: {
     ...rangeInput,
     group_by: z.enum(GROUP_BY),
     limit: z.number().int().min(1).max(2000).optional(), // not-a-figure: rows per call
     categories: categoryListInput.optional().describe('Category or parent-category names. Omit for all.'),
     account_ids: idListInput.optional(),
+    merchant_contains: merchantTextInput,
     direction: z.enum(['in', 'out', 'both']).default('out'),
     include_transfers: z.boolean().default(false),
     ...sensitiveInput,
@@ -232,6 +252,8 @@ export const getSpendingSummaryTool = defineTool({
     addRange(w, a.from, a.to);
     w.in('t.account_id', a.account_ids);
     addCategories(ctx, w, a.categories, a.include_sensitive_detail);
+    const counted = [...(a.direction === 'both' ? [] : [a.direction === 'in' ? 't.amount_cents > 0' : 't.amount_cents < 0']), ...(a.include_transfers ? [] : ['t.is_transfer = 0'])];
+    const notSearched = addMerchantText(ctx, w, a.merchant_contains, a.include_sensitive_detail, counted);
     const limit = a.limit ?? (a.group_by === 'merchant' ? MERCHANT_ROWS : OTHER_ROWS);
     const refunds = a.direction === 'out' ? refundsNotCounted(ctx, w) : null;
     if (a.direction === 'in') w.add('t.amount_cents > 0');
@@ -297,6 +319,7 @@ export const getSpendingSummaryTool = defineTool({
       grand_total_display: display(grand),
       refunds_not_counted: refunds,
       transfers_excluded: a.include_transfers ? null : excludedTransfers(ctx, w),
+      ...rowsNotSearched(notSearched, redactAll),
       coverage_warning: coverageWarning(ctx, a.from, a.to, a.account_ids),
     };
   },

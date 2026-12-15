@@ -457,6 +457,9 @@ Pre-aggregated totals. Use this instead of pulling thousands of rows.
 
 **Input:** `from`, `to`, `group_by` ∈ `month` | `category` | `merchant` |
 `account` | `month_category`; `categories?`, `account_ids?`,
+`merchant_contains?` (one merchant's total, such as "how much at Costco"; matched
+as in `query_transactions`, and `rows_not_searched` likewise counts the redacted
+rows it skipped, over this call's direction and transfer filters),
 `direction?` (default `out`), `include_transfers?` (default `false`),
 `include_sensitive_detail?` (default `false`; affects `group_by: merchant`,
 where sensitive rows are grouped under their parent category name instead),
