@@ -22,6 +22,7 @@ const BROKEN = FIXED.replace('100.00,,3300.00', '100.00,,3200.00');
 /** Tool → arguments covering January 2026. */
 const DEPENDENT: Record<string, Record<string, unknown>> = {
   query_transactions: { from: '2026-01-01', to: '2026-01-31' },
+  export_transactions: { from: '2026-01-01', to: '2026-01-31' },
   get_spending_summary: { from: '2026-01-01', to: '2026-01-31', group_by: 'category' },
   get_cash_flow: { from: '2026-01-01', to: '2026-01-31' },
   get_recurring_charges: {},

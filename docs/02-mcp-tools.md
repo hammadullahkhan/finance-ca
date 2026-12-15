@@ -43,7 +43,8 @@ implementation detail.
 - Every tool is **read-only except** `ingest_statement`, `set_category_rule`,
   `remove_category_rule`, `recategorize`, `upsert_account_facts`,
   `record_income_slip`, `remove_income_slip`, and `remove_stored_data`. Those
-  eight are the only writers.
+  eight are the only writers of stored data. `export_transactions` changes no
+  stored data but writes a new file, so it is not marked read-only either.
 - Tool descriptions must state what the tool returns, **not** what the user
   should do with it.
 - **Transfers are excluded from spending by default.** Every aggregate tool
@@ -458,6 +459,36 @@ filed the row.
 
 > `truncated: true` obliges the model to say the list is partial rather than
 > summing it as if complete.
+
+### `export_transactions`
+Writes the transactions a filter selects to a new CSV file, for a spreadsheet,
+instead of paging them through the chat.
+
+**Input:** the filters of `query_transactions`: `from`, `to`, `account_ids`,
+`categories`, `merchant_contains`, `min_amount_cents`, `max_amount_cents`,
+`direction` (default `both`), `include_transfers` (default `true`),
+`include_sensitive_detail` (default `false`).
+
+**Returns:**
+```json
+{ "file": "%USERPROFILE%\\finance\\exports\\transactions-2026-12-14.csv", "rows": 1842,
+  "coverage_warning": null, "first_date": "2026-01-02", "last_date": "2026-12-09",
+  "columns": ["date", "posted_date", "account_id", "amount", "merchant", "category",
+              "parent_category", "description", "is_transfer", "redacted", "transaction_id"],
+  "redacted_rows": 14 }
+```
+The file goes in `exports/` in the data folder, oldest row first, UTF-8 with a
+byte order mark and CRLF line ends (what Excel needs). `amount` is dollars with
+two decimals, money out negative, written from integer cents. A new file each
+time (`transactions-<date>-2.csv` and on): an earlier one may be open. No match
+writes nothing (`file: null`). Over 200,000 rows is refused: narrow the range.
+
+Health rows have `merchant` and `description` blank and `category` at the
+parent, `redacted: yes`, unless `include_sensitive_detail`; `redact_merchants`
+blanks every row the same way. `merchant_contains` matches as in
+`query_transactions` (`rows_not_searched` too). A text cell starting with
+`=`, `+`, `-`, `@`, a tab or a carriage return gets a leading apostrophe:
+statement text is not trusted, and a spreadsheet would run it as a formula.
 
 ### `get_spending_summary`
 Pre-aggregated totals. Use this instead of pulling thousands of rows.
@@ -1032,7 +1063,7 @@ mortgages, cards and investments paid but not stored, so not in the total.
 
 ## Tool count discipline
 
-v1 has **29 tools** (sections A–H above). The ceiling is **30**: beyond
+v1 has **30 tools** (sections A–H above). The ceiling is **30**: beyond
 roughly that, tool selection accuracy degrades and descriptions start competing
 with each other. Prefer one tool with a good filter set over five narrow tools.
 Any new tool that would push the count past 30 must replace or merge an

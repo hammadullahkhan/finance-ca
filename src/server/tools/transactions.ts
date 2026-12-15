@@ -104,6 +104,39 @@ function rowsNotSearched(count: number, redactAll: boolean): { rows_not_searched
   };
 }
 
+/** The row filters query_transactions and export_transactions share. */
+export const transactionFilterInput = {
+  ...rangeInput,
+  account_ids: idListInput.optional().describe('Omit for all accounts.'),
+  categories: categoryListInput.optional().describe('Category or parent-category names. Omit for all.'),
+  merchant_contains: merchantTextInput,
+  min_amount_cents: centsInput.optional().describe('On the absolute amount.'),
+  max_amount_cents: centsInput.optional().describe('On the absolute amount.'),
+  direction: z.enum(['in', 'out', 'both']).default('both'),
+  include_transfers: z.boolean().default(true).describe('Transfers between your own accounts; marked with is_transfer.'),
+  ...sensitiveInput,
+};
+
+type FilterArgs = z.infer<z.ZodObject<typeof transactionFilterInput>>;
+
+/** The rows a filter selects (aliases t and c), with how many redacted rows its text search skipped. */
+export function transactionWhere(ctx: AppContext, a: FilterArgs): { w: Where; notSearched: number; redactAll: boolean } {
+  const w = new Where();
+  addRange(w, a.from, a.to);
+  w.in('t.account_id', a.account_ids);
+  addCategories(ctx, w, a.categories, a.include_sensitive_detail);
+  if (a.min_amount_cents !== undefined) w.add('ABS(t.amount_cents) >= ?', a.min_amount_cents);
+  if (a.max_amount_cents !== undefined) w.add('ABS(t.amount_cents) <= ?', a.max_amount_cents);
+  if (a.direction === 'in') w.add('t.amount_cents > 0');
+  if (a.direction === 'out') w.add('t.amount_cents < 0');
+  if (!a.include_transfers) w.add('t.is_transfer = 0');
+  const redactAll = ctx.config.settings.redact_merchants && !a.include_sensitive_detail;
+  const notSearched = addMerchantText(ctx, w, a.merchant_contains, a.include_sensitive_detail);
+  return { w, notSearched, redactAll };
+}
+
+export { rowsNotSearched };
+
 export const queryTransactionsTool = defineTool({
   name: 'query_transactions',
   description:
@@ -114,32 +147,13 @@ export const queryTransactionsTool = defineTool({
     'transfer_pair_id, is_recurring, redacted, posted_date (when another day) and user_rule_id (the set_category_rule that ' +
     'filed the row) appear only when they apply.',
   inputSchema: {
-    ...rangeInput,
-    account_ids: idListInput.optional().describe('Omit for all accounts.'),
-    categories: categoryListInput.optional().describe('Category or parent-category names. Omit for all.'),
-    merchant_contains: merchantTextInput,
-    min_amount_cents: centsInput.optional().describe('On the absolute amount.'),
-    max_amount_cents: centsInput.optional().describe('On the absolute amount.'),
-    direction: z.enum(['in', 'out', 'both']).default('both'),
-    include_transfers: z.boolean().default(true).describe('Transfers between your own accounts; marked with is_transfer.'),
-    ...sensitiveInput,
+    ...transactionFilterInput,
     limit: z.number().int().min(1).max(1000).default(100), // not-a-figure: row cap per page
     order_by: z.enum(['date', 'amount']).default('date').describe('date: newest first. amount: largest absolute amount first.'),
     cursor: z.string().max(300).optional().describe('next_cursor from the previous page, with the same filters and order_by.'),
   },
   handler: (ctx, a) => {
-    const w = new Where();
-    addRange(w, a.from, a.to);
-    w.in('t.account_id', a.account_ids);
-    addCategories(ctx, w, a.categories, a.include_sensitive_detail);
-    if (a.min_amount_cents !== undefined) w.add('ABS(t.amount_cents) >= ?', a.min_amount_cents);
-    if (a.max_amount_cents !== undefined) w.add('ABS(t.amount_cents) <= ?', a.max_amount_cents);
-    if (a.direction === 'in') w.add('t.amount_cents > 0');
-    if (a.direction === 'out') w.add('t.amount_cents < 0');
-    if (!a.include_transfers) w.add('t.is_transfer = 0');
-
-    const redactAll = ctx.config.settings.redact_merchants && !a.include_sensitive_detail;
-    const notSearched = addMerchantText(ctx, w, a.merchant_contains, a.include_sensitive_detail);
+    const { w, notSearched, redactAll } = transactionWhere(ctx, a);
 
     const order = a.order_by === 'amount' ? 'ABS(t.amount_cents) DESC, t.txn_date DESC, t.id' : 't.txn_date DESC, t.id';
     const total = (ctx.db.prepare(`SELECT COUNT(*) AS n ${TXN_FROM} ${w.toSql()}`).get(...w.params) as { n: number }).n;

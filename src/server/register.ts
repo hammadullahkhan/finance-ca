@@ -89,7 +89,11 @@ export function createServer(app: AppContext | (() => AppContext), tools: readon
         inputSchema: z.object(tool.inputSchema).strict(),
         // Every write tool is idempotent (re-ingest is a no-op; rules, categories and facts are upserts) and may
         // overwrite or delete stored data, so destructiveHint keeps its MCP default of true for them.
-        annotations: tool.writes ? { readOnlyHint: false, idempotentHint: true, openWorldHint: false } : { readOnlyHint: true, openWorldHint: false },
+        annotations: tool.writes
+          ? { readOnlyHint: false, idempotentHint: true, openWorldHint: false }
+          : tool.writesFile
+            ? { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
+            : { readOnlyHint: true, openWorldHint: false },
       },
       async (args: unknown) => {
         try {

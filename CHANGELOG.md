@@ -8,10 +8,10 @@ contract a major. Parser output changes also bump that parser's `version`.
 
 First public version. Local only: no network access at runtime.
 
-### Tools (29)
+### Tools (30)
 - Ingestion: `list_pending_statements`, `ingest_statement`, `get_ingest_report`, `remove_stored_data`
 - Accounts: `list_accounts`, `get_balance_history`, `get_coverage_gaps`
-- Spending: `query_transactions`, `get_spending_summary`, `get_recurring_charges`, `find_anomalies`, `get_cash_flow`
+- Spending: `query_transactions`, `export_transactions`, `get_spending_summary`, `get_recurring_charges`, `find_anomalies`, `get_cash_flow`
 - Categories: `list_categories`, `get_uncategorized`, `set_category_rule`, `remove_category_rule`, `recategorize`
 - Home: `get_mortgage_summary`, `project_mortgage`, `get_bills`
 - Registered accounts and tax: `get_registered_room`, `get_resp_status`, `estimate_tax`, `list_potential_deductions`, `get_income_and_tax_summary`
@@ -162,6 +162,8 @@ First public version. Local only: no network access at runtime.
 - When the server cannot open its data (a settings mistake, a drive that is not connected, a damaged database), it
   stays connected, answers with the reason, and works once that is fixed, without a restart
 - A copy of the server still running after a newer one upgraded the database stops reading and writing it, and says so
+- New tool `export_transactions` (30 of at most 30): the transactions a filter selects, written to a CSV file in
+  the data folder's `exports` folder for a spreadsheet; health rows blank unless asked for, formulas defused
 - `from` and `to` take a whole month (`2026-11`) or year (`2026`) as well as a date
 - `set_category_rule` takes `rules`, up to 50 in one call: all checked first, so one refused rule stores none, then
   applied once

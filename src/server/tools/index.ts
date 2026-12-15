@@ -13,6 +13,7 @@ import { getIngestReportTool, ingestStatementTool, listPendingStatementsTool } f
 import { listCategoriesTool } from './list-categories.js';
 import { removeStoredDataTool } from './remove-stored-data.js';
 import { getSpendingSummaryTool, queryTransactionsTool } from './transactions.js';
+import { exportTransactionsTool } from './export.js';
 
 const tools = [
   // A. Ingestion
@@ -26,6 +27,7 @@ const tools = [
   getCoverageGapsTool,
   // C. Transactions & spending
   queryTransactionsTool,
+  exportTransactionsTool,
   getSpendingSummaryTool,
   getRecurringChargesTool,
   findAnomaliesTool,

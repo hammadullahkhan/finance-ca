@@ -6,7 +6,7 @@
 export const INSTRUCTIONS = [
   "Reports on the user's own Canadian bank, card, mortgage and registered-account records, kept on this computer.",
   '- Amounts are integer cents: negative is money out or owed. *_display is the same amount for reading.',
-  '- For totals use get_spending_summary (merchant_contains for one store), get_cash_flow or get_income_and_tax_summary; do not add up query_transactions rows. Transfers between own accounts, card payments included, are left out of totals.',
+  '- For totals use get_spending_summary (merchant_contains for one store), get_cash_flow or get_income_and_tax_summary; do not add up query_transactions rows; for a spreadsheet, export_transactions writes them to a file. Transfers between own accounts, card payments included, are left out of totals.',
   '- A coverage_warning that is not null means a statement is missing or did not add up: say so next to the figure.',
   '- null and requires_user_input mean unknown, not zero. Ask the user for the figure (store it with upsert_account_facts); never estimate contribution room, which only CRA can state.',
   '- New files: list_pending_statements (its inbox_folder is where the user puts them), then ingest_statement (paths takes up to 25 at once). Any status other than ok or already_ingested wrote nothing, and its message says what is needed.',

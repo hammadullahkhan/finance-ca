@@ -162,7 +162,8 @@ Restart Claude Desktop, put a statement in `statements/inbox/`, and ask:
   category Outings to Evenings Out"*.
 - **Things to ask:** *"What did I spend last month, by category?"*, *"How much at Costco this
   year?"*, *"What subscriptions am I paying for, and what do they cost a year?"*, *"Was I
-  charged twice for anything?"*, *"Which months are missing a statement?"*, *"How much RRSP
+  charged twice for anything?"*, *"Make me a spreadsheet of this year's transactions"* (a CSV file in
+  the data folder's `exports` folder), *"Which months are missing a statement?"*, *"How much RRSP
   room do I have left?"* (after you give it CRA's figure), *"When is my mortgage paid off if
   I add $200 a month?"*. Answers come with the figures they rest on; the server makes no
   recommendations.
@@ -176,7 +177,7 @@ Restart Claude Desktop, put a statement in `statements/inbox/`, and ask:
 |---|---|
 | Ingestion | `list_pending_statements`, `ingest_statement`, `get_ingest_report`, `remove_stored_data` |
 | Accounts | `list_accounts`, `get_balance_history`, `get_coverage_gaps` |
-| Spending | `query_transactions`, `get_spending_summary`, `get_recurring_charges`, `find_anomalies`, `get_cash_flow` |
+| Spending | `query_transactions`, `export_transactions`, `get_spending_summary`, `get_recurring_charges`, `find_anomalies`, `get_cash_flow` |
 | Categories | `list_categories`, `get_uncategorized`, `set_category_rule`, `remove_category_rule`, `recategorize` |
 | Home | `get_mortgage_summary`, `project_mortgage`, `get_bills` |
 | Registered and tax | `get_registered_room`, `get_resp_status`, `estimate_tax`, `list_potential_deductions`, `get_income_and_tax_summary` |

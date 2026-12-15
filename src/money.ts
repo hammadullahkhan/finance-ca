@@ -109,6 +109,13 @@ export function formatCents(cents: Cents): string {
   return `${cents < 0 ? '-' : ''}$${dollars}.${rem}`;
 }
 
+/** "-1234.50": two decimals, minus first, no dollar sign or separators, so a spreadsheet reads it as a number. */
+export function plainCents(cents: Cents): string {
+  assertCents(cents);
+  const abs = Math.abs(cents);
+  return `${cents < 0 ? '-' : ''}${Math.floor(abs / 100).toString()}.${(abs % 100).toString().padStart(2, '0')}`;
+}
+
 /**
  * Rounds a fractional number of cents to an integer, half away from zero:
  * 2.5 → 3, -2.5 → -3, 2.4 → 2.

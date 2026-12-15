@@ -11,6 +11,8 @@ export interface ToolDef<Shape extends z.ZodRawShape = z.ZodRawShape> {
   inputSchema: Shape;
   /** True for the writer tools (doc 02 Conventions). */
   writes?: boolean;
+  /** Writes a new file and changes no stored data: neither read-only nor idempotent, and never destructive. */
+  writesFile?: boolean;
   handler: (ctx: AppContext, args: z.infer<z.ZodObject<Shape>>) => unknown;
 }
 

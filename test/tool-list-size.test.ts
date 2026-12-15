@@ -8,7 +8,8 @@ import { createHarness } from './helpers/harness.js';
 
 it('the tool list stays small', async () => {
   const { tools } = await (await createHarness()).client.listTools();
-  expect(JSON.stringify(tools).length).toBeLessThan(42_000);
+  // 42,000 for 29 tools; export_transactions, the 30th and last the count allows (doc 02), repeats query_transactions' filters.
+  expect(JSON.stringify(tools).length).toBeLessThan(44_500);
   expect(tools.filter((t) => (t.description?.length ?? 0) > 1_500).map((t) => t.name)).toEqual([]);
 });
 
