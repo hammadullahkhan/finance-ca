@@ -69,8 +69,9 @@ const manifest = {
     data_folder: {
       type: 'directory',
       title: 'Data folder',
-      description: 'Where your statements and the database are kept. Pick the folder you already use, or a new empty one outside OneDrive, Dropbox and iCloud.',
-      required: true,
+      description: 'Optional. Left blank, statements go in Documents\\finance-ca and the database in a local folder that OneDrive, Dropbox and iCloud do not sync. A folder you already use keeps all its data; a synced one is reported.',
+      required: false,
+      default: '',
     },
     province: {
       type: 'string',

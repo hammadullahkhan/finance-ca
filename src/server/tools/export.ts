@@ -80,7 +80,7 @@ export const exportTransactionsTool = defineTool({
     // A byte order mark and CRLF: what Excel needs to read accents and line ends correctly.
     const content = `\uFEFF${[COLUMNS.join(','), ...lines].join('\r\n')}\r\n`;
 
-    const dir = join(ctx.config.home, 'exports');
+    const dir = join(ctx.config.filesDir, 'exports');
     mkdirSync(dir, { recursive: true });
     const day = localDate(ctx.clock());
     // A new file each time ('wx' never overwrites): an earlier export may be open in a spreadsheet.

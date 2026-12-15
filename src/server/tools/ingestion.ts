@@ -133,7 +133,7 @@ export const getIngestReportTool = defineTool({
 /** Why the inbox may look empty, or hold files ingest_statement refuses: null when the folder is fine. */
 function inboxProblem(home: string, inbox: string, statementsDir: string): string | null {
   const shown = relative(home, inbox).split(sep).join('/') || '.';
-  if (!existsSync(inbox)) return `the inbox folder ${shown} does not exist in the data folder, so an empty list means unknown, not up to date. The folder is missing, or the server was set up with another data folder than the user means (inbox_folder shows where it looks)`;
+  if (!existsSync(inbox)) return `the inbox folder ${shown} does not exist, so an empty list means unknown, not up to date. The folder is missing, or the server was set up with another data folder than the user means (inbox_folder shows where it looks)`;
   if (!statSync(inbox).isDirectory()) return `the inbox ${shown} is not a folder`;
   const rel = relative(statementsDir, inbox);
   if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return 'inbox_dir is outside statements_dir in config/settings.json, so ingest_statement refuses its files';
@@ -169,13 +169,13 @@ export const listPendingStatementsTool = defineTool({
     limit: z.number().int().min(1).max(1000).default(100), // not-a-figure: files listed per call
   },
   handler: (ctx, a) => {
-    const problem = inboxProblem(ctx.config.home, ctx.config.inboxDir, ctx.config.statementsDir);
+    const problem = inboxProblem(ctx.config.filesDir, ctx.config.inboxDir, ctx.config.statementsDir);
     const walked = existsSync(ctx.config.inboxDir) && statSync(ctx.config.inboxDir).isDirectory() ? walk(ctx.config.inboxDir) : [];
     const files = walked.filter((f) => STATEMENT_FILE.test(f));
     const others = walked.filter((f) => !STATEMENT_FILE.test(f));
     let already = 0;
     const pending = files.flatMap((full): Record<string, unknown>[] => {
-      const path = relative(ctx.config.home, full).split(sep).join('/');
+      const path = relative(ctx.config.filesDir, full).split(sep).join('/');
       // One file locked by another program, or removed meanwhile, must not hide the others.
       const unreadable = [{ path, detected_bank: null, detected_type: null, detection_confidence: 0, size_bytes: null, too_large: false, unreadable: true }];
       let size: number;
@@ -212,11 +212,12 @@ export const listPendingStatementsTool = defineTool({
     return {
       inbox_folder: showPath(ctx.config.inboxDir),
       inbox_problem: problem,
+      ...(ctx.config.storageWarning === null ? {} : { storage_warning: ctx.config.storageWarning }),
       pending: pending.slice(0, a.limit),
       pending_total: pending.length,
       truncated: pending.length > a.limit,
       already_ingested_count: already,
-      other_files: others.slice(0, MAX_OTHER_LISTED).map((f) => relative(ctx.config.home, f).split(sep).join('/')),
+      other_files: others.slice(0, MAX_OTHER_LISTED).map((f) => relative(ctx.config.filesDir, f).split(sep).join('/')),
       other_files_count: others.length,
       // The walk stops after MAX_FILES files (an inbox pointed at a large folder by mistake). Folders nested deeper
       // than MAX_DEPTH are not walked; real inboxes are one or two levels.

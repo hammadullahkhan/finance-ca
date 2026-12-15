@@ -15,6 +15,7 @@ import type { AppContext } from './server/context.js';
 import { createServer, SERVER_VERSION } from './server/register.js';
 import { startProblem } from './server/start-problem.js';
 import { storageErrorMessage } from './store/db.js';
+import { defaultFilesFolder, defaultHome } from './default-folders.js';
 import { logError } from './log.js';
 
 async function main(): Promise<void> {
@@ -27,9 +28,11 @@ async function main(): Promise<void> {
     process.exit(2);
   }
   const start = (): AppContext => {
-    const ctx = createApp(action.home);
+    const ctx = action.home === null ? createApp(defaultHome(), { filesDir: defaultFilesFolder() }) : createApp(action.home);
     process.exitCode = 0;
-    console.error(`finance-ca ready (home: ${ctx.config.home})`);
+    const files = ctx.config.filesDir === ctx.config.home ? '' : `, files: ${ctx.config.filesDir}`;
+    console.error(`finance-ca ready (home: ${ctx.config.home}${files})`);
+    if (ctx.config.storageWarning !== null) console.error(`finance-ca: warning: ${ctx.config.storageWarning}`);
     return ctx;
   };
   let app: AppContext | typeof start;

@@ -75,7 +75,7 @@ describe('the Claude Desktop extension', () => {
     expect(names.filter((f) => /node_modules\/(vitest|typescript|eslint)\//.test(f))).toEqual([]);
     expect(manifest.long_description).toMatch(/Build: \d{4}-\d\d-\d\d(, commit [0-9a-f]{7,}( with uncommitted changes)?)?\.$/);
     expect(manifest.compatibility.platforms).toEqual([process.platform]);
-    expect(manifest.user_config['data_folder']).toMatchObject({ type: 'directory', required: true });
+    expect(manifest.user_config['data_folder']).toMatchObject({ type: 'directory', required: false, default: '' });
     expect(manifest.user_config['province']).toMatchObject({ type: 'string', required: false });
   });
 

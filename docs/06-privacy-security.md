@@ -131,7 +131,8 @@ is gratuitous.
 | Rule | Enforcement |
 |---|---|
 | `ingest_statement` accepts paths **only** within the configured statements directory | Path resolution + prefix check after `realpath`, rejecting `..` traversal and symlinks or junctions pointing outside. A missing path outside the directory gets the same "outside" error as an existing one, so errors cannot reveal which files exist elsewhere. `list_pending_statements` does not follow links |
-| The server never writes outside `data/` and `config/` | Repository-layer assertion |
+| The server writes only its database (`data/`), the inbox it makes on first start, and the files `export_transactions` writes (`exports/`) | Repository-layer assertion. With no data folder chosen, the database is in a local application folder that sync services do not touch, and statements and exports in Documents/finance-ca (`src/default-folders.ts`). A chosen database folder inside OneDrive, Dropbox, iCloud, Google Drive or Box is reported in `storage_warning` (`list_accounts`, `list_pending_statements`) |
+| The server starts no other program, except `reg.exe` on Windows with no data folder chosen, to read where Documents is (`HKCU\…\User Shell Folders`, value `Personal`) | `src/default-folders.ts`; the program is run by its full path under `%SystemRoot%`, reads the local registry, and has five seconds |
 | `data/`, `statements/`, `config/`, `*.db`, `*.pdf`, `*.csv`, `*.ofx` are gitignored | `.gitignore`, committed before any data exists. Only exceptions: `test/fixtures/**`, `config/*.example.json`, and `src/rules/data/` (public rules figures from canada.ca, `*.json` + README only, enforced by the hook) |
 | No secret or credential is read from anywhere | There are none — the project has no credentials by design |
 

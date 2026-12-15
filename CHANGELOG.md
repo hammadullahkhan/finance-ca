@@ -162,6 +162,7 @@ First public version. Local only: no network access at runtime.
 - When the server cannot open its data (a settings mistake, a drive that is not connected, a damaged database), it
   stays connected, answers with the reason, and works once that is fixed, without a restart
 - A copy of the server still running after a newer one upgraded the database stops reading and writing it, and says so
+- With no data folder chosen, statements and exports go in Documents/finance-ca and the database in a local application folder no sync service touches (it was the current folder). The Data folder field of the extension and plugin is now optional. A database folder inside OneDrive, Dropbox, iCloud, Google Drive or Box is reported in `storage_warning`
 - Renamed from `mcp-canadian-finance` to `finance-ca` (package, command, extension, repository). Remove an extension installed under the old name before installing this one; the data folder is unchanged
 - Claude Code plugin `finance-ca` (`plugin/`): the server plus seven workflows as skills and slash commands (ingest statements, monthly review, bills and pay, subscriptions, net worth, tax season, fix categories), asking for the data folder and province when enabled
 - `get_net_worth` takes `history_from` for the total at each month end

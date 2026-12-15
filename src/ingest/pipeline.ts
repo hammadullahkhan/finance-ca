@@ -165,7 +165,7 @@ export async function ingestStatement(
   enricher?: Enricher,
   parsers: readonly StatementParser[] = PARSERS,
 ): Promise<IngestResult> {
-  const { abs, display } = resolveStatementPath(req.path, ctx.config.home, ctx.config.statementsDir);
+  const { abs, display } = resolveStatementPath(req.path, ctx.config.filesDir, ctx.config.statementsDir);
   const size = statSync(abs).size;
   if (size > MAX_STATEMENT_BYTES) {
     throw new IngestError(`${basename(abs)} is ${size} bytes; files over ${MAX_STATEMENT_BYTES} bytes are not read (a statement export is far smaller)`);

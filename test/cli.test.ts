@@ -5,11 +5,14 @@ import { parseCli, USAGE } from '../src/cli.js';
 const cwd = resolve('/work');
 
 describe('command line', () => {
-  it('--home wins over the environment, which wins over the current directory', () => {
+  it('--home wins over the environment; with neither, no folder is chosen and the defaults apply', () => {
     expect(parseCli(['--home', 'fin'], { CANADIAN_FINANCE_HOME: '/env' }, cwd)).toEqual({ kind: 'run', home: resolve(cwd, 'fin') });
     expect(parseCli(['--home=fin'], {}, cwd)).toEqual({ kind: 'run', home: resolve(cwd, 'fin') });
     expect(parseCli([], { CANADIAN_FINANCE_HOME: resolve('/env') }, cwd)).toEqual({ kind: 'run', home: resolve('/env') });
-    expect(parseCli([], {}, cwd)).toEqual({ kind: 'run', home: cwd });
+    // Not the current directory: an MCP client starts the server in a folder of its own choosing.
+    expect(parseCli([], {}, cwd)).toEqual({ kind: 'run', home: null });
+    // The extension and the plugin pass a folder left blank as empty, or as their own unfilled placeholder.
+    for (const blank of ['', '  ', '${user_config.data_folder}']) expect(parseCli([], { CANADIAN_FINANCE_HOME: blank }, cwd)).toEqual({ kind: 'run', home: null });
   });
 
   it('help and version', () => {

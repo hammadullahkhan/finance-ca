@@ -70,23 +70,42 @@ Node 24:
 npm install -g finance-ca --ignore-scripts
 ```
 
-## Set up a data folder
+## Where your files go
 
-Pick a folder for your data, for example `~/finance`. The server keeps its
-database there and, by default, reads statements only from its `statements` folder.
+**Without choosing a folder** (the default), your files are where you would look for them,
+and the database is where no sync service can reach it:
+
+```
+Documents/finance-ca/
+  statements/inbox/        put downloaded statements here (made on first start)
+  exports/                 spreadsheets you ask for
+<local app folder>/finance-ca/
+  data/finance.db          the database
+  config/settings.json     optional, see config/settings.example.json
+```
+
+Documents is the folder your system names as Documents, wherever it is (Windows often
+keeps it in OneDrive, under a name in your language; the server asks Windows rather than
+guessing). The local app folder is `%LOCALAPPDATA%` on Windows, `~/Library/Application
+Support` on macOS and `~/.local/share` on Linux. OneDrive, Dropbox and iCloud can damage
+a database by copying it while it is written, and would put every transaction in the
+cloud; statement files are not harmed by syncing.
+
+**Choosing a folder** (`--home <dir>`, the `CANADIAN_FINANCE_HOME` environment variable,
+or the Data folder field of the extension or plugin) keeps everything in it:
 
 ```
 finance/
-  config/settings.json     optional, see config/settings.example.json
-  statements/inbox/        put downloaded statements here (made on first start)
-  data/finance.db          created by the server
+  config/settings.json
+  statements/inbox/
+  exports/
+  data/finance.db
 ```
 
-The folder is chosen with `--home <dir>`, or the `CANADIAN_FINANCE_HOME`
-environment variable, or else the current directory. A leading `~` means your
-home folder; variables such as `%USERPROFILE%` are not expanded, so write the
-full path instead. An unknown or misspelt option stops the server rather than
-falling back to the current directory.
+A folder you already use keeps all its data. If it is inside OneDrive, Dropbox, iCloud,
+Google Drive or Box, answers carry a `storage_warning` saying so. A leading `~` means your
+home folder; variables such as `%USERPROFILE%` are not expanded, so write the full path
+instead. An unknown or misspelt option stops the server rather than guessing a folder.
 `--help` and `--version` print and exit.
 
 When an upgrade changes the database layout, the server first copies the old
@@ -120,7 +139,7 @@ file to begin a new database, then ingest your statements again.
 `build/finance-ca-<version>-<system>.mcpb` for the system it runs on. In
 Claude Desktop open Settings → Desktop app → Extensions → Manage (in some versions Settings has its own
 Extensions row), drag the file onto that page, choose Install, and pick your data folder (one you
-already use keeps all its data). The Plugins page refuses it: an extension is not a plugin. If the server is already in
+already use keeps all its data, or leave it blank for the defaults in "Where your files go"). The Plugins page refuses it: an extension is not a plugin. If the server is already in
 `claude_desktop_config.json`, take that entry out, or Claude sees every tool twice.
 A new version installs the same way, over the old one; the extension's description ends with the date and commit it was built from.
 Versions built before the name changed were called `mcp-canadian-finance`: remove that extension
@@ -136,7 +155,8 @@ server together with ready-made workflows:
 ```
 
 (or `/plugin marketplace add hammadullahkhan/finance-ca`, then `/plugin install finance-ca@finance-ca`).
-When it is enabled, Claude Code asks for your data folder and province, as the extension does.
+When it is enabled, Claude Code asks for a data folder (optional: left blank, the defaults in
+"Where your files go" apply) and your province, as the extension does.
 The first start installs the server from npm into the plugin's own data folder, which needs
 Node.js 22.13 or later and npm; later starts make no network request. The workflows are
 slash commands, and Claude also picks them up when you ask in your own words:

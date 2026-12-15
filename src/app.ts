@@ -18,15 +18,15 @@ import { applySensitiveCategories, seedDefaultCategories } from './store/reposit
 const DERIVATION_VERSION = '2';
 
 /** Opens the database, seeds categories and applies settings. Used by index.ts and tests. */
-export function createApp(home: string, opts: { clock?: Clock; dbPath?: string; rulesDir?: string } = {}): AppContext {
-  const config = loadConfig(home);
+export function createApp(home: string, opts: { clock?: Clock; dbPath?: string; rulesDir?: string; filesDir?: string } = {}): AppContext {
+  const config = loadConfig(home, process.env, opts.filesDir);
   const clock = opts.clock ?? systemClock;
   const dbPath = opts.dbPath ?? config.dbPath;
   const firstRun = opts.dbPath === undefined && !existsSync(dbPath);
   const db = openDatabase(dbPath);
   // A new data folder gets its inbox. One that is missing beside an existing database is left for
   // list_pending_statements to report: it was moved or renamed, and an empty new one would hide that.
-  const inbox = relative(config.home, config.inboxDir);
+  const inbox = relative(config.filesDir, config.inboxDir);
   if (firstRun && !inbox.startsWith('..') && !isAbsolute(inbox)) mkdirSync(config.inboxDir, { recursive: true });
   try {
     prepare(db, clock, config.settings.sensitive_categories);

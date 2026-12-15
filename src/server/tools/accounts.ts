@@ -67,6 +67,7 @@ export const listAccountsTool = defineTool({
         };
       }),
       // An empty list alone reads as "you have no accounts"; in a new data folder it means nothing is loaded yet.
+      ...(ctx.config.storageWarning === null ? {} : { storage_warning: ctx.config.storageWarning }),
       ...(nothingStored(ctx) ? { nothing_stored: `no statement has been ingested yet; ${NOTHING_STORED_NEXT}` } : {}),
     };
   },

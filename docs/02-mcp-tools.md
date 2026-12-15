@@ -145,6 +145,10 @@ files go?" has an answer. The home folder is written `%USERPROFILE%` (Windows) o
 `~`, since its name is usually the user's. Starting on a new data folder makes
 the inbox; one missing beside an existing database is reported, not remade.
 
+`storage_warning` (also in `list_accounts`) is present when the database folder is
+inside a sync service's folder (OneDrive, Dropbox, iCloud, Google Drive, Box), which
+can damage the database and puts every transaction in the cloud.
+
 `inbox_problem` says why an empty list may not mean "nothing new": the folder
 does not exist (a mistyped `--home`), or `inbox_dir` is outside
 `statements_dir`, where `ingest_statement` refuses files. A file that could not

@@ -1,12 +1,15 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { z } from 'zod';
+import { syncWarning } from './default-folders.js';
 import { decodeText } from './ingest/parsers/shared/decode.js';
 
 /**
- * config/settings.json (doc 06 §2.1). Every path is resolved against the
- * home directory: `--home <dir>`, else $CANADIAN_FINANCE_HOME, else cwd (parsed in src/cli.ts).
+ * config/settings.json (doc 06 §2.1). The home directory (`--home <dir>`, else $CANADIAN_FINANCE_HOME, parsed in
+ * src/cli.ts) holds the settings and the database. The user's files (statements, inbox, exports) are in the files
+ * folder: the home directory itself, or with no folder chosen Documents/finance-ca while home is a local application
+ * folder (src/default-folders.ts). Relative paths in settings resolve against the files folder.
  */
 /** Canadian province and territory codes. Tax figures exist only for the ones in the rules data. */
 export const PROVINCES = ['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT'] as const;
@@ -40,6 +43,10 @@ export type ProvinceSource = 'extension_setting' | 'settings_file' | 'default';
 
 export interface ResolvedConfig {
   home: string;
+  /** Statements, the inbox and exports: home, or Documents/finance-ca when no data folder was chosen. */
+  filesDir: string;
+  /** Set when the database folder is synced to the cloud (src/default-folders.ts). */
+  storageWarning: string | null;
   dbPath: string;
   statementsDir: string;
   inboxDir: string;
@@ -55,7 +62,7 @@ export const provinceAssumed = (province: string): string =>
   `No province is set, so ${province} is assumed. If the user lives elsewhere, ask which and pass it as province; it is set ` +
   "for good in the extension's Province field, or as province in config/settings.json.";
 
-export function loadConfig(home: string, env: Readonly<Record<string, string | undefined>> = process.env): ResolvedConfig {
+export function loadConfig(home: string, env: Readonly<Record<string, string | undefined>> = process.env, filesDir: string = home): ResolvedConfig {
   const file = join(home, 'config', 'settings.json');
   let raw: unknown = {};
   if (existsSync(file)) {
@@ -87,11 +94,14 @@ export function loadConfig(home: string, env: Readonly<Record<string, string | u
   }
   const abs = (given: string): string => {
     const p = expandHome(given);
-    return isAbsolute(p) ? p : resolve(home, p);
+    return isAbsolute(p) ? p : resolve(filesDir, p);
   };
+  const dbPath = join(home, 'data', 'finance.db');
   return {
     home,
-    dbPath: join(home, 'data', 'finance.db'),
+    filesDir,
+    storageWarning: syncWarning(dirname(dbPath), env),
+    dbPath,
     statementsDir: abs(settings.statements_dir),
     inboxDir: abs(settings.inbox_dir),
     settings,
