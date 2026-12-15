@@ -622,10 +622,20 @@ is `true`; counts and totals remain.
 | `category` | string | must exist, or `create_category: true` |
 | `create_category` | bool | default `false` |
 | `parent` | string | parent when creating a category; omit for a new top-level one |
+| `rules` | object[] | instead of the five fields above: 1–50 rules, each with its own `match_type`, `pattern`, `category`, `create_category`, `parent` |
 | `apply_to_existing` | bool | default `true` |
 | `include_sensitive_detail` | bool | default `false`; un-redacts the preview |
 
 **Returns:** `{ rule_id, transactions_affected, preview: [...] }`
+
+With `rules`, every rule is checked before any is stored: one refused rule
+(named as `rules[i]`) stores none, and the same `match_type` and `pattern` twice
+is refused. A rule may use a category an earlier rule in the list creates. They
+are stored together and applied once. Returns `{ rules: [{ rule_id, match_type,
+pattern, category, transactions_filed, ... }], transactions_affected, preview }`,
+with each rule's `replaced_rule_for`, `similar_existing_categories` and
+no-match `note` as for one rule; `transactions_filed` (rows that rule now files)
+is left out without `apply_to_existing`.
 
 A rule with the same `match_type` and `pattern` as an earlier one replaces it
 (`replaced_rule_for` names the category it filed under). Kept, the earlier one

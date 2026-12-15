@@ -208,6 +208,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.141 README "Things to ask": the questions a new user can try, each checked against a tool that answers it
 - [x] 5.142 A new data folder answered every question with an empty list (`test/nothing-stored.test.ts`): `list_accounts.nothing_stored` and the no_coverage message now say nothing is ingested yet and name `list_pending_statements`; an account entered by hand does not count as a statement
 - [x] 5.143 A BC user installing the extension got Ontario's provincial tax silently: the install dialog asked only for the data folder, and `province` defaulted to ON (`test/province-setting.test.ts`). The extension has an optional Province field (`CANADIAN_FINANCE_PROVINCE`, checked against the 13 codes, a blank or unfilled placeholder ignored); `province_source` and, when assumed, `province_note` in `estimate_tax` and `get_resp_status`
+- [x] 5.144 Filing the dozens of merchants get_uncategorized lists after a first load took one set_category_rule call each, each re-filing every row (`test/category-rules-several.test.ts`): `rules`, up to 50, checked before any is stored (`rules[i]` named on refusal), stored in one transaction and applied once; a later rule may use a category an earlier one creates; results match one call per rule
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user

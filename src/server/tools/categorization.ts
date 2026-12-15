@@ -49,6 +49,104 @@ function previewOf(ctx: AppContext, changes: readonly CategoryChange[], includeS
   });
 }
 
+const ruleFields = {
+  match_type: z.enum(['merchant_exact', 'merchant_contains', 'description_regex', 'transaction_id']),
+  pattern: textInput.describe('The merchant, text, regular expression or transaction id to match, by match_type.'),
+  category: categoryNameInput,
+  create_category: z.boolean().default(false),
+  parent: categoryNameInput.optional().describe('Parent category when creating one. Omit for a new top-level category.'),
+};
+
+interface RuleRequest {
+  match_type: MatchType;
+  pattern: string;
+  category: string;
+  create_category: boolean;
+  parent?: string | undefined;
+}
+
+/** Rules per set_category_rule call: one sorting session after a first load, kept to a reply that stays readable. */
+const MAX_RULES_PER_CALL = 50;
+
+/**
+ * Checks one rule and returns it as stored (a long number masked), writing nothing. `creating` holds categories that
+ * earlier rules of the same call create, so a later rule may use one without create_category.
+ */
+function checkRule(ctx: AppContext, input: RuleRequest, creating: ReadonlySet<string>): RuleRequest & { create: boolean } {
+  // Rule 8: stored descriptions keep only the last 4 digits of a long number, so a pattern is masked the same way:
+  // nothing holds the full number, and "TFR-TO 123456789012" matches the stored "TFR-TO …9012".
+  // A transaction id is a hash, which can hold a run of digits; it is checked against the stored ids instead.
+  const oneTransaction = input.match_type === 'transaction_id';
+  if (oneTransaction && !ctx.db.prepare(`SELECT 1 FROM transactions WHERE id = ?`).get(input.pattern)) {
+    throw new ToolError(`no transaction ${JSON.stringify(maskLongNumbers(input.pattern))}; query_transactions returns the id of each`);
+  }
+  const a = oneTransaction ? input : { ...input, pattern: maskLongNumbers(input.pattern) };
+  try {
+    compileRule({ rule_id: 'check', match_type: a.match_type, pattern: a.pattern, category: a.category, priority: 0 });
+  } catch (err) {
+    if (err instanceof RuleError) throw new ToolError(err.message);
+    throw err;
+  }
+  if (ctx.db.prepare(`SELECT name FROM categories WHERE name = ?`).get(a.category) || creating.has(a.category)) return { ...a, create: false };
+  if (!a.create_category) {
+    // The names, so that rent goes to Mortgage/Rent rather than to a new "Rent" beside it. A parent is left out: its sub-categories say more.
+    const names = ctx.db
+      .prepare(`SELECT name FROM categories c WHERE name != 'Uncategorized' AND NOT EXISTS (SELECT 1 FROM categories k WHERE k.parent = c.name) ORDER BY name`)
+      .pluck()
+      .all() as string[];
+    throw new ToolError(`category ${a.category} does not exist; the categories are: ${names.join(', ')}. If none of them fits, pass create_category: true (and parent) to create it. Nothing was stored.`);
+  }
+  checkNewCategoryName([...categoryNames(ctx), ...creating], a.category);
+  if (a.parent !== undefined) {
+    const parent = ctx.db.prepare(`SELECT parent FROM categories WHERE name = ?`).get(a.parent) as { parent: string | null } | undefined;
+    if (!parent) throw new ToolError(`parent category ${a.parent} does not exist`);
+    if (parent.parent !== null) throw new ToolError(`${a.parent} is itself a sub-category; categories are two levels deep at most`);
+  }
+  return { ...a, create: true };
+}
+
+/** Stores a checked rule (and its new category); returns its id, the categories of the rules it replaced, and close names. */
+function storeRule(ctx: AppContext, a: RuleRequest & { create: boolean }): { ruleId: string; before: string[]; similar: string[] } {
+  let similar: string[] = [];
+  if (a.create) {
+    similar = similarNames(categoryNames(ctx), a.category);
+    // A new category inherits its parent's sensitive and transfer flags.
+    ctx.db
+      .prepare(
+        `INSERT INTO categories (name, parent, is_discretionary, is_transfer, is_sensitive, created_at)
+         SELECT ?, ?, 1, COALESCE((SELECT is_transfer FROM categories WHERE name = ?), 0),
+                COALESCE((SELECT is_sensitive FROM categories WHERE name = ?), 0), ?`,
+      )
+      .run(a.category, a.parent ?? null, a.parent ?? '', a.parent ?? '', ctx.clock());
+  }
+  const ruleId = userRuleId(a.match_type, a.pattern, a.category);
+  // The same shop, text or transaction filed again: the rule that said otherwise goes. Left behind, it would never
+  // apply, keep a misspelt category alive, and come back if this one is removed.
+  const before = ctx.db
+    .prepare(`SELECT DISTINCT category FROM category_rules WHERE is_user_defined = 1 AND match_type = ? AND pattern = ? AND rule_id != ?`)
+    .pluck()
+    .all(a.match_type, a.pattern, ruleId) as string[];
+  ctx.db.prepare(`DELETE FROM category_rules WHERE is_user_defined = 1 AND match_type = ? AND pattern = ? AND rule_id != ?`).run(a.match_type, a.pattern, ruleId);
+  ctx.db
+    .prepare(
+      `INSERT INTO category_rules (rule_id, match_type, pattern, category, priority, is_user_defined, created_at)
+       VALUES (?, ?, ?, ?, ?, 1, ?)
+       ON CONFLICT(rule_id) DO UPDATE SET created_at = excluded.created_at`,
+    )
+    .run(ruleId, a.match_type, a.pattern, a.category, USER_RULE_PRIORITY, ctx.clock());
+  return { ruleId, before, similar };
+}
+
+/** Re-files stored transactions after rules changed: the changes (or, without apply, what would change). */
+function applyRules(ctx: AppContext, apply: boolean): CategoryChange[] {
+  const changes = recategorizeAll(ctx.db, { dryRun: !apply });
+  if (apply) {
+    detectTransfers(ctx.db);
+    refreshRecurring(ctx.db, ctx.clock);
+  }
+  return changes;
+}
+
 export const setCategoryRuleTool = defineTool({
   name: 'set_category_rule',
   writes: true,
@@ -59,95 +157,103 @@ export const setCategoryRuleTool = defineTool({
     'query_transactions, such as an e-transfer that was rent), which wins over all others. The category must exist unless ' +
     'create_category is true. With apply_to_existing (default), stored transactions are re-categorized and a preview ' +
     'returned. A transfer category (Transfers, Credit Card Payment, Investments) takes the rows out of spending totals; any ' +
-    'other puts them back.',
+    `other puts them back. rules takes up to ${String(MAX_RULES_PER_CALL)} at once (such as get_uncategorized's merchants), ` +
+    'all stored or, if one is refused, none.',
   inputSchema: {
-    match_type: z.enum(['merchant_exact', 'merchant_contains', 'description_regex', 'transaction_id']),
-    pattern: textInput.describe('The merchant, text, regular expression or transaction id to match, by match_type.'),
-    category: categoryNameInput,
-    create_category: z.boolean().default(false),
-    parent: categoryNameInput.optional().describe('Parent category when creating one. Omit for a new top-level category.'),
+    match_type: ruleFields.match_type.optional(),
+    pattern: ruleFields.pattern.optional(),
+    category: ruleFields.category.optional(),
+    create_category: ruleFields.create_category,
+    parent: ruleFields.parent,
+    rules: z
+      .array(z.object(ruleFields).strict())
+      .min(1)
+      .max(MAX_RULES_PER_CALL)
+      .optional()
+      .describe('Instead of match_type, pattern and category: several rules, each with its own create_category and parent.'),
     apply_to_existing: z.boolean().default(true),
     ...sensitiveInput,
   },
   handler: (ctx, input) => {
-    // Rule 8: stored descriptions keep only the last 4 digits of a long number, so a pattern is masked the same way:
-    // nothing holds the full number, and "TFR-TO 123456789012" matches the stored "TFR-TO …9012".
-    // A transaction id is a hash, which can hold a run of digits; it is checked against the stored ids instead.
-    const oneTransaction = input.match_type === 'transaction_id';
-    if (oneTransaction && !ctx.db.prepare(`SELECT 1 FROM transactions WHERE id = ?`).get(input.pattern)) {
-      throw new ToolError(`no transaction ${JSON.stringify(maskLongNumbers(input.pattern))}; query_transactions returns the id of each`);
-    }
-    const a = oneTransaction ? input : { ...input, pattern: maskLongNumbers(input.pattern) };
-    try {
-      compileRule({ rule_id: 'check', match_type: a.match_type, pattern: a.pattern, category: a.category, priority: 0 });
-    } catch (err) {
-      if (err instanceof RuleError) throw new ToolError(err.message);
-      throw err;
-    }
-    const exists = ctx.db.prepare(`SELECT name FROM categories WHERE name = ?`).get(a.category);
-    let similar: string[] = [];
-    if (!exists) {
-      if (!a.create_category) {
-        // The names, so that rent goes to Mortgage/Rent rather than to a new "Rent" beside it. A parent is left out: its sub-categories say more.
-        const names = ctx.db
-          .prepare(`SELECT name FROM categories c WHERE name != 'Uncategorized' AND NOT EXISTS (SELECT 1 FROM categories k WHERE k.parent = c.name) ORDER BY name`)
-          .pluck()
-          .all() as string[];
-        throw new ToolError(`category ${a.category} does not exist; the categories are: ${names.join(', ')}. If none of them fits, pass create_category: true (and parent) to create it. Nothing was stored.`);
+    const single = input.match_type !== undefined || input.pattern !== undefined || input.category !== undefined;
+    if (input.rules !== undefined) {
+      if (single || input.parent !== undefined || input.create_category) {
+        throw new ToolError('pass rules, or match_type, pattern and category for one rule, not both (create_category and parent go inside each rule)');
       }
-      const stored = categoryNames(ctx);
-      checkNewCategoryName(stored, a.category);
-      similar = similarNames(stored, a.category);
-      if (a.parent !== undefined) {
-        const parent = ctx.db.prepare(`SELECT parent FROM categories WHERE name = ?`).get(a.parent) as { parent: string | null } | undefined;
-        if (!parent) throw new ToolError(`parent category ${a.parent} does not exist`);
-        if (parent.parent !== null) throw new ToolError(`${a.parent} is itself a sub-category; categories are two levels deep at most`);
-      }
-      // A new category inherits its parent's sensitive and transfer flags.
-      ctx.db
-        .prepare(
-          `INSERT INTO categories (name, parent, is_discretionary, is_transfer, is_sensitive, created_at)
-           SELECT ?, ?, 1, COALESCE((SELECT is_transfer FROM categories WHERE name = ?), 0),
-                  COALESCE((SELECT is_sensitive FROM categories WHERE name = ?), 0), ?`,
-        )
-        .run(a.category, a.parent ?? null, a.parent ?? '', a.parent ?? '', ctx.clock());
+      return setRules(ctx, input.rules, input.apply_to_existing, input.include_sensitive_detail);
     }
-
-    const ruleId = userRuleId(a.match_type, a.pattern, a.category);
-    // The same shop, text or transaction filed again: the rule that said otherwise goes. Left behind, it would never
-    // apply, keep a misspelt category alive, and come back if this one is removed.
-    const before = ctx.db
-      .prepare(`SELECT DISTINCT category FROM category_rules WHERE is_user_defined = 1 AND match_type = ? AND pattern = ? AND rule_id != ?`)
-      .pluck()
-      .all(a.match_type, a.pattern, ruleId) as string[];
-    ctx.db.prepare(`DELETE FROM category_rules WHERE is_user_defined = 1 AND match_type = ? AND pattern = ? AND rule_id != ?`).run(a.match_type, a.pattern, ruleId);
-    ctx.db
-      .prepare(
-        `INSERT INTO category_rules (rule_id, match_type, pattern, category, priority, is_user_defined, created_at)
-         VALUES (?, ?, ?, ?, ?, 1, ?)
-         ON CONFLICT(rule_id) DO UPDATE SET created_at = excluded.created_at`,
-      )
-      .run(ruleId, a.match_type, a.pattern, a.category, USER_RULE_PRIORITY, ctx.clock());
-
-    const changes = recategorizeAll(ctx.db, { dryRun: !a.apply_to_existing });
-    if (a.apply_to_existing) {
-      detectTransfers(ctx.db);
-      refreshRecurring(ctx.db, ctx.clock);
+    if (input.match_type === undefined || input.pattern === undefined || input.category === undefined) {
+      throw new ToolError('pass match_type, pattern and category (one rule), or rules (several)');
     }
+    const req: RuleRequest = { match_type: input.match_type, pattern: input.pattern, category: input.category, create_category: input.create_category, parent: input.parent };
+    const a = checkRule(ctx, req, new Set());
+    const { ruleId, before, similar } = storeRule(ctx, a);
+    const changes = applyRules(ctx, input.apply_to_existing);
     const dropped = before.flatMap((c) => dropUnusedCategory(ctx.db, c, ctx.config.settings.sensitive_categories));
     return {
       rule_id: ruleId,
       ...whenSet({ replaced_rule_for: before, unused_categories_removed: dropped }),
-      applied: a.apply_to_existing,
-      transactions_affected: a.apply_to_existing ? changes.length : 0,
+      applied: input.apply_to_existing,
+      transactions_affected: input.apply_to_existing ? changes.length : 0,
       transactions_that_would_change: changes.length,
       // A new category with a name close to an existing one is allowed (Pet vs Pets may both be meant), but named.
       ...(similar.length > 0 ? { similar_existing_categories: similar } : {}),
-      ...(changes.length === 0 && !oneTransaction ? unmatched(ctx, a.match_type, a.pattern, a.include_sensitive_detail) : {}),
-      preview: previewOf(ctx, changes, a.include_sensitive_detail, 10),
+      ...(changes.length === 0 && a.match_type !== 'transaction_id' ? unmatched(ctx, a.match_type, a.pattern, input.include_sensitive_detail) : {}),
+      preview: previewOf(ctx, changes, input.include_sensitive_detail, 10),
     };
   },
 });
+
+/** Several rules: every one checked before any is stored, then stored together and applied once. */
+function setRules(ctx: AppContext, rules: readonly RuleRequest[], apply: boolean, includeSensitive: boolean): Record<string, unknown> {
+  const seen = new Map<string, number>();
+  const creating = new Set<string>();
+  const checked = rules.map((r, i) => {
+    let c: RuleRequest & { create: boolean };
+    try {
+      c = checkRule(ctx, r, creating);
+    } catch (err) {
+      if (err instanceof ToolError) {
+        const why = err.message.includes('Nothing was stored.') ? err.message : `${err.message.replace(/\.?$/, '.')} Nothing was stored.`;
+        throw new ToolError(`rules[${String(i)}] (${r.match_type} ${JSON.stringify(maskLongNumbers(r.pattern))}): ${why}`);
+      }
+      throw err;
+    }
+    const key = `${c.match_type}\n${c.pattern}`;
+    const earlier = seen.get(key);
+    if (earlier !== undefined) throw new ToolError(`rules[${String(earlier)}] and rules[${String(i)}] have the same match_type and pattern; keep one. Nothing was stored.`);
+    seen.set(key, i);
+    if (c.create) creating.add(c.category);
+    return c;
+  });
+  const { stored, changes, dropped } = ctx.db.transaction(() => {
+    const stored = checked.map((c) => ({ c, ...storeRule(ctx, c) }));
+    const changes = applyRules(ctx, apply);
+    const dropped = [...new Set(stored.flatMap((s) => s.before))].flatMap((cat) => dropUnusedCategory(ctx.db, cat, ctx.config.settings.sensitive_categories));
+    return { stored, changes, dropped };
+  })();
+  const filedBy = ctx.db.prepare(`SELECT COUNT(*) FROM transactions WHERE category_source = 'rule:' || ?`).pluck();
+  return {
+    rules: stored.map(({ c, ruleId, before, similar }) => {
+      const matched = apply ? (filedBy.get(ruleId) as number) : null;
+      return {
+        rule_id: ruleId,
+        match_type: c.match_type,
+        pattern: c.pattern,
+        category: c.category,
+        ...whenSet({ replaced_rule_for: before }),
+        ...(apply ? { transactions_filed: matched } : {}),
+        ...(similar.length > 0 ? { similar_existing_categories: similar } : {}),
+        ...(matched === 0 && c.match_type !== 'transaction_id' ? unmatched(ctx, c.match_type, c.pattern, includeSensitive) : {}),
+      };
+    }),
+    ...whenSet({ unused_categories_removed: dropped }),
+    applied: apply,
+    transactions_affected: apply ? changes.length : 0,
+    transactions_that_would_change: changes.length,
+    preview: previewOf(ctx, changes, includeSensitive, 10),
+  };
+}
 
 /**
  * Why a rule changed nothing: a name typed differently from the bank's ("fakeshop" for "Fake Shop") is stored and

@@ -162,6 +162,8 @@ First public version. Local only: no network access at runtime.
 - When the server cannot open its data (a settings mistake, a drive that is not connected, a damaged database), it
   stays connected, answers with the reason, and works once that is fixed, without a restart
 - A copy of the server still running after a newer one upgraded the database stops reading and writing it, and says so
+- `set_category_rule` takes `rules`, up to 50 in one call: all checked first, so one refused rule stores none, then
+  applied once
 - The extension asks for a Province (optional); `estimate_tax` and `get_resp_status` say where the province came from,
   and when nothing set it, that Ontario was assumed, instead of using Ontario's figures silently
 - Before the first statement is ingested, `list_accounts` (`nothing_stored`) and every no-coverage warning say nothing
