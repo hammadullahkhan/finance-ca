@@ -204,6 +204,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.137 The extension's description ends with its build date and commit: every build is 0.1.0 until a release, so which one was installed could not be told
 - [x] 5.138 CI failed on Linux only (`test/damaged-database.test.ts`): after a start against a read-only `finance.db`, making it writable again was not enough, because SQLite had created `finance.db-wal` and `-shm` with the same read-only mode. The test restores all three; the error now names them, since a user fixing only the main file would meet the same wall.
 - [x] 5.139 "How much did I spend at Costco?" had no tool that answered with a total (`test/spending-by-merchant.test.ts`): `get_spending_summary.merchant_contains`, the same matching and redaction rules as `query_transactions` (one helper now), refunds and transfers excluded for that merchant only
+- [x] 5.140 Loading a year of statements for 13 accounts took one call per file (`test/ingest-several.test.ts`): `ingest_statement.paths`, up to 25, same pipeline in order, results identical to single calls; an unreadable file is its own `error`; `bank`/`format`/`account_id`/`replace_batch_id`/`allow_matching_account` refused with it
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user

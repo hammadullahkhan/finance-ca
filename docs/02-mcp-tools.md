@@ -149,13 +149,14 @@ A file over 50 MiB is listed with `too_large: true` and not read (nor hashed);
 `ingest_statement` refuses it. Real statement exports are kilobytes.
 
 ### `ingest_statement`
-Parses one statement file and stores its transactions. Idempotent: re-ingesting
+Parses one statement file (or several, with `paths`) and stores its transactions. Idempotent: re-ingesting
 the same file is a no-op based on content hash.
 
 **Input:**
 | Field | Type | Req | Notes |
 |---|---|---|---|
-| `path` | string | yes | Path within the configured statements directory. Paths outside it are rejected. |
+| `path` | string | one of | Path within the configured statements directory. Paths outside it are rejected. |
+| `paths` | string[] | one of | Instead of `path`: 1–25 files, stored in order through the same steps. Returns `{ counts, results }`, one result per file with its `path`; a file that cannot be read (missing, outside the statements directory, too large) is `status: "error"` with a `message`, and the others still run. The fields below are for one file and are refused with `paths`. |
 | `bank` | enum | no | `TD`\|`RBC`\|`BMO`\|`Scotiabank`\|`CIBC`\|`Tangerine`\|`Other`. Auto-detected if omitted. |
 | `format` | enum | no | `chequing_csv`\|`chequing_pdf`\|`credit_card_csv`\|`credit_card_pdf`\|`ofx`. Auto-detected if omitted. |
 | `account_id` | string | no | Links to an existing account; created if new. |
@@ -166,7 +167,7 @@ the same file is a no-op based on content hash.
 `period_overlap` (nothing written; see below) | `matches_other_account`
 (nothing written; see below) | `account_unclear` (nothing written; see below) |
 `needs_bank` (detection confidence < 0.6; nothing written, call again with
-`bank` and `format`).
+`bank` and `format`). With `paths`, also `error`.
 
 **Period overlap.** The rules differ by whether the file states its own period:
 

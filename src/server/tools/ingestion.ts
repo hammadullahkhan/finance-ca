@@ -14,22 +14,32 @@ import { Categorizer } from '../../categorize/engine.js';
 import type { FailedRow } from '../../ingest/types.js';
 import { idInput, redactor, sensitiveInput, checkAccountIdHasNoNumber } from './shared.js';
 
+const pathInput = z.string().min(1).max(4096); // not-a-figure: path length
+
+/** Files per ingest_statement call: PDFs take a moment each, and a client gives a call about a minute. */
+const MAX_FILES_PER_CALL = 25;
+
 export const ingestStatementTool = defineTool({
   name: 'ingest_statement',
   writes: true,
   description:
-    'Parses one statement file from the statements directory and stores its transactions. The same file twice is a no-op ' +
+    'Parses a statement file from the statements directory and stores its transactions; paths takes several, stored in ' +
+    'order, with one result each (status error: that file only could not be read). The same file twice is a no-op ' +
     '(already_ingested). balance_reconciles says whether opening + transactions = closing; when it is false the totals are ' +
     'untrustworthy. Any other status than ok wrote nothing, and its message says what to pass next: needs_bank (bank and ' +
     'format), period_overlap (replace_batch_id to replace the stored batch if it is the same account, or a new account_id ' +
     'if it is another whose export carries no number), matches_other_account (allow_matching_account, only once the user ' +
-    'confirms it is a different account), account_unclear (account_id).',
+    'confirms it is a different account), account_unclear (account_id). Those follow-ups are for one file: pass it as path.',
   inputSchema: {
-    path: z
-      .string()
-      .min(1)
-      .max(4096) // not-a-figure: path length
+    path: pathInput
+      .optional()
       .describe('Path of the file, relative to the data home (e.g. "statements/inbox/td-2026-11.csv") or absolute. Must be inside the statements directory.'),
+    paths: z
+      .array(pathInput)
+      .min(1)
+      .max(MAX_FILES_PER_CALL)
+      .optional()
+      .describe(`Instead of path: up to ${MAX_FILES_PER_CALL} files, such as list_pending_statements' paths. bank, format, account_id, replace_batch_id and allow_matching_account are for one file and refused with this.`),
     bank: z.enum(INSTITUTIONS).optional().describe('Institution, if auto-detection needs help.'),
     format: z.enum(STATEMENT_FORMATS).optional().describe('Statement format, if auto-detection needs help.'),
     account_id: idInput.optional().describe('Existing account to attach the transactions to. Created if new.'),
@@ -40,6 +50,28 @@ export const ingestStatementTool = defineTool({
       .describe('After a "matches_other_account" result, when the user confirms the file is a different account: store it anyway.'),
   },
   handler: async (ctx, args) => {
+    if (args.path !== undefined && args.paths !== undefined) throw new ToolError('pass path (one file) or paths (several), not both');
+    if (args.path === undefined) {
+      if (args.paths === undefined) throw new ToolError('pass path (one file) or paths (several)');
+      const forOne = [
+        ...(['bank', 'format', 'account_id', 'replace_batch_id'] as const).filter((k) => args[k] !== undefined),
+        ...(args.allow_matching_account ? ['allow_matching_account'] : []),
+      ];
+      if (forOne.length > 0) throw new ToolError(`${forOne.join(', ')} apply to one file: pass that file as path`);
+      const results: Record<string, unknown>[] = [];
+      for (const path of args.paths) {
+        try {
+          results.push({ path, ...(await ingestStatement(ctx, { path, allowMatchingAccount: false })) });
+        } catch (err) {
+          // One file that cannot be read must not lose the results of the others; storage failures still stop the call.
+          if (err instanceof PathError || err instanceof IngestError) results.push({ path, status: 'error', message: err.message });
+          else throw err;
+        }
+      }
+      const counts: Record<string, number> = {};
+      for (const r of results) counts[String(r['status'])] = (counts[String(r['status'])] ?? 0) + 1;
+      return { counts, results };
+    }
     if (args.account_id !== undefined) checkAccountIdHasNoNumber(args.account_id);
     try {
       return await ingestStatement(ctx, {
