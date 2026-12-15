@@ -5,6 +5,8 @@
  * a pharmacy row to show. A new tool or field that forgets redaction fails
  * here.
  */
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'csv-parse/sync';
 import { csvErrorReason } from '../src/ingest/parsers/shared/csv-error.js';
@@ -88,6 +90,11 @@ async function sweep(h: H, secret: RegExp): Promise<string[]> {
       if (res.isError) leaks.push(`${t.name}: call failed, so it was not swept: ${text.slice(0, 120)}`);
       if (secret.test(text)) leaks.push(`${t.name}: ${text.slice(Math.max(0, text.search(secret) - 80), text.search(secret) + 40)}`);
     }
+    // A tool that writes a file (export_transactions) answers with its path: the file is what to sweep.
+    const exports = join(h.ctx.config.home, 'exports');
+    const written = existsSync(exports) ? readdirSync(exports) : [];
+    if (written.length === 0) leaks.push('export_transactions wrote no file, so its output was not swept');
+    for (const f of written) if (secret.test(readFileSync(join(exports, f), 'utf8'))) leaks.push(`exports/${f} holds a hidden merchant`);
     return leaks;
 }
 

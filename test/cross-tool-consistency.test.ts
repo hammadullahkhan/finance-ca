@@ -4,12 +4,37 @@
  * transfers and a sensitive category, for every account filter and with and
  * without transfers: spending totals equal cash-flow totals, every group_by
  * gives the same grand total, the individual rows sum to it, and month,
- * quarter and year cash flow agree.
+ * quarter and year cash flow agree. The export_transactions file holds the same
+ * rows, and its dollar amounts add up to the same net.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { parseCents } from '../src/money.js';
 import { createHarness } from './helpers/harness.js';
+
+/** The fields of one CSV line, quotes undone. */
+function fields(line: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i] ?? '';
+    if (quoted) {
+      if (ch === '"' && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else if (ch === '"') quoted = false;
+      else cur += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ',') {
+      out.push(cur);
+      cur = '';
+    } else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
 
 const F = join(import.meta.dirname, 'fixtures');
 const FILES = [
@@ -67,6 +92,14 @@ describe('cross-tool consistency', () => {
         const rows = (await h.call('query_transactions', { ...f, direction: 'both', limit: 1000 })) as Txns;
         expect(rows.truncated).toBe(false);
         eq(`${tag} rows vs cash net`, rows.transactions.reduce((s, t) => s + t.amount_cents, 0), cash.total.net_cents);
+        const exported = (await h.call('export_transactions', { ...f, direction: 'both' })) as { file: string | null; rows: number };
+        eq(`${tag} export rows vs query rows`, exported.rows, rows.transactions.length);
+        if (exported.file !== null) {
+          const name = exported.file.split(/[\\/]/).pop() ?? '';
+          const lines = readFileSync(join(h.ctx.config.home, 'exports', name), 'utf8').slice(1).trimEnd().split('\r\n').slice(1);
+          eq(`${tag} export lines`, lines.length, exported.rows);
+          eq(`${tag} export amounts vs cash net`, lines.reduce((s, l) => s + parseCents(fields(l)[3] ?? ''), 0), cash.total.net_cents);
+        }
         for (const granularity of ['quarter', 'year']) {
           const c = (await h.call('get_cash_flow', { ...f, granularity })) as Cash;
           eq(`${tag} ${granularity} inflow`, c.total.inflow_cents, cash.total.inflow_cents);
