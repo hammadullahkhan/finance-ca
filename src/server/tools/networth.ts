@@ -92,7 +92,7 @@ export const getNetWorthTool = defineTool({
       excluded_accounts: excluded,
       accounts_not_on_file: movementsOffFile(ctx.db, asOf, (c) => redact(c).hideText),
       // Nothing included (no accounts, or none with a recent balance): the zero total is unknown, not zero.
-      coverage_warning: leftOutWarning(assets.length + liabilities.length === 0 ? noCoverageWarning() : balanceWarning(ctx, usedBatches), leftOut),
+      coverage_warning: leftOutWarning(assets.length + liabilities.length === 0 ? noCoverageWarning(ctx) : balanceWarning(ctx, usedBatches), leftOut),
     };
   },
 });

@@ -62,7 +62,7 @@ export const getRecurringChargesTool = defineTool({
           ...whenSet({ amount_changes: s.amount_changes, later_charges: s.later_charges, redacted: r.redacted }),
         };
       }),
-      coverage_warning: latest === null ? noCoverageWarning() : coverageWarning(ctx, from, latest),
+      coverage_warning: latest === null ? noCoverageWarning(ctx) : coverageWarning(ctx, from, latest),
     };
   },
 });

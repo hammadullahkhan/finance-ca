@@ -68,7 +68,8 @@ implementation detail.
   them are missing or a file is another account), when the days between them
   fall in the range. When no stored statement (of the filtered accounts)
   covers any day of the range, `no_coverage` comes first: an empty result or a
-  zero total there is unknown, not zero. In `missing_months`, consecutive
+  zero total there is unknown, not zero. Before any statement is ingested, its
+  message says so and points at `list_pending_statements`. In `missing_months`, consecutive
   months are one `"YYYY-MM..YYYY-MM"` run (`get_coverage_gaps` lists each).
   `uncovered_days` names stretches of more than a week with no statement in a
   month one does touch (a card cycle ending on the 10th): such a month is not
@@ -347,7 +348,9 @@ of every account: `batch_id`, `source_path`, `period`, `transactions`,
 ```
 
 `facts` are those stored with `upsert_account_facts` other than the balance and
-dates, which have their own fields.
+dates, which have their own fields. `nothing_stored` appears only before the
+first statement is ingested (a new data folder): an empty list then means
+nothing is loaded yet, and it names `list_pending_statements` as the next step.
 
 `kind` ∈ `chequing` | `savings` | `credit_card` | `line_of_credit` | `mortgage` |
 `loan` (car, personal, student) | `rrsp` | `tfsa` | `resp` | `fhsa` | `non_registered` | `other`

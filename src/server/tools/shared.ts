@@ -139,7 +139,7 @@ export function coverageWarning(
     findUnreconciledBatches(ctx.db, from ?? null, to ?? null, accountIds),
     findCoverageGaps(ctx.db, { today: localDate(ctx.clock()), from, to, accountIds }),
     findBalanceBreaks(ctx.db, { from, to, accountIds }),
-    !anyBatchOverlaps(ctx, from, to, accountIds),
+    anyBatchOverlaps(ctx, from, to, accountIds) ? false : nothingStored(ctx) ? 'nothing_stored' : true,
     findBatchesWithFailedRows(ctx.db, from ?? null, to ?? null, accountIds),
   );
 }
@@ -231,9 +231,18 @@ export function similarNames(stored: readonly string[], name: string, max = 3): 
   return stored.filter((s) => close(s.toLowerCase())).slice(0, max);
 }
 
+/** No statement has been ingested at all: a new data folder, before its first file. */
+export function nothingStored(ctx: AppContext): boolean {
+  return ctx.db.prepare('SELECT 1 FROM ingest_batches LIMIT 1').get() === undefined;
+}
+
+/** What to do in a data folder with nothing in it yet, for answers that would otherwise be only empty. */
+export const NOTHING_STORED_NEXT =
+  'list_pending_statements shows the files waiting in the inbox and the folder they go in (inbox_folder)';
+
 /** coverage_warning for an answer built from no stored data at all: empty or zero there means unknown. */
-export function noCoverageWarning(): CoverageWarning {
-  const w = buildWarning([], [], [], true);
+export function noCoverageWarning(ctx: AppContext): CoverageWarning {
+  const w = buildWarning([], [], [], nothingStored(ctx) ? 'nothing_stored' : true);
   if (!w) throw new Error('unreachable: a no_coverage warning is never null');
   return w;
 }
@@ -268,7 +277,7 @@ function buildWarning(
   bad: readonly BatchRow[],
   allGaps: readonly AccountGap[],
   breaks: readonly BalanceBreak[] = [],
-  noCoverage = false,
+  noCoverage: boolean | 'nothing_stored' = false,
   failed: readonly BatchRow[] = [],
 ): CoverageWarning | null {
   const gaps = allGaps.filter((g) => g.missing_months.length > 0);
@@ -276,7 +285,8 @@ function buildWarning(
   if (!noCoverage && bad.length === 0 && allGaps.length === 0 && breaks.length === 0 && failed.length === 0) return null;
   const parts: string[] = [];
   // First: with no statement in range, an empty answer is unknown, not zero.
-  if (noCoverage) parts.push('no stored statement covers any part of this range, so an empty result or a zero total here means unknown, not zero; get_coverage_gaps and list_accounts show what is stored');
+  if (noCoverage === 'nothing_stored') parts.push(`no statement has been ingested yet, so an empty result or a zero total here means unknown, not zero; ${NOTHING_STORED_NEXT}`);
+  else if (noCoverage) parts.push('no stored statement covers any part of this range, so an empty result or a zero total here means unknown, not zero; get_coverage_gaps and list_accounts show what is stored');
   if (bad.length > 0) parts.push('some statements in this range did not reconcile (opening + transactions ≠ closing), so totals may be wrong; get_ingest_report shows the details');
   if (failed.length > 0)
     parts.push('some statements in this range had rows that could not be read and were not stored, so totals may be missing them; get_ingest_report lists the rows');

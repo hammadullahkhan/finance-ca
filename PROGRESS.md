@@ -206,6 +206,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.139 "How much did I spend at Costco?" had no tool that answered with a total (`test/spending-by-merchant.test.ts`): `get_spending_summary.merchant_contains`, the same matching and redaction rules as `query_transactions` (one helper now), refunds and transfers excluded for that merchant only
 - [x] 5.140 Loading a year of statements for 13 accounts took one call per file (`test/ingest-several.test.ts`): `ingest_statement.paths`, up to 25, same pipeline in order, results identical to single calls; an unreadable file is its own `error`; `bank`/`format`/`account_id`/`replace_batch_id`/`allow_matching_account` refused with it
 - [x] 5.141 README "Things to ask": the questions a new user can try, each checked against a tool that answers it
+- [x] 5.142 A new data folder answered every question with an empty list (`test/nothing-stored.test.ts`): `list_accounts.nothing_stored` and the no_coverage message now say nothing is ingested yet and name `list_pending_statements`; an account entered by hand does not count as a statement
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user

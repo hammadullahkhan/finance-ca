@@ -5,7 +5,7 @@ import type { DB } from '../../store/db.js';
 import { getFacts } from '../../facts/repository.js';
 import { localDate } from '../../ingest/dates.js';
 import { defineTool } from '../tool.js';
-import { display } from './shared.js';
+import { display, nothingStored, NOTHING_STORED_NEXT } from './shared.js';
 
 function statements(db: DB, accountId: string): Record<string, unknown>[] {
   const rows = db
@@ -66,6 +66,8 @@ export const listAccountsTool = defineTool({
             .map((f) => ({ key: f.key, value: f.value, as_of_date: f.as_of_date, staleness_days: f.staleness_days })),
         };
       }),
+      // An empty list alone reads as "you have no accounts"; in a new data folder it means nothing is loaded yet.
+      ...(nothingStored(ctx) ? { nothing_stored: `no statement has been ingested yet; ${NOTHING_STORED_NEXT}` } : {}),
     };
   },
 });

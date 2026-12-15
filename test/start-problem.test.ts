@@ -61,7 +61,9 @@ describe('a server that cannot open its data', () => {
     expect(log).not.toHaveBeenCalled(); // an expected problem, not a crash for the log
 
     writeFileSync(settings, '{ "province": "ON" }');
-    expect(await ask('list_accounts')).toEqual({ error: false, text: '{"accounts":[]}' });
+    const recovered = await ask('list_accounts');
+    expect(recovered.error).toBe(false);
+    expect(JSON.parse(recovered.text)).toMatchObject({ accounts: [], nothing_stored: expect.stringMatching(/list_pending_statements/) });
     await ask('list_accounts');
     expect(opened).toHaveLength(1); // opened once, then kept
   });
