@@ -53,7 +53,7 @@ Three layers. Only the middle one is published.
                             │ reads / writes
                             ▼
 ┌─────────────────────────────────────────────────────────┐
-│  LAYER 2 — mcp-canadian-finance  ◄── THE OPEN SOURCE    │
+│  LAYER 2 — finance-ca  ◄── THE OPEN SOURCE              │
 │                                                         │
 │   ingest/      statement parsers, one per bank+format   │
 │   categorize/  rule engine + merchant normalization     │
@@ -134,7 +134,7 @@ These are non-negotiable and should be enforced in code review:
 ## 6. Repository layout
 
 ```
-mcp-canadian-finance/
+finance-ca/
 ├── README.md
 ├── .gitignore
 ├── package.json

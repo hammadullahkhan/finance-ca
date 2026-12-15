@@ -21,7 +21,7 @@ export function programStamp(): string | null {
 }
 
 export const OUTDATED_NOTICE =
-  'server_notice: the program files of mcp-canadian-finance changed after this server started, so this answer came from the ' +
+  'server_notice: the program files of finance-ca changed after this server started, so this answer came from the ' +
   'earlier version. The new version loads when the MCP client is fully restarted. Closing the window of Claude Desktop leaves it running: it has to be quit from its tray or menu bar icon, then opened again.';
 
 /** Remembers the program as it is now; the function returned says whether it has changed since. */

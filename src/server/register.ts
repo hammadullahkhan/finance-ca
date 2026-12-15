@@ -11,7 +11,7 @@ import { similarNames } from './tools/shared.js';
 import { assertKnownSchema, storageErrorMessage } from '../store/db.js';
 import { startProblem } from './start-problem.js';
 
-export const SERVER_NAME = 'mcp-canadian-finance';
+export const SERVER_NAME = 'finance-ca';
 /** From package.json, which sits two levels above both src/server/ and dist/server/ (and is always packed). */
 export const SERVER_VERSION = (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version;
 

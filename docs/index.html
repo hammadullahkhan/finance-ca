@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Canadian finance for Claude</title>
-<meta name="claude:search" content="Product page for mcp-canadian-finance, a free tool that lets an AI assistant answer questions about your own Canadian bank and credit card statements. Shows which files go in (CSV, PDF, OFX), sample answers that come out (spending, cash flow, recurring charges, mortgage), privacy limits and setup steps. Red and white page with a highlighted bank statement; also a landing page or MCP server overview.">
+<meta name="claude:search" content="Product page for finance-ca, a free tool that lets an AI assistant answer questions about your own Canadian bank and credit card statements. Shows which files go in (CSV, PDF, OFX), sample answers that come out (spending, cash flow, recurring charges, mortgage), privacy limits and setup steps. Red and white page with a highlighted bank statement; also a landing page or MCP server overview.">
 <meta name="description" content="Ask Claude about your own Canadian bank statements. The files stay on your computer.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600;700&display=swap">
 <style>
@@ -231,7 +231,7 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
 <h2>Set it up in about ten minutes</h2>
 <p class="lead">You need the Claude desktop app and <a href="https://nodejs.org">Node.js</a> 22.13 or later. The install command will work once version 0.1 is released; it isn’t public yet.</p>
 <ol class="steps">
-<li><div><h3>Install the tool</h3><p>Paste this in PowerShell (Windows) or Terminal (Mac).</p></div><div class="code"><pre id="c1">npm install -g mcp-canadian-finance --ignore-scripts</pre><button type="button" data-c="c1">Copy</button></div></li>
+<li><div><h3>Install the tool</h3><p>Paste this in PowerShell (Windows) or Terminal (Mac).</p></div><div class="code"><pre id="c1">npm install -g finance-ca --ignore-scripts</pre><button type="button" data-c="c1">Copy</button></div></li>
 <li><div><h3>Make a folder and add statements</h3><p>For example, a folder named finance. Save your bank downloads in its inbox.</p></div><div class="code"><pre id="c2">finance/
   statements/
     inbox/     your downloads go here</pre></div></li>
@@ -241,7 +241,7 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
   "mcpServers": {
     "canadian-finance": {
       "command": "npx",
-      "args": ["-y", "mcp-canadian-finance",
+      "args": ["-y", "finance-ca",
                "--home", "C:\\Users\\you\\finance"]
     }
   }
@@ -259,7 +259,7 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
 </div></section>
 </main>
 
-<footer class="band" style="padding-block:40px"><div class="in"><b>Canadian finance</b><p>Package name: mcp-canadian-finance. MIT licence. An independent project, not affiliated with Anthropic, any bank, or the Canada Revenue Agency. All sample people, accounts and amounts on this page are made up.</p></div></footer>
+<footer class="band" style="padding-block:40px"><div class="in"><b>Canadian finance</b><p>Package name: finance-ca. MIT licence. An independent project, not affiliated with Anthropic, any bank, or the Canada Revenue Agency. All sample people, accounts and amounts on this page are made up.</p></div></footer>
 
 <script>{
 const $=id=>document.getElementById(id),f=n=>'$'+n.toLocaleString('en-CA',{minimumFractionDigits:2,maximumFractionDigits:2});

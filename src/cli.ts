@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { expandHome } from './config.js';
 
-export const USAGE = `Usage: mcp-canadian-finance [--home <dir>]
+export const USAGE = `Usage: finance-ca [--home <dir>]
 
 An MCP server over stdio, started by an MCP client such as Claude Desktop.
 It reads statements from <dir>/statements and keeps its database in <dir>/data.

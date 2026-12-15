@@ -1,0 +1,12 @@
+{
+  "name": "finance-ca",
+  "description": "The finance-ca plugin: Claude reads your own Canadian financial statements, on your computer.",
+  "owner": { "name": "HammadKhan", "url": "https://github.com/hammadullahkhan" },
+  "plugins": [
+    {
+      "name": "finance-ca",
+      "source": "./plugin",
+      "description": "Ask Claude about your own Canadian bank, card, mortgage and registered-account statements, kept on your computer."
+    }
+  ]
+}

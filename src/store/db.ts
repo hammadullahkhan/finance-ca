@@ -177,7 +177,7 @@ function existingSchemaVersion(db: DB): number {
 export function assertKnownSchema(db: DB): void {
   if (schemaVersion(db) <= LATEST_SCHEMA_VERSION) return;
   throw new NewerSchemaError(
-    'a newer version of mcp-canadian-finance has upgraded the database since this copy of the server started, so this ' +
+    'a newer version of finance-ca has upgraded the database since this copy of the server started, so this ' +
       'older copy no longer reads or changes it. Nothing was lost. Another copy connected to this client may be the newer ' +
       'one: its tools have the same names and still work. This copy goes away when the MCP client is fully quit and opened ' +
       'again, if its entry has been removed or updated.',
@@ -197,8 +197,8 @@ export function migrate(db: DB): void {
   if (current > LATEST_SCHEMA_VERSION) {
     // An older build must not write to a schema it does not know (columns it would ignore, constraints it would break).
     throw new NewerSchemaError(
-      `the database is at schema version ${current}, but this version of mcp-canadian-finance knows only up to ${LATEST_SCHEMA_VERSION}; ` +
-        'it was opened by a newer version. Upgrade mcp-canadian-finance, or remove this copy if the MCP client also runs the newer one; the database was not changed.',
+      `the database is at schema version ${current}, but this version of finance-ca knows only up to ${LATEST_SCHEMA_VERSION}; ` +
+        'it was opened by a newer version. Upgrade finance-ca, or remove this copy if the MCP client also runs the newer one; the database was not changed.',
     );
   }
   for (const m of MIGRATIONS) {

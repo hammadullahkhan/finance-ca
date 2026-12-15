@@ -218,6 +218,7 @@ Run `npm run check` first after any break: it must be green.
 - [x] 5.151 "Which bills are due before payday?" was get_bills plus get_recurring_charges matched by name: each bill whose latest payment is in a stored recurring series carries its `recurring_id`, `cadence` and `next_expected_date` (`test/next-expected.test.ts`)
 - [x] 5.152 "When is my next pay?" had no answer: recurring detection looked at money out only. `get_recurring_charges.direction: in` finds pay, benefits and pensions (positive amounts); the stored set (is_recurring) is still money out. Semi-monthly next dates alternate between the usual day in each half of the month (15th → 30th/31st/28th) instead of 15 days on (`test/next-expected.test.ts`)
 - [x] 5.153 "How has my net worth changed this year?" took one get_net_worth call per month: `history_from` adds the total at each month end up to as_of (max 120), each point with `accounts_counted` and `accounts_changed`, so an account joining the total is not read as growth (`test/net-worth-over-time.test.ts`)
+- [x] 5.154 Renamed to `finance-ca` everywhere (user, 2026-12-15): package, command, extension id, MCP server name, docs; GitHub repo and local folder last. Claude Code plugin in `plugin/` with marketplace `.claude-plugin/marketplace.json`: userConfig data_folder + province (same env as the extension), `server/launch.mjs` installs `finance-ca@<plugin version>` from npm into CLAUDE_PLUGIN_DATA on first start (`--ignore-scripts`), seven skills. `claude plugin validate --strict` passes both (warning: no icon). `test/plugin.test.ts` (manifest/marketplace/skills name only real tools, no figures, launcher) and the e2e package test starts the plugin through its launcher. **The plugin works for others only once the package is on npm (user OK pending).**
 - [x] 5.5 LICENSE (MIT), issue forms (bug, statement format — both warn against real data), PR template, CI on push/PR (Ubuntu + Windows × Node 22/24, check, build, private-data scan, audit)
 
 ## Waiting on the user
@@ -273,7 +274,7 @@ Run `npm run check` first after any break: it must be green.
      "mcpServers": {
        "canadian-finance": {
          "command": "node",
-         "args": ["C:\\codebase\\mcp-canadian-finance\\dist\\index.js", "--home", "C:\\codebase\\mcp-canadian-finance"]
+         "args": ["C:\\codebase\\finance-ca\\dist\\index.js", "--home", "C:\\codebase\\finance-ca"]
        }
      }
    }

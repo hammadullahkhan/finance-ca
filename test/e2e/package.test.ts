@@ -51,11 +51,40 @@ describe('the packed package', () => {
     client = new Client({ name: 'pack', version: '0' });
     await client.connect(transport);
     const version = (JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8')) as { version: string }).version;
-    expect(client.getServerVersion()).toMatchObject({ name: 'mcp-canadian-finance', version });
+    expect(client.getServerVersion()).toMatchObject({ name: 'finance-ca', version });
     expect((await client.listTools()).tools.length).toBeGreaterThan(20);
     const res = await client.callTool({ name: 'list_potential_deductions', arguments: {} });
     expect(res.isError).not.toBe(true);
     expect(existsSync(join(pkgDir, 'dist', 'rules', 'data'))).toBe(true);
     expect(readdirSync(join(pkgDir, 'dist', 'rules', 'data')).length).toBeGreaterThan(0);
+  }, 60000);
+});
+
+describe('the Claude Code plugin', () => {
+  it('starts the installed package through its launcher, with the settings Claude Code passes', async () => {
+    // The layout the launcher installs into: <plugin data>/server-<version>/node_modules/finance-ca.
+    const version = (JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8')) as { version: string }).version;
+    const data = mkdtempSync(join(tmpdir(), 'fca-plugin-data-'));
+    mkdirSync(join(data, `server-${version}`, 'node_modules'), { recursive: true });
+    symlinkSync(pkgDir, join(data, `server-${version}`, 'node_modules', 'finance-ca'), 'junction');
+    const home = mkdtempSync(join(tmpdir(), 'fca-plugin-home-'));
+    // As .mcp.json passes them: the data folder chosen at enable time, the province left blank.
+    const mcp = JSON.parse(readFileSync(join(ROOT, 'plugin', '.mcp.json'), 'utf8')) as { mcpServers: Record<string, { args: string[]; env: Record<string, string> }> };
+    const server = mcp.mcpServers['finance-ca'];
+    const fill = (s: string): string => s.replace('${CLAUDE_PLUGIN_ROOT}', join(ROOT, 'plugin')).replace('${user_config.data_folder}', home).replace('${user_config.province}', '');
+    const env = Object.fromEntries(Object.entries(server?.env ?? {}).map(([k, v]) => [k, fill(v)]));
+    const transport = new StdioClientTransport({ command: process.execPath, args: (server?.args ?? []).map(fill), env: { PATH: process.env['PATH'] ?? '', CLAUDE_PLUGIN_DATA: data, ...env }, stderr: 'pipe' });
+    const plugin = new Client({ name: 'plugin', version: '0' });
+    try {
+      await plugin.connect(transport);
+      expect(plugin.getServerVersion()).toMatchObject({ name: 'finance-ca', version });
+      const listed = await plugin.callTool({ name: 'list_pending_statements', arguments: {} });
+      expect(listed.isError).not.toBe(true);
+      const text = (listed.content as { text: string }[])[0]?.text ?? '';
+      expect(JSON.parse(text)).toMatchObject({ inbox_folder: expect.stringContaining('inbox') });
+      expect(existsSync(join(home, 'statements', 'inbox'))).toBe(true);
+    } finally {
+      await plugin.close();
+    }
   }, 60000);
 });

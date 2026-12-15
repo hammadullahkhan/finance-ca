@@ -1,4 +1,4 @@
-# mcp-canadian-finance
+# finance-ca
 
 An MCP (Model Context Protocol) server that gives an AI assistant structured,
 read-only access to **your own** Canadian financial data — bank and credit card
@@ -55,10 +55,10 @@ be added to Canadian-dollar totals and the server looks up no exchange rates.
 Requires Node.js 22.13 or later.
 
 ```sh
-npm install -g mcp-canadian-finance
+npm install -g finance-ca
 ```
 
-Or run it without installing, using `npx mcp-canadian-finance` in the client
+Or run it without installing, using `npx finance-ca` in the client
 config below.
 
 **Windows with Node 22:** npm 10 tries to compile the SQLite module from
@@ -67,7 +67,7 @@ is bundled. Install with `--ignore-scripts` to use the bundled binary, or use
 Node 24:
 
 ```sh
-npm install -g mcp-canadian-finance --ignore-scripts
+npm install -g finance-ca --ignore-scripts
 ```
 
 ## Set up a data folder
@@ -117,12 +117,42 @@ file to begin a new database, then ingest your statements again.
 ### As an extension (one file, no Node.js needed)
 
 `npm run build:extension` in a copy of this repository makes
-`build/mcp-canadian-finance-<version>-<system>.mcpb` for the system it runs on. In
+`build/finance-ca-<version>-<system>.mcpb` for the system it runs on. In
 Claude Desktop open Settings → Desktop app → Extensions → Manage (in some versions Settings has its own
 Extensions row), drag the file onto that page, choose Install, and pick your data folder (one you
 already use keeps all its data). The Plugins page refuses it: an extension is not a plugin. If the server is already in
 `claude_desktop_config.json`, take that entry out, or Claude sees every tool twice.
 A new version installs the same way, over the old one; the extension's description ends with the date and commit it was built from.
+Versions built before the name changed were called `mcp-canadian-finance`: remove that extension
+first, or Claude sees every tool twice. Your data folder carries over as it is.
+
+### As a Claude Code plugin
+
+In Claude Code (the terminal, the desktop app's Code tab, or VS Code), the plugin adds the
+server together with ready-made workflows:
+
+```
+/plugin install finance-ca --marketplace hammadullahkhan/finance-ca
+```
+
+(or `/plugin marketplace add hammadullahkhan/finance-ca`, then `/plugin install finance-ca@finance-ca`).
+When it is enabled, Claude Code asks for your data folder and province, as the extension does.
+The first start installs the server from npm into the plugin's own data folder, which needs
+Node.js 22.13 or later and npm; later starts make no network request. The workflows are
+slash commands, and Claude also picks them up when you ask in your own words:
+
+| Command | What it does |
+|---|---|
+| `/finance-ca:ingest-statements` | Loads the files in the inbox and reports each one |
+| `/finance-ca:monthly-review [YYYY-MM]` | A month's spending by category against the months before, top merchants, unusual charges |
+| `/finance-ca:bills-and-pay` | Bills and subscriptions due before the next pay deposit |
+| `/finance-ca:subscriptions` | Recurring charges, yearly cost, price changes, ones that stopped |
+| `/finance-ca:net-worth` | Assets, debts and the total, month by month |
+| `/finance-ca:tax-season [year]` | Slips, possible deductions, registered room and RESP grants, a tax estimate |
+| `/finance-ca:fix-categories` | Files uncategorized merchants with rules |
+
+The workflows say which tools to call and in what order; the figures still come from the
+server, and it still makes no recommendations.
 
 ### In the settings file
 
@@ -136,7 +166,7 @@ appear after a restart, add it to the file there, keeping what it already holds:
   "mcpServers": {
     "canadian-finance": {
       "command": "npx",
-      "args": ["-y", "mcp-canadian-finance", "--home", "/path/to/finance"]
+      "args": ["-y", "finance-ca", "--home", "/path/to/finance"]
     }
   }
 }

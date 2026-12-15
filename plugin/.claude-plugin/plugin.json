@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "finance-ca",
+  "displayName": "Canadian Finance",
+  "version": "0.1.0",
+  "description": "Ask Claude about your own Canadian bank, card, mortgage and registered-account statements. Kept on your computer; the server reports figures and makes no recommendations.",
+  "author": { "name": "HammadKhan", "url": "https://github.com/hammadullahkhan" },
+  "homepage": "https://github.com/hammadullahkhan/finance-ca#readme",
+  "repository": "https://github.com/hammadullahkhan/finance-ca",
+  "license": "MIT",
+  "keywords": ["finance", "canada", "budget", "statements", "tfsa", "rrsp", "resp", "mortgage", "tax"],
+  "userConfig": {
+    "data_folder": {
+      "type": "directory",
+      "title": "Data folder",
+      "description": "Where your statements and the database are kept. Pick the folder you already use, or a new empty one outside OneDrive, Dropbox and iCloud.",
+      "required": true
+    },
+    "province": {
+      "type": "string",
+      "title": "Province",
+      "description": "Two-letter code of the province or territory you live in (ON, BC, AB, QC...), for provincial tax and RESP grants. Left blank, Ontario is assumed and answers say so.",
+      "required": false,
+      "default": ""
+    }
+  }
+}

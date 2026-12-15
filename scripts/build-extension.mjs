@@ -1,6 +1,6 @@
 // Builds the Claude Desktop extension (.mcpb) for this operating system.
 //
-//   npm run build:extension          -> build/mcp-canadian-finance-<version>-<platform>.mcpb
+//   npm run build:extension          -> build/finance-ca-<version>-<platform>.mcpb
 //
 // An .mcpb file is a zip of manifest.json, the built server and its installed
 // production dependencies (https://github.com/modelcontextprotocol/mcpb).

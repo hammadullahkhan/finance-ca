@@ -73,7 +73,7 @@ describe('schema', () => {
     raw.prepare(`UPDATE schema_meta SET value = ? WHERE key = 'schema_version'`).run(String(LATEST_SCHEMA_VERSION + 1));
     raw.close();
     expect(() => openDatabase(file)).toThrow(NewerSchemaError);
-    expect(() => openDatabase(file)).toThrow(/Upgrade mcp-canadian-finance/);
+    expect(() => openDatabase(file)).toThrow(/Upgrade finance-ca/);
     const check = new Database(file);
     expect(schemaVersion(check)).toBe(LATEST_SCHEMA_VERSION + 1);
     check.close();

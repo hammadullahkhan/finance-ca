@@ -1,9 +1,14 @@
 # Security policy
 
-mcp-canadian-finance runs on your own computer, opens no network connection,
+finance-ca runs on your own computer, opens no network connection,
 and reads only the files you put in its statements folder. The threats it
 does and does not defend against are listed in the README ("Privacy") and in
 [docs/06-privacy-security.md](./docs/06-privacy-security.md).
+
+The Claude Code plugin is the one exception, before the server starts: on its first
+start, its launcher (`plugin/server/launch.mjs`) runs `npm install` for the server
+version it names, with install scripts turned off. The server it then runs opens no
+network connection.
 
 ## Reporting a vulnerability
 

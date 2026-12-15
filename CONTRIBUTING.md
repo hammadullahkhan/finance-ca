@@ -14,8 +14,8 @@ files outside `test/fixtures/`, long digit runs); they can't catch everything.
 ## Setup
 
 ```sh
-git clone https://github.com/hammadullahkhan/mcp-canadian-finance.git
-cd mcp-canadian-finance
+git clone https://github.com/hammadullahkhan/finance-ca.git
+cd finance-ca
 npm install          # also installs the pre-commit hook (.githooks/)
 npm run check        # typecheck, lint, all tests
 npm run test:e2e     # builds, then runs the server as a real stdio process

@@ -1,4 +1,4 @@
-# CLAUDE.md — mcp-canadian-finance
+# CLAUDE.md — finance-ca
 
 Project context for Claude Code. This file is the summary and the rules that
 must not be broken. The full spec is `docs/01`–`07` (~80 KB): read only the
@@ -9,6 +9,11 @@ section the current task needs (grep for it), never the whole set.
 An MCP server giving an AI assistant structured, read-only access to the user's
 own Canadian financial data (bank/credit card statements, bills, mortgage,
 registered accounts) so the **model** can reason over it.
+
+Packaged three ways from one server: the npm package, a Claude Desktop extension
+(`.mcpb`, `npm run build:extension`), and a Claude Code plugin (`plugin/`: skills plus a
+launcher that installs the npm package; marketplace in `.claude-plugin/`). The plugin's
+version is the package's (`test/plugin.test.ts`).
 
 **Status, next task, decisions and what is waiting on the user:** `PROGRESS.md`
 — read it first when resuming. Run `npm run check` (typecheck, lint, tests)

@@ -53,7 +53,7 @@ describe('built server over stdio', () => {
     const a = await start();
     const { tools } = await a.client.listTools();
     expect(tools.length).toBeGreaterThanOrEqual(24);
-    expect(a.stderr()).toMatch(/mcp-canadian-finance ready/);
+    expect(a.stderr()).toMatch(/finance-ca ready/);
 
     const ing = await a.call('ingest_statement', { path: 'statements/td-chequing-2026-11.csv' });
     expect(ing).toMatchObject({ balance_reconciles: true });
@@ -87,10 +87,10 @@ describe('built server over stdio', () => {
     const s = await start();
     expect((await s.client.listTools()).tools.length).toBeGreaterThanOrEqual(24);
     await expect(s.call('list_accounts')).rejects.toThrow(/cannot use its data: .*settings\.json is not valid JSON/);
-    expect(s.stderr()).toMatch(/^mcp-canadian-finance: .*settings\.json is not valid JSON/);
+    expect(s.stderr()).toMatch(/^finance-ca: .*settings\.json is not valid JSON/);
     writeFileSync(settings, '{ "province": "ON" }');
     expect(await s.call('list_accounts')).toEqual({ accounts: [], nothing_stored: expect.stringMatching(/list_pending_statements/) });
-    expect(s.stderr()).toMatch(/mcp-canadian-finance ready/);
+    expect(s.stderr()).toMatch(/finance-ca ready/);
   });
 
   it('ends with an error code when the client leaves before it could start', () => {

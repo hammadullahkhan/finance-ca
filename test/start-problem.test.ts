@@ -55,7 +55,7 @@ describe('a server that cannot open its data', () => {
     expect((await client.listTools()).tools.length).toBeGreaterThan(20);
     const first = await ask('list_accounts');
     expect(first.error).toBe(true);
-    expect(first.text).toMatch(/^mcp-canadian-finance cannot use its data: .*settings\.json has a problem:\n {2}- province: /);
+    expect(first.text).toMatch(/^finance-ca cannot use its data: .*settings\.json has a problem:\n {2}- province: /);
     // A write tool too, before it looks at its arguments.
     expect((await ask('ingest_statement', { path: 'statements/a.csv' })).text).toBe(first.text);
     expect(log).not.toHaveBeenCalled(); // an expected problem, not a crash for the log
@@ -104,7 +104,7 @@ describe('a database upgraded by a newer copy while this one runs', () => {
     ] as const) {
       const r = await ask(name, args);
       expect(r.error).toBe(true);
-      expect(r.text).toMatch(/a newer version of mcp-canadian-finance has upgraded the database since this copy of the server started/);
+      expect(r.text).toMatch(/a newer version of finance-ca has upgraded the database since this copy of the server started/);
     }
     expect(newer.prepare('SELECT COUNT(*) FROM accounts').pluck().get()).toBe(0);
   });

@@ -17,7 +17,7 @@ describe('MCP server', () => {
   it('reports the package version and read/write hints', async () => {
     const h = await createHarness();
     const pkg = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'package.json'), 'utf8')) as { version: string };
-    expect(h.client.getServerVersion()).toMatchObject({ name: 'mcp-canadian-finance', version: pkg.version });
+    expect(h.client.getServerVersion()).toMatchObject({ name: 'finance-ca', version: pkg.version });
     const { tools } = await h.client.listTools();
     const writers = tools.filter((t) => t.annotations?.readOnlyHint === false).map((t) => t.name);
     expect(writers.sort()).toEqual(['export_transactions', 'ingest_statement', 'recategorize', 'record_income_slip', 'remove_category_rule', 'remove_income_slip', 'remove_stored_data', 'set_category_rule', 'upsert_account_facts']);

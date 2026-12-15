@@ -6,7 +6,7 @@
  * When it cannot start for a reason the user can fix, a client's session is still
  * answered: see start-problem.ts.
  *
- * Usage: mcp-canadian-finance [--home <dir>] | --help | --version
+ * Usage: finance-ca [--home <dir>] | --help | --version
  */
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createApp } from './app.js';
@@ -23,13 +23,13 @@ async function main(): Promise<void> {
   if (action.kind === 'help') return void console.log(USAGE);
   if (action.kind === 'version') return void console.log(SERVER_VERSION);
   if (action.kind === 'error') {
-    console.error(`mcp-canadian-finance: ${action.message}\n\n${USAGE}`);
+    console.error(`finance-ca: ${action.message}\n\n${USAGE}`);
     process.exit(2);
   }
   const start = (): AppContext => {
     const ctx = createApp(action.home);
     process.exitCode = 0;
-    console.error(`mcp-canadian-finance ready (home: ${ctx.config.home})`);
+    console.error(`finance-ca ready (home: ${ctx.config.home})`);
     return ctx;
   };
   let app: AppContext | typeof start;
@@ -47,8 +47,8 @@ async function main(): Promise<void> {
 
 /** A settings problem is the user's to fix: say what it is, without a stack trace. */
 function reportStartFailure(err: unknown): void {
-  if (err instanceof Error && startProblem(err) !== null) console.error(`mcp-canadian-finance: ${err.message}`);
-  else logError('mcp-canadian-finance', err);
+  if (err instanceof Error && startProblem(err) !== null) console.error(`finance-ca: ${err.message}`);
+  else logError('finance-ca', err);
 }
 
 main().catch((err: unknown) => {

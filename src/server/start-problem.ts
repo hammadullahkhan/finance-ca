@@ -15,5 +15,5 @@ import { NewerSchemaError, StorageError } from '../store/db.js';
 /** The reason in plain words, or null for an error of any other kind. */
 export function startProblem(err: unknown): string | null {
   if (!(err instanceof ConfigError || err instanceof NewerSchemaError || err instanceof StorageError)) return null;
-  return `mcp-canadian-finance cannot use its data: ${showPath(err.message)}`;
+  return `finance-ca cannot use its data: ${showPath(err.message)}`;
 }
