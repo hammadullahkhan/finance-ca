@@ -165,7 +165,7 @@ Audited 2026-12-10 against commit fce323d; all gates pass.
 - [x] Rules data files marked `verified` with retrieval URLs and dates (2026.json; owner spot-check pending)
 - [x] README privacy section states what *is* sent to the model, plainly
 - [x] README lists the unmitigated threats from doc 06 §6
-- [x] "Not financial advice" notice in README, next to the Licence section (the MIT LICENSE text itself is left standard)
+- [x] Disclaimer in README (as is, own risk, not advice, no liability), next to the Licence section, and on the project page, extension and plugin (the MIT LICENSE text itself is left standard)
 - [x] `no-hardcoded-figures` test passing (no dollar figure outside `src/rules/data/`)
 - [x] Only `test/fixtures/**`, `config/*.example.json` and `src/rules/data/` (public rules figures) exempt from the private-data patterns
 - [x] `npm pack` contains no `data/`, `statements/`, or real fixtures (128 files; only `dist/rules/data/*.json`, which is public rules data)

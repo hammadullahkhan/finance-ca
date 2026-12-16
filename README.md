@@ -26,6 +26,10 @@ comes from one of them.
 Built and maintained by **Hammad Khan** ([@hammadullahkhan](https://github.com/hammadullahkhan)).
 The project page is [docs/index.html](./docs/index.html).
 
+> **Use at your own risk.** finance-ca is provided "as is", without warranty of any kind. It is
+> not financial, tax or legal advice, and its figures can be wrong. See the
+> [Disclaimer](#disclaimer).
+
 ---
 
 ## Why this exists
@@ -384,8 +388,27 @@ real statement; change the amounts and names first.
 
 [MIT](./LICENSE)
 
-## Not financial advice
+## Disclaimer
 
-This is a tool for viewing and querying your own financial records. It is not a
-financial advisor and makes no recommendations. Nothing it reports is
-professional tax or investment advice.
+finance-ca is free, open-source software provided **"as is", without warranty of any kind**,
+express or implied, under the [MIT licence](./LICENSE). You use it entirely at your own risk.
+
+- **Not advice.** finance-ca is a tool for viewing and querying your own financial records. It
+  is not a financial, tax, investment or legal advisor and makes no recommendations. Nothing
+  it reports, and nothing an AI assistant says using it, is professional advice.
+- **Check before you act.** Results can be wrong or incomplete: a statement can be read
+  incorrectly, a month can be missing, the tax and contribution tables can be out of date, and
+  tax figures are estimates. Answers are written by an AI model, which can misread or misstate
+  the figures it is given. Before you make a financial decision, file a tax return or
+  contribute to a registered account, check the figures against your statements, your CRA
+  account and, where it matters, a qualified professional.
+- **No liability.** To the fullest extent permitted by law, the author and contributors are not
+  liable for any loss or damage arising from the use of finance-ca or from reliance on its
+  results, including financial loss, tax penalties or interest, over-contribution penalties,
+  missed payments, and lost or exposed data.
+- **Your computer, your responsibility.** Your statements and the database stay on your
+  computer and are not encrypted by finance-ca. Keeping that computer secure and backing up
+  what matters to you is your responsibility.
+- **Independent.** finance-ca is not affiliated with, endorsed by or supported by Anthropic,
+  any bank or financial institution, or the Canada Revenue Agency. Their names are used only to
+  identify file formats and the services it works with.

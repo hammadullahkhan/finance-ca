@@ -47,6 +47,8 @@ const manifest = {
     'The server makes no network requests: your files and its database stay in the folder you choose. What Claude reads from it to ' +
     'answer you goes to Claude, like the rest of the conversation.\n\n' +
     'Put statements in the folder’s `inbox` (Documents\\finance-ca\\inbox when no folder is chosen), then ask Claude to read them.\n\n' +
+    'Provided as is, without warranty of any kind; you use it at your own risk. It is not financial, tax or legal advice, and its ' +
+    'results can be wrong: check them against your statements and your CRA account before you act on them.\n\n' +
     `Build: ${buildLabel()}.`,
   author: { name: pkg.author },
   repository: { type: 'git', url: REPO },

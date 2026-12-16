@@ -3,7 +3,7 @@
   "name": "finance-ca",
   "displayName": "Canadian Finance",
   "version": "0.1.0",
-  "description": "Ask Claude about your own Canadian bank, card, mortgage and registered-account statements. Kept on your computer; the server reports figures and makes no recommendations.",
+  "description": "Ask Claude about your own Canadian bank, card, mortgage and registered-account statements. Kept on your computer; the server reports figures and makes no recommendations. Provided as is, without warranty; use at your own risk.",
   "author": { "name": "HammadKhan", "url": "https://github.com/hammadullahkhan" },
   "homepage": "https://github.com/hammadullahkhan/finance-ca#readme",
   "repository": "https://github.com/hammadullahkhan/finance-ca",
