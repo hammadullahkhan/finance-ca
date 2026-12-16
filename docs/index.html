@@ -146,11 +146,16 @@ td:first-child{font-weight:600}.hl{background:var(--mark);color:var(--pink);padd
 .tools li{padding:9px 0;border-top:1px solid var(--line);font-size:15px;color:var(--soft)}.tools ul{margin-top:12px}
 .tools code{display:block;font:500 13.5px "IBM Plex Mono",monospace;color:var(--ink);overflow-wrap:anywhere}
 .tools .w{font:600 11px "Instrument Sans",sans-serif;letter-spacing:.04em;text-transform:uppercase;background:var(--mark);color:#2a0a10;border-radius:3px;padding:1px 6px;margin-left:6px;vertical-align:1px}
+.cmp{overflow-x:auto;margin-top:36px}.cmp table{min-width:620px}.cmp th{font-size:15px;color:var(--ink)}
+.cmp td{font-size:15.5px;color:var(--soft)}.cmp td:first-child{color:var(--ink);width:19%}.cmp td:last-child{color:var(--ink)}
+.cmp th:last-child{background:var(--mark);color:#2a0a10;padding-left:10px}.cmp td:last-child{padding-left:10px;border-left:3px solid var(--mark)}
+.leak{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:20px 56px;margin-top:52px}
+.leak ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 32px}.leak li b{display:block}.leak li{color:var(--soft);font-size:15.5px}.leak li b{color:var(--ink);font-size:17px;margin-bottom:4px}
 footer{background:var(--red);color:#fff;font-size:15px}footer .in{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:16px 56px}footer b{font-size:19px}
 
 @media(max-width:900px){
 .hero,.banks,.qa,.steps>li,.limits,footer .in,.kit,.skills,.alt{grid-template-columns:minmax(0,1fr)}
-.how,.why,.tools{grid-template-columns:repeat(2,minmax(0,1fr))}
+.how,.why,.tools{grid-template-columns:repeat(2,minmax(0,1fr))}.leak,.leak ul{grid-template-columns:minmax(0,1fr)}
 nav{gap:4px 18px}nav a[href="#in"],nav a[href="#privacy"]{display:none}
 .files{grid-template-columns:repeat(2,minmax(0,1fr))}
 .sheet{width:94%}.map{grid-template-columns:minmax(0,1fr)}.arrow{width:64px;transform:rotate(90deg);margin:10px auto}
@@ -314,6 +319,31 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
 <div class="three"><div><h3>Hide shop names</h3><p>One setting hides every shop name in results, if you’d rather Claude saw only categories and amounts.</p></div>
 <div><h3>Protect the file</h3><p>The database isn’t encrypted. Turn on disk encryption (BitLocker or FileVault), as you would for any bank records.</p></div>
 <div><h3>Delete any time</h3><p>Delete the finance-ca folders (statements in Documents, the database in your user folder) and the tool’s copy is gone. Past chats stay in your Claude account until you delete them.</p></div></div>
+</div></section>
+
+<section class="band tint" id="compare"><div class="in">
+<h2>Why not just attach statements to a chat?</h2>
+<p class="lead">You can, and for one quick question about one statement it works. Here is how the two compare, the trade-offs included.</p>
+<div class="cmp"><table>
+<thead><tr><th></th><th>Attaching statements to a chat</th><th>A folder, with finance-ca</th></tr></thead>
+<tbody>
+<tr><td>Setup</td><td>None. Attach the file and ask.</td><td>Install the extension once, and save downloads in one folder.</td></tr>
+<tr><td>Where it works</td><td>Anywhere Claude runs, phone and web included.</td><td>Claude Desktop and Claude Code on your computer.</td></tr>
+<tr><td>Files it reads</td><td>Any, including scans and photos.</td><td>CSV, OFX and QFX, and TD card PDFs. No scans. Canadian dollars only.</td></tr>
+<tr><td>The arithmetic</td><td>Claude adds the rows itself, and can slip on a long statement.</td><td>Added by the tools in whole cents. The same question gives the same figure.</td></tr>
+<tr><td>Checks</td><td>None. A missing month or a file added twice goes unnoticed.</td><td>Every statement must add up to its closing balance. Duplicates are caught, gaps are named.</td></tr>
+<tr><td>Memory</td><td>Each chat starts empty. A year of statements may not fit in one.</td><td>Years of history stay on your computer, ready in every chat.</td></tr>
+<tr><td>Categories</td><td>Can differ from one chat to the next.</td><td>Your rules apply every time.</td></tr>
+<tr><td>Canadian rules</td><td>From what Claude remembers. It may guess your TFSA room.</td><td>Rates and limits from canada.ca with their sources. Room only from your CRA figure.</td></tr>
+<tr><td>What goes to the cloud</td><td>The whole document: full account numbers, your name and address, every line.</td><td>Only each answer’s results, such as totals, dates and shop names. Last 4 digits at most.</td></tr>
+<tr><td>Health purchases</td><td>Visible like everything else.</td><td>Pharmacy and medical shop names hidden unless you ask for them.</td></tr>
+</tbody></table></div>
+<div class="leak"><div><h3 style="font-size:24px">Safer, not perfectly safe</h3><p class="note" style="margin-top:8px;font-size:16px">The folder keeps your documents on your computer and sends Claude small, targeted results. How much stays private still depends on what you ask.</p></div>
+<ul>
+<li><b>Results still go to Claude</b>Amounts, dates and shop names in each answer are sent, and stay in your chat history. “List every transaction this year” sends a lot.</li>
+<li><b>Your computer is the vault</b>The statements and the database aren’t encrypted. Anyone with your Windows or Mac sign-in can read them. BitLocker or FileVault covers that.</li>
+<li><b>You run this program</b>It works with your permissions. It’s open source, and a test proves it makes no internet connections, but you are still trusting it.</li>
+</ul></div>
 </div></section>
 
 <section class="band" id="setup"><div class="in">
