@@ -152,3 +152,91 @@ export function periodLabel(date: string, granularity: 'month' | 'quarter' | 'ye
   const q = Math.floor((Number(date.slice(5, 7)) - 1) / 3) + 1;
   return `${date.slice(0, 4)}-Q${q}`;
 }
+
+/** One character per month of a year in `months_by_year`: a statement covers it, none does, or it is outside the account's records. */
+export const GRID_LEGEND = { covered: 'x', missing: '.', outside: '-' } as const;
+
+/**
+ * Per account and calendar year, twelve characters, January first: which months a statement covers. Without from/to,
+ * months between the account's first and last statement count; a month before it opened, after it closed, or after
+ * `today` is outside. Years of statements read at a glance, without one row per month.
+ */
+export function monthsByYear(db: DB, opts: { today: string; from?: string | undefined; to?: string | undefined; accountIds?: readonly string[] | undefined }): Record<string, Record<string, string>> {
+  const gaps = new Map(findCoverageGaps(db, opts).map((g) => [g.account_id, new Set(g.missing_months)]));
+  const byAccount = new Map<string, Period[]>();
+  for (const p of allPeriods(db)) {
+    if (opts.accountIds && opts.accountIds.length > 0 && !opts.accountIds.includes(p.account_id)) continue;
+    byAccount.set(p.account_id, [...(byAccount.get(p.account_id) ?? []), p]);
+  }
+  const out: Record<string, Record<string, string>> = {};
+  for (const [account_id, ps] of [...byAccount].sort(([x], [y]) => (x < y ? -1 : 1))) {
+    const covered = new Set<string>();
+    for (const p of ps) for (const m of monthsBetween(p.period_from, p.period_to)) covered.add(m);
+    const missing = gaps.get(account_id) ?? new Set<string>();
+    const first = ps.reduce((a, p) => (p.period_from < a ? p.period_from : a), ps[0]?.period_from ?? '');
+    const last = ps.reduce((a, p) => (p.period_to > a ? p.period_to : a), ps[0]?.period_to ?? '');
+    const from = opts.from !== undefined && opts.from < first ? opts.from : first;
+    const toAsked = opts.to !== undefined && opts.to > last ? opts.to : last;
+    const to = toAsked > opts.today ? opts.today : toAsked;
+    const years: Record<string, string> = {};
+    for (let y = Number(from.slice(0, 4)); y <= Number(to.slice(0, 4)); y++) {
+      let row = '';
+      for (let m = 1; m <= 12; m++) {
+        const month = `${String(y)}-${String(m).padStart(2, '0')}`;
+        row += covered.has(month) ? GRID_LEGEND.covered : missing.has(month) ? GRID_LEGEND.missing : GRID_LEGEND.outside;
+      }
+      years[String(y)] = row;
+    }
+    out[account_id] = years;
+  }
+  return out;
+}
+
+/** Days between one account's last statement and another's first for the second to read as the first carried on. */
+export const CONTINUATION_DAYS = 45;
+
+export interface Continuation {
+  earlier_account_id: string;
+  later_account_id: string;
+  earlier_last_statement_to: string;
+  later_first_statement_from: string;
+  balance_cents: number;
+}
+
+/**
+ * Accounts that look like one account under two ids: a card replaced with a new number, or an account the bank
+ * moved. Same institution and kind; the later one starts within CONTINUATION_DAYS of the earlier one's last statement
+ * and opens on exactly the balance the earlier one closed on (not zero, which a paid-off card shows every month).
+ * An earlier account with a closed_date on file is left out: the user has already said what happened to it.
+ */
+export function findContinuations(db: DB, accountIds?: readonly string[]): Continuation[] {
+  const accounts = db.prepare(`SELECT account_id, institution, kind, closed_date FROM accounts`).all() as { account_id: string; institution: string; kind: string; closed_date: string | null }[];
+  const ends = new Map<string, Period>();
+  const starts = new Map<string, Period>();
+  for (const p of allPeriods(db)) {
+    if (!starts.has(p.account_id)) starts.set(p.account_id, p);
+    const e = ends.get(p.account_id);
+    if (!e || p.period_to > e.period_to) ends.set(p.account_id, p);
+  }
+  const out: Continuation[] = [];
+  for (const a of accounts) {
+    const end = ends.get(a.account_id);
+    if (!end || a.closed_date !== null || end.closing_balance_cents === null || end.closing_balance_cents === 0) continue;
+    for (const b of accounts) {
+      if (b.account_id === a.account_id || b.institution !== a.institution || b.kind !== a.kind) continue;
+      if (accountIds && accountIds.length > 0 && !accountIds.includes(a.account_id) && !accountIds.includes(b.account_id)) continue;
+      const start = starts.get(b.account_id);
+      if (!start || start.period_from <= end.period_to) continue;
+      if (daysBetween(end.period_to, start.period_from) > CONTINUATION_DAYS) continue;
+      if (start.opening_balance_cents !== end.closing_balance_cents) continue;
+      out.push({
+        earlier_account_id: a.account_id,
+        later_account_id: b.account_id,
+        earlier_last_statement_to: end.period_to,
+        later_first_statement_from: start.period_from,
+        balance_cents: end.closing_balance_cents,
+      });
+    }
+  }
+  return out;
+}

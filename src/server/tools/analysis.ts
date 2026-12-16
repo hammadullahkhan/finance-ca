@@ -3,7 +3,7 @@ import { CARD_CREDIT_SQL, inflowClassifier, REFUND_KINDS } from '../../analysis/
 import { findAnomalies } from '../../analysis/anomalies.js';
 import { movementsOffFile, type OffFileMovement } from '../../analysis/accounts-not-on-file.js';
 import { findBalanceBreaks } from '../../analysis/balance-breaks.js';
-import { findCoverageGaps, periodLabel, statementHoles } from '../../analysis/coverage.js';
+import { findContinuations, findCoverageGaps, monthsByYear, periodLabel, statementHoles } from '../../analysis/coverage.js';
 import { cadencesOutsideWindow, dataEndByAccount, detectRecurring, loadRecurringCandidates } from '../../analysis/recurring.js';
 import { addMonths, localDate } from '../../ingest/dates.js';
 import { roundRatio } from '../../money.js';
@@ -155,12 +155,17 @@ export const getCoverageGapsTool = defineTool({
     'of more than a week with none in a month partly covered. Without from/to, only gaps between an account\'s first and ' +
     'last statement count. balance_breaks: consecutive statements whose balances do not chain, so rows between them are ' +
     'missing or one file is another account\'s. accounts_not_on_file: payments and transfers of the last 12 months whose ' +
-    'other side is not stored; that account\'s purchases and balance are in no total.',
+    'other side is not stored; that account\'s purchases and balance are in no total. possible_continuations: one account that ' +
+    'seems to carry on under a new id (a replaced card): the later opens on the earlier\'s closing balance. by_year: true adds ' +
+    'months_by_year, per account and year twelve characters from January: x a statement, . missing, - outside its records.',
   inputSchema: {
     ...rangeInput,
     account_ids: idListInput.optional(),
+    by_year: z.boolean().default(false),
   },
   handler: (ctx, a) => ({
+    ...(a.by_year ? { months_by_year: monthsByYear(ctx.db, { today: localDate(ctx.clock()), from: a.from, to: a.to, accountIds: a.account_ids }) } : {}),
+    possible_continuations: findContinuations(ctx.db, a.account_ids),
     accounts_not_on_file: offFile(ctx, a.to),
     gaps: findCoverageGaps(ctx.db, { today: localDate(ctx.clock()), from: a.from, to: a.to, accountIds: a.account_ids }),
     balance_breaks: findBalanceBreaks(ctx.db, { from: a.from, to: a.to, accountIds: a.account_ids }),

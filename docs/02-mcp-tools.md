@@ -378,7 +378,7 @@ month, not one per file.
 Reports months with no ingested statement per account. Prevents the model from
 reporting a misleadingly low "annual total" when three months are missing.
 
-**Input:** `from`, `to`, `account_ids?` (omit for all accounts). A month
+**Input:** `from`, `to`, `account_ids?` (omit for all accounts), `by_year` (default false). A month
 after the current one has not happened, so it is never missing, here or in a
 `coverage_warning`; nor is one before the account's `opened_date` or after its
 `closed_date`, when those facts are on file.
@@ -390,6 +390,10 @@ closing balance. Both months can be "covered" while transactions between the
 files are missing; a batch whose first day lies inside another batch is not
 compared (it was deduplicated against it). `ingest_statement` adds a
 `balance_break` warning when the new file breaks with a neighbour.
+
+`months_by_year` (only with `by_year: true`): per account and calendar year, twelve characters from January: `x` a statement covers some of the month, `.` the month is missing, `-` outside the account's records (before the first statement or after the last when no range is given, before `opened_date`, after `closed_date`, or after today). Years of statements read at a glance, without one row per month.
+
+`possible_continuations`: pairs of accounts that look like one account under two ids, such as a card replaced with a new number: same institution and kind, the later account's first statement starts within 45 days after the earlier one's last, and opens on exactly the balance it closed on (not zero). Each has `earlier_account_id`, `later_account_id`, `earlier_last_statement_to`, `later_first_statement_from`, `balance_cents`. An earlier account with a `closed_date` on file is not listed: until it has one, its last balance still counts in net worth.
 
 `accounts_not_on_file`: card payments, transfers, investments, loan and
 mortgage payments of the 12 months to `to` (default today) with no matching row

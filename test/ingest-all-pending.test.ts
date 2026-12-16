@@ -40,7 +40,8 @@ describe('ingest_statement all_pending', () => {
     for (const a of r.accounts) {
       expect(a.files).toBe(1);
       expect(a.transactions_inserted).toBeGreaterThan(0);
-      expect(a.from! <= a.to!).toBe(true);
+      expect(a.from).not.toBeNull();
+      expect((a.from ?? '') <= (a.to ?? '')).toBe(true);
     }
     expect(r.needs_attention).toEqual([]);
     expect(r.balance_breaks).toEqual([]);
