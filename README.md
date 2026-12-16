@@ -260,6 +260,26 @@ Restart Claude Desktop, put a statement in `inbox/`, and ask:
   again: closing the window leaves the old version running. Answers carry a
   `server_notice` while that is the case.
 
+### Using it from your phone
+
+The Claude phone app can't start a program on your computer, so it can't run the extension
+or the plugin, and its ordinary chats don't see the tools. Use Claude Code's
+[Remote Control](https://code.claude.com/docs/en/remote-control) instead: start a Claude Code
+session with the plugin on your computer, then open that session from the Claude app on your
+phone (or claude.ai in any browser).
+
+```
+claude --remote-control
+```
+
+(or type `/remote-control` in a session that is already running), then scan the QR code it
+shows. The session, the server and your files stay on your computer; the phone sends your
+questions and shows the answers. Your computer has to stay on with the session open.
+
+The phone app's own chats can only use connectors that Anthropic's cloud reaches over the
+internet. finance-ca is not offered that way: it would mean putting your financial records,
+or a door to your computer, on the internet, and the server opens no network connection.
+
 ## Tools
 
 | Area | Tools |

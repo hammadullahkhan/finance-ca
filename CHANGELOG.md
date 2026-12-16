@@ -162,6 +162,7 @@ First public version. Local only: no network access at runtime.
 - When the server cannot open its data (a settings mistake, a drive that is not connected, a damaged database), it
   stays connected, answers with the reason, and works once that is fixed, without a restart
 - A copy of the server still running after a newer one upgraded the database stops reading and writing it, and says so
+- Project page and README: "From your phone", using the plugin from the Claude phone app through Claude Code's Remote Control, with the server and files still on the computer.
 - Project page: "Why not just attach statements to a chat?", comparing that with the folder row by row (setup, formats, arithmetic, checks, memory, what goes to the cloud), and what the folder does not protect.
 - Project page: a "How it works" section explaining MCP (a question, the tool call, the server counting, the answer) and all 30 tools in seven groups, the 9 that write marked. `test/docs-page.test.ts` keeps that list equal to the server's.
 - Four more plugin skills: `getting-started` (first setup and the facts no statement holds), `mortgage-check` (summary and what-if scenarios; a renewal rate only as the user gives it), `registered-room` (RRSP, TFSA, FHSA room from CRA figures, RESP grants) and `records-check` (gaps, unreconciled statements, accounts not on file, files waiting).

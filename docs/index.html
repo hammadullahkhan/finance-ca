@@ -131,6 +131,8 @@ td:first-child{font-weight:600}.hl{background:var(--mark);color:var(--pink);padd
 .dev .av{width:72px;height:72px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font:700 26px "Instrument Sans",sans-serif}
 .dev p{color:var(--soft);max-width:62ch;margin-top:8px}.dev .links{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:14px;font-weight:600}
 .alt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:40px}
+.phone{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:16px 56px;margin-top:40px;padding-top:30px;border-top:1px solid var(--line)}
+.phone p{color:var(--soft);font-size:16px;margin-block:6px 12px}
 .alt h3{font-size:18px}.alt p{color:var(--soft);font-size:16px;margin-block:6px 12px}
 .how{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:40px;counter-reset:step}
 .how>li{border-top:4px solid var(--red);padding-top:14px;counter-increment:step}
@@ -161,7 +163,7 @@ nav{gap:4px 18px}nav a[href="#in"],nav a[href="#privacy"]{display:none}
 .sheet{width:94%}.map{grid-template-columns:minmax(0,1fr)}.arrow{width:64px;transform:rotate(90deg);margin:10px auto}
 .sum{grid-template-columns:minmax(0,1fr)}.sum>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.sum>span{display:none}.sum{gap:8px}}
 @media(max-width:600px){
-nav a:not(.go){display:none}.how,.why,.tools{grid-template-columns:minmax(0,1fr)}.skills li{grid-template-columns:minmax(0,1fr);gap:2px}.dev{grid-template-columns:minmax(0,1fr)}.files,.more,.three,.home ol,.limits dl{grid-template-columns:minmax(0,1fr)}
+nav a:not(.go){display:none}.how,.why,.tools{grid-template-columns:minmax(0,1fr)}.skills li{grid-template-columns:minmax(0,1fr);gap:2px}.dev{grid-template-columns:minmax(0,1fr)}.phone,.files,.more,.three,.home ol,.limits dl{grid-template-columns:minmax(0,1fr)}
 .sheet{width:100%;padding-inline:16px}.chat{width:94%}.bars li{grid-template-columns:104px minmax(0,1fr) 84px;font-size:15px}
 table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.doc{height:214px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
@@ -359,6 +361,10 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
 <div class="alt">
 <div><h3>Using Claude Code instead</h3><p>Add the plugin from its marketplace. It brings the server and the eleven skills. Needs Node.js 22.13 or later.</p><div class="code"><pre id="c3">/plugin install finance-ca --marketplace hammadullahkhan/finance-ca</pre><button type="button" data-c="c3">Copy</button></div></div>
 <div><h3>Another MCP client</h3><p>Run the server from npm and point your client at it. Without --home, the default folders above are used.</p><div class="code"><pre id="c4">npx -y finance-ca</pre><button type="button" data-c="c4">Copy</button></div></div>
+</div>
+<div class="phone" id="phone">
+<div><h3 style="font-size:24px">From your phone</h3><p>The Claude phone app can’t start a program on your computer, so it can’t run finance-ca on its own. Its ordinary chats don’t see the tools.</p></div>
+<div><p>Start a Claude Code session with the plugin on your computer using Remote Control, then open that session in the Claude app on your phone. The tools, your statements and the database stay on your computer; the phone sends your questions and shows the answers. Your computer has to stay on with the session open. To start it, type <code>/remote-control</code> in a running session, or start one with:</p><div class="code"><pre id="c5">claude --remote-control</pre><button type="button" data-c="c5">Copy</button></div><p>Then scan the QR code it shows with your phone. <a href="https://code.claude.com/docs/en/remote-control">How Remote Control works</a></p></div>
 </div>
 </div></section>
 
