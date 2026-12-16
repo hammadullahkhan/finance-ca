@@ -193,6 +193,21 @@ slash commands, and Claude also picks them up when you ask in your own words:
 The workflows say which tools to call and in what order; the figures still come from the
 server, and it still makes no recommendations.
 
+**Trying the plugin from a copy of this repository** (before it is on npm, or to test a
+change): build it, add the copy as a marketplace for that folder only, and point the launcher
+at the build with `FINANCE_CA_SERVER`, which it runs in place of installing from npm.
+
+```
+npm run build
+claude plugin marketplace add <path to the copy> --scope local
+claude plugin install finance-ca@finance-ca --scope local
+```
+
+Then add `"env": { "FINANCE_CA_SERVER": "<path to the copy>/dist/index.js" }` to
+`.claude/settings.local.json` in that folder (git ignores it), and start a new Claude Code
+session there. If the Claude Desktop extension is installed too, Claude sees each tool twice
+in that folder; both use the same database.
+
 ### In the settings file
 
 Add to `claude_desktop_config.json` (on Windows: `%APPDATA%\Claude\`; on macOS:

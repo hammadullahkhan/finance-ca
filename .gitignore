@@ -43,3 +43,6 @@ Thumbs.db
 
 # Session worktrees (Claude Code)
 .claude/worktrees/
+
+# Claude Code settings for this checkout only (the local plugin test)
+.claude/settings.local.json
