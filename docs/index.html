@@ -230,7 +230,7 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
 <div class="kit">
 <div><p class="k">The engine</p><h3>MCP server, 30 tools</h3><p>A Model Context Protocol server that runs on your computer. Claude calls its tools to import statements, total spending, find recurring charges, project a mortgage or count registered-account room. Every figure in an answer comes from one of these tools.</p></div>
 <div><p class="k">Claude Desktop</p><h3>Extension, one file</h3><p>The server packed as a .mcpb file with everything it needs, Node.js included. Double-click it or drag it onto Settings, Extensions. There is nothing else to install.</p></div>
-<div><p class="k">Claude Code</p><h3>Plugin with 7 skills</h3><p>The server plus seven workflows, each a slash command. Claude also picks one up when you ask in your own words, such as “how did I do last month?”</p></div>
+<div><p class="k">Claude Code</p><h3>Plugin with 11 skills</h3><p>The server plus eleven workflows, each a slash command. Claude also picks one up when you ask in your own words, such as “how did I do last month?”</p></div>
 </div>
 <ul class="skills">
 <li><code>/finance-ca:ingest-statements</code><span>Loads every new file in the inbox and reports what each one held.</span></li>
@@ -240,6 +240,10 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
 <li><code>/finance-ca:net-worth</code><span>What you own and owe, and how the total moved month by month.</span></li>
 <li><code>/finance-ca:tax-season</code><span>Slips, tax withheld, possible deductions, RRSP, TFSA and FHSA room, RESP grants, and an estimate.</span></li>
 <li><code>/finance-ca:fix-categories</code><span>Finds shops that weren’t recognized and files them with rules you approve.</span></li>
+<li><code>/finance-ca:getting-started</code><span>First setup: loads your first statements, then asks for what no statement shows, like your mortgage terms and CRA room.</span></li>
+<li><code>/finance-ca:mortgage-check</code><span>Balance, payoff date and interest left, and what-ifs for a bigger payment, a lump sum or a renewal rate you choose.</span></li>
+<li><code>/finance-ca:registered-room</code><span>RRSP, TFSA and FHSA room counted from your CRA figures, and RESP grant still available.</span></li>
+<li><code>/finance-ca:records-check</code><span>Missing months, statements that didn’t add up, and files still waiting, with what to download to fill each gap.</span></li>
 </ul>
 </div></section>
 
@@ -275,7 +279,7 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
 <li><div><h3>Ask your first question</h3><p>Claude asks permission before it uses each tool.</p></div><p class="say" style="color:#fff;margin:0;font-size:18px">Import my new statements and tell me where my money went last month.</p></li>
 </ol>
 <div class="alt">
-<div><h3>Using Claude Code instead</h3><p>Add the plugin from its marketplace. It brings the server and the seven skills. Needs Node.js 22.13 or later.</p><div class="code"><pre id="c3">/plugin install finance-ca --marketplace hammadullahkhan/finance-ca</pre><button type="button" data-c="c3">Copy</button></div></div>
+<div><h3>Using Claude Code instead</h3><p>Add the plugin from its marketplace. It brings the server and the eleven skills. Needs Node.js 22.13 or later.</p><div class="code"><pre id="c3">/plugin install finance-ca --marketplace hammadullahkhan/finance-ca</pre><button type="button" data-c="c3">Copy</button></div></div>
 <div><h3>Another MCP client</h3><p>Run the server from npm and point your client at it. Without --home, the default folders above are used.</p><div class="code"><pre id="c4">npx -y finance-ca</pre><button type="button" data-c="c4">Copy</button></div></div>
 </div>
 </div></section>

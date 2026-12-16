@@ -17,7 +17,7 @@ and a release-gating test enforces that.
 | Package | For | What it holds |
 |---|---|---|
 | [Claude Desktop extension](#as-an-extension-one-file-no-nodejs-needed) (`.mcpb`) | Claude Desktop | The MCP server and everything it needs, Node.js included, in one file |
-| [Claude Code plugin](#as-a-claude-code-plugin) | Claude Code | The MCP server plus 7 skills: ready-made workflows you run as slash commands (`/finance-ca:monthly-review`, `/finance-ca:tax-season`, …) |
+| [Claude Code plugin](#as-a-claude-code-plugin) | Claude Code | The MCP server plus 11 skills: ready-made workflows you run as slash commands (`/finance-ca:monthly-review`, `/finance-ca:tax-season`, …) |
 | [npm package](#install) | Any MCP client | The MCP server alone (`npx finance-ca`) |
 
 The server has 30 tools (listed under [Tools](#tools)). Every figure in an answer
@@ -189,6 +189,10 @@ slash commands, and Claude also picks them up when you ask in your own words:
 | `/finance-ca:net-worth` | Assets, debts and the total, month by month |
 | `/finance-ca:tax-season [year]` | Slips, possible deductions, registered room and RESP grants, a tax estimate |
 | `/finance-ca:fix-categories` | Files uncategorized merchants with rules |
+| `/finance-ca:getting-started` | First setup: the inbox, the first statements, then the facts no statement has (province, mortgage, CRA room, home value) |
+| `/finance-ca:mortgage-check [scenario]` | Balance, payoff date, interest left, renewal; what-ifs for a payment, an extra, a lump sum or a renewal rate you give |
+| `/finance-ca:registered-room [year]` | RRSP, TFSA and FHSA room from your CRA figures, and RESP grants left |
+| `/finance-ca:records-check [period]` | Missing months, statements that didn't add up, accounts not on file, files waiting |
 
 The workflows say which tools to call and in what order; the figures still come from the
 server, and it still makes no recommendations.

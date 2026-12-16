@@ -76,7 +76,15 @@ describe('plugin skills', () => {
 
   it('hold no dollar figure and never estimate contribution room (CLAUDE.md rules 6 and 7)', () => {
     for (const s of SKILLS) expect(skill(s), s).not.toMatch(/\$\s?\d/);
-    expect(skill('tax-season')).toMatch(/Never estimate contribution room/);
+    // Every skill that handles room says it, not only the tax one.
+    const room = SKILLS.filter((s) => /get_registered_room|cra_reported_room_cents/.test(skill(s)));
+    expect(room).toEqual(expect.arrayContaining(['tax-season', 'registered-room', 'getting-started']));
+    for (const s of room) expect(skill(s), s).toMatch(/never estimate contribution room/i);
+  });
+
+  it('report and never advise (CLAUDE.md rule 1); a renewal rate is the user’s, never predicted', () => {
+    for (const s of SKILLS) expect(skill(s), s).not.toMatch(/\byou should\b|\bwe recommend\b|\bI recommend\b/i);
+    expect(skill('mortgage-check')).toMatch(/Never predict a renewal rate/);
   });
 });
 
