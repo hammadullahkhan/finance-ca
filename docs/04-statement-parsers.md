@@ -136,6 +136,7 @@ contribution. "—" means not planned.
 | CIBC | 4.5 | post-v1 | 4.5 | post-v1 |
 | Tangerine | post-v1 (built 2026-12-10) | — | — | — |
 | Generic OFX/QFX | 4.4 (all account kinds) | — | — | — |
+| General PDF reader | — | built 2026-12-16 (§3.2) | — | built 2026-12-16 (§3.2) |
 
 Status (2026-12-10): all of the above through 4.5 are implemented, and Tangerine
 chequing CSV (`Transaction date,Transaction,Name,Memo,Amount`, signed amounts).
@@ -226,8 +227,34 @@ Three tiers, in order of preference:
 3. **OCR** (`tesseract.js`) — deferred to Phase 4. Only needed for scanned
    statements, which are rare for recent periods.
 
-Do not attempt generic "any PDF" parsing. Per-bank, per-format parsers with
-tight fixtures are more work up front and dramatically more reliable.
+Per-bank, per-format parsers with tight fixtures are preferred: they are more
+work up front and dramatically more reliable.
+
+**General reader (decision, user, 2026-12-16).** Older history at most banks
+exists only as monthly PDF statements, and a parser per bank waits on real
+samples. `src/ingest/parsers/generic-pdf.ts` (`general-chequing-pdf`,
+`general-credit-card-pdf`, `generic: true`) reads a PDF no dedicated parser
+knows, under rules that replace the old "no generic PDF parsing" rule:
+
+- It finds the statement period (a line naming it, "Mar 5 to Apr 4, 2026", or
+  the first line with two full dates in order), the opening and closing
+  balances by label, and every line that starts with a date and ends with
+  amounts; a line with amounts under a dated one is another row of that day.
+  Rows outside the period (a card: up to 31 days before it) are refused.
+- Signs: a printed running balance decides (the change must equal the amount);
+  otherwise the column under which the amount sits (withdrawals, deposits);
+  on a card, purchases print positive and credits with "-", "CR" or brackets.
+  Day/month and month/day dates are both tried and the period decides; a date
+  that fits twice is a failed row.
+- Card or bank account, and savings, are read from the lines above the first
+  row only: a bank account's rows name cards and other accounts.
+- **The gate:** `parse()` throws, so nothing is stored, unless an opening and
+  a closing balance printed on the statement bracket every row exactly. This
+  departs from §2 (store and flag) on purpose: a flagged guess at an unknown
+  layout is not worth keeping, and the reply gives the figures.
+- Detection confidence 0.65: below any bank parser that knows its file (0.9),
+  above the 0.6 that asks the user. Each stored batch carries the warning
+  `general_pdf_reader`.
 
 ## 4. Detection pipeline
 

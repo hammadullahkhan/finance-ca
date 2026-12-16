@@ -1,0 +1,15 @@
+# SYNTHETIC savings statement. Rendered to PDF by test/helpers/make-pdf.ts.
+# Edge: no column headings (the running balance gives each sign), day/month dates that only the period
+# can read, a negative in parentheses, and a second page that repeats the period and a balance forward.
+@50 Example Credit Union
+@50 Savings Account @300 Account ending in 9876
+@50 Statement period: 2026-02-01 to 2026-02-28
+@50 Opening balance @450 5,000.00
+@50 Closing balance @450 5,012.34
+@50 03/02/2026 @130 SERVICE CHARGE @370 (10.00) @450 4,990.00
+@50 14/02/2026 @130 TRANSFER FROM CHEQUING @370 500.00 @450 5,490.00
+---page---
+@50 Statement period: 2026-02-01 to 2026-02-28 (continued)
+@50 Balance forward @450 5,490.00
+@50 20/02/2026 @130 TRANSFER TO CHEQUING @370 500.00 @450 4,990.00
+@50 28/02/2026 @130 INTEREST PAID @370 22.34 @450 5,012.34

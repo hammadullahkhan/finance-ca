@@ -42,7 +42,7 @@ const manifest = {
   version: pkg.version,
   description: 'Ask about your own Canadian bank statements, bills, mortgage, RRSP, TFSA, FHSA and RESP. Runs on this computer only.',
   long_description:
-    'Reads the statements you download from your bank (CSV, OFX/QFX, TD card PDF) and answers questions about spending, bills, income, ' +
+    'Reads the statements you download from your bank (CSV, OFX/QFX, PDF) and answers questions about spending, bills, income, ' +
     'mortgage and registered accounts. It reports numbers and gives no advice.\n\n' +
     'The server makes no network requests: your files and its database stay in the folder you choose. What Claude reads from it to ' +
     'answer you goes to Claude, like the rest of the conversation.\n\n' +

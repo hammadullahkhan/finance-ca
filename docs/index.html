@@ -205,7 +205,7 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
 11/12/2026,TORONTO HYDR
 11/20/2026,PAYROLL SAMP
 11/21/2026,TD VISA PAYM</pre><span class="tag">CSV</span></div><h3>Spreadsheet export</h3><p>The “Download transactions” file for chequing, savings or a credit card.</p></div>
-<div><div class="doc pdf"><b>Statement of account</b><i style="width:55%"></i><i style="width:38%"></i><div style="height:14px"></div><div class="r"><i></i><i></i></div><div class="r"><i></i><i></i></div><div class="r"><i></i><i></i></div><div class="r"><i></i><i></i></div><div class="r"><i></i><i></i></div><span class="tag">PDF</span></div><h3>Card statement</h3><p>TD credit card statements, as downloaded. Scans and photos can’t be read.</p></div>
+<div><div class="doc pdf"><b>Statement of account</b><i style="width:55%"></i><i style="width:38%"></i><div style="height:14px"></div><div class="r"><i></i><i></i></div><div class="r"><i></i><i></i></div><div class="r"><i></i><i></i></div><div class="r"><i></i><i></i></div><div class="r"><i></i><i></i></div><span class="tag">PDF</span></div><h3>PDF statement</h3><p>Account and card statements from any bank, as downloaded. Kept only when every line adds up to the closing balance. Scans and photos can’t be read.</p></div>
 <div><div class="doc"><pre>&lt;STMTTRN&gt;
 &lt;TRNTYPE&gt;DEBIT
 &lt;DTPOSTED&gt;20261109
@@ -219,7 +219,8 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
 <tr><td>TD</td><td><span class="hl">Yes, checked</span></td><td><span class="hl">Yes, checked</span></td><td>Being checked</td></tr>
 <tr><td>RBC, Scotiabank, BMO, CIBC</td><td>Unverified</td><td>Unverified</td><td>No</td></tr>
 <tr><td>Tangerine</td><td>Unverified</td><td>No</td><td>No</td></tr>
-<tr><td>Any bank</td><td colspan="3">OFX or QFX download, for accounts, cards and lines of credit</td></tr></tbody></table></div>
+<tr><td>Any bank</td><td colspan="3">OFX or QFX download, for accounts, cards and lines of credit</td></tr>
+<tr><td>Any bank</td><td colspan="3">PDF statement of an account or card, read by a general reader and kept only when it adds up to the cent</td></tr></tbody></table></div>
 </div></section>
 
 <section class="band tint" id="out"><div class="in">
@@ -331,7 +332,7 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
 <tbody>
 <tr><td>Setup</td><td>None. Attach the file and ask.</td><td>Install the extension once, and save downloads in one folder.</td></tr>
 <tr><td>Where it works</td><td>Anywhere Claude runs, phone and web included.</td><td>Claude Desktop and Claude Code on your computer.</td></tr>
-<tr><td>Files it reads</td><td>Any, including scans and photos.</td><td>CSV, OFX and QFX, and TD card PDFs. No scans. Canadian dollars only.</td></tr>
+<tr><td>Files it reads</td><td>Any, including scans and photos.</td><td>CSV, OFX and QFX, and PDF statements. No scans. Canadian dollars only.</td></tr>
 <tr><td>The arithmetic</td><td>Claude adds the rows itself, and can slip on a long statement.</td><td>Added by the tools in whole cents. The same question gives the same figure.</td></tr>
 <tr><td>Checks</td><td>None. A missing month or a file added twice goes unnoticed.</td><td>Every statement must add up to its closing balance. Duplicates are caught, gaps are named.</td></tr>
 <tr><td>Memory</td><td>Each chat starts empty. A year of statements may not fit in one.</td><td>Years of history stay on your computer, ready in every chat.</td></tr>

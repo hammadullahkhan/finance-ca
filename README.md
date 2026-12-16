@@ -54,6 +54,7 @@ Personal-finance tooling is mostly built for the US. Canadians get weak support 
 | CIBC | unverified | unverified | — |
 | Tangerine | unverified (also read for savings exports, as chequing) | — | — |
 | Any bank | OFX / QFX download (chequing, savings, card, line of credit) | | |
+| Any bank | PDF statement of an account or card, by the general reader: kept only when it adds up to the cent | | |
 
 > **Provisional layouts.** TD's two CSV layouts were checked against real
 > downloads (December 2026): every row was read and every balance added up.
@@ -63,7 +64,19 @@ Personal-finance tooling is mostly built for the US. Canadians get weak support 
 > **altered** lines, or download OFX/QFX from your bank, which is a published
 > standard.
 
+**PDF statements from any bank.** A PDF no dedicated parser knows is read by a general reader: it finds the
+statement period, the opening and closing balances and the dated rows, and takes each sign from the column
+headings or the running balance. It keeps the statement only when the opening balance plus every row equals the
+closing balance, to the cent; otherwise nothing is stored and the reply says by how much it was off. Such a
+batch carries the warning `general_pdf_reader`. A layout it keeps refusing is worth a dedicated parser: open a
+statement format issue with a few altered lines.
+
 Scanned PDFs (images with no text layer) are not supported: there is no OCR.
+
+**Years of statements.** Put them all in the inbox, in folders if you like (`inbox/2023/`, up to 5 levels), and
+ask Claude to load them: `ingest_statement` with `all_pending` loads everything waiting and sums it up per account.
+*"Which months are missing?"* shows each account's years month by month, and names a card that carries on under a
+new number, so the old one can be marked closed.
 Canadian-dollar accounts only: a US-dollar account (OFX `CURDEF` USD, or an RBC
 export with its amounts in the USD$ column) is refused, since its amounts cannot
 be added to Canadian-dollar totals and the server looks up no exchange rates.

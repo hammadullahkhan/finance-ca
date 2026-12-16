@@ -163,6 +163,9 @@ First public version. Local only: no network access at runtime.
   stays connected, answers with the reason, and works once that is fixed, without a restart
 - A copy of the server still running after a newer one upgraded the database stops reading and writing it, and says so
 - Project page: links to other sites open in a new tab.
+- PDF statements from any bank: a general reader (`general-chequing-pdf`, `general-credit-card-pdf`) reads a PDF no dedicated parser knows and keeps it only when opening + every row = closing, to the cent; otherwise nothing is stored and the message gives the figures. Warning `general_pdf_reader`.
+- `ingest_statement` `all_pending`: every file waiting in the inbox in one call, answered with a summary (per account, the files needing a decision, the balance breaks left), a time budget and a cursor.
+- `get_coverage_gaps` `by_year` (`months_by_year`: twelve characters per account and year) and `possible_continuations` (an account that seems to carry on under a new id, such as a replaced card).
 - Disclaimer: provided as is, without warranty, used at your own risk, not advice, no liability; in the README (a notice at the top and a "Disclaimer" section in place of "Not financial advice"), the project page footer, the extension description and the plugin description.
 - Project page and README: "From your phone", using the plugin from the Claude phone app through Claude Code's Remote Control, with the server and files still on the computer.
 - Project page: "Why not just attach statements to a chat?", comparing that with the folder row by row (setup, formats, arithmetic, checks, memory, what goes to the cloud), and what the folder does not protect.

@@ -1,0 +1,19 @@
+# SYNTHETIC credit card statement in a common Canadian layout (not any one bank's). Rendered to PDF by test/helpers/make-pdf.ts.
+# Edge: the period runs from December into January, a purchase is dated before the period, credits are marked CR.
+@50 Example Bank Mastercard
+@50 Card number @200 5555 XXXX XXXX 4321
+@50 Statement period @200 Dec. 6, 2026 - Jan. 5, 2027
+@50 Previous balance @480 $512.30
+@50 Payments and credits @480 -$524.80
+@50 Purchases and charges @480 $242.65
+@50 New balance @480 $230.15
+@50 Minimum payment @480 $10.00
+@50 Payment due date @200 Jan. 26, 2027
+
+@50 Trans. @110 Post @170 Description @480 Amount ($)
+@50 date @110 date
+@50 Dec. 4 @110 Dec. 6 @170 SAMPLE BOOKSTORE @480 45.20
+@50 Dec. 10 @110 Dec. 11 @170 PAYMENT RECEIVED - THANK YOU @480 512.30 CR
+@50 Dec. 28 @110 Dec. 29 @170 EXAMPLE STREAMING SVC @480 16.99
+@50 Dec. 31 @110 Jan. 2 @170 FAKE HARDWARE STORE @480 180.46
+@50 Jan. 3 @110 Jan. 4 @170 SAMPLE BOOKSTORE REFUND @480 12.50 CR

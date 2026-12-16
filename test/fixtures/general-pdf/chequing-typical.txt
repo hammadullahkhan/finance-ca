@@ -1,0 +1,23 @@
+# SYNTHETIC bank account statement in a common Canadian layout (not any one bank's). Rendered to PDF by test/helpers/make-pdf.ts.
+# The date is printed once per day; withdrawals, deposits and a running balance each have a column.
+@50 Example Bank of Canada
+@50 Everyday Chequing Account @300 Account number: @400 XXXXX-XXX1234
+@50 Your account statement @300 From March 1, 2026 to March 31, 2026
+
+@50 Summary of your account
+@50 Opening balance on March 1, 2026 @490 $1,200.00
+@50 Total deposits @490 2,500.00
+@50 Total withdrawals @490 1,279.33
+@50 Closing balance on March 31, 2026 @490 $2,420.67
+
+@50 Date @100 Description @330 Withdrawals ($) @410 Deposits ($) @490 Balance ($)
+@50 Mar 1 @100 Opening balance @490 1,200.00
+@50 Mar 3 @100 FAKE GROCER #12 @330 85.40 @490 1,114.60
+@100 SAMPLE COFFEE CO @330 4.75 @490 1,109.85
+@50 Mar 13 @100 EXAMPLE EMPLOYER PAYROLL @410 2,500.00 @490 3,609.85
+@50 Mar 15 @100 EXAMPLE HYDRO UTILITY @330 120.18 @490 3,489.67
+@100 EXAMPLE PHONE CO @330 65.00 @490 3,424.67
+@50 Mar 20 @100 E-TRANSFER SENT @330 1,000.00 @490 2,424.67
+@50 Mar 31 @100 MONTHLY FEE @330 4.00 @490 2,420.67
+@50 Mar 31 @100 Closing balance @490 2,420.67
+@100 Totals @330 1,279.33 @410 2,500.00

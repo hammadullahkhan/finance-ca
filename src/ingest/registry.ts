@@ -1,5 +1,6 @@
 import type { Institution, StatementFormat } from '../types.js';
 import { BANK_CSV_PARSERS } from './parsers/banks.js';
+import { genericChequingPdf, genericCreditCardPdf } from './parsers/generic-pdf.js';
 import { ofx } from './parsers/ofx.js';
 import { tdChequingCsv } from './parsers/td-chequing-csv.js';
 import { tdCreditCardPdf } from './parsers/td-credit-card-pdf.js';
@@ -7,7 +8,7 @@ import { tdCreditCardCsv } from './parsers/td-credit-card-csv.js';
 import type { DetectionResult, ParserInput, StatementParser } from './types.js';
 
 /** Every parser, in no particular order. Doc 04 §3 lists which task adds each. */
-export const PARSERS: readonly StatementParser[] = [tdChequingCsv, tdCreditCardCsv, tdCreditCardPdf, ...BANK_CSV_PARSERS, ofx];
+export const PARSERS: readonly StatementParser[] = [tdChequingCsv, tdCreditCardCsv, tdCreditCardPdf, ...BANK_CSV_PARSERS, ofx, genericChequingPdf, genericCreditCardPdf];
 
 /** Statement formats that can hold each account kind; used to break detection ties. */
 export const FORMATS_FOR_KIND: Partial<Record<string, readonly StatementFormat[]>> = {

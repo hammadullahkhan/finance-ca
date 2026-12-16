@@ -184,6 +184,7 @@ describe('coverage', () => {
   it('get_coverage_gaps reports months with no statement', async () => {
     const h = await gappy();
     expect(await h.call('get_coverage_gaps')).toEqual({
+      possible_continuations: [],
       accounts_not_on_file: [],
       gaps: [{ account_id: 'a1', coverage: { from: '2026-01-15', to: '2026-05-14' }, missing_months: ['2026-03'], uncovered_days: [{ from: '2026-02-15', to: '2026-02-28' }, { from: '2026-04-01', to: '2026-04-14' }] }],
       balance_breaks: [],
