@@ -162,6 +162,7 @@ First public version. Local only: no network access at runtime.
 - When the server cannot open its data (a settings mistake, a drive that is not connected, a damaged database), it
   stays connected, answers with the reason, and works once that is fixed, without a restart
 - A copy of the server still running after a newer one upgraded the database stops reading and writing it, and says so
+- Project page: links to other sites open in a new tab.
 - Disclaimer: provided as is, without warranty, used at your own risk, not advice, no liability; in the README (a notice at the top and a "Disclaimer" section in place of "Not financial advice"), the project page footer, the extension description and the plugin description.
 - Project page and README: "From your phone", using the plugin from the Claude phone app through Claude Code's Remote Control, with the server and files still on the computer.
 - Project page: "Why not just attach statements to a chat?", comparing that with the folder row by row (setup, formats, arithmetic, checks, memory, what goes to the cloud), and what the folder does not protect.
