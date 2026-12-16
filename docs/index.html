@@ -132,15 +132,31 @@ td:first-child{font-weight:600}.hl{background:var(--mark);color:var(--pink);padd
 .dev p{color:var(--soft);max-width:62ch;margin-top:8px}.dev .links{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:14px;font-weight:600}
 .alt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:40px}
 .alt h3{font-size:18px}.alt p{color:var(--soft);font-size:16px;margin-block:6px 12px}
+.how{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:40px;counter-reset:step}
+.how>li{border-top:4px solid var(--red);padding-top:14px;counter-increment:step}
+.how>li::before{content:counter(step);font:700 14px "IBM Plex Mono",monospace;color:var(--red)}
+:root[data-theme=dark] .how>li{border-color:var(--bar)}:root[data-theme=dark] .how>li::before{color:var(--bar)}
+.how h3{font-size:18px;margin-top:4px}.how p{color:var(--soft);font-size:15px;margin-top:6px}
+.how pre{margin:10px 0 0;padding:10px 12px;border-radius:6px;background:#2a0a10;color:#fff;font:13px/1.5 "IBM Plex Mono",monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.why{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 32px;margin-top:44px}
+.why h3{font-size:17px}.why p{color:var(--soft);font-size:15px;margin-top:6px}
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:28px}
+.tools>div{border:1px solid var(--line);border-radius:8px;padding:20px 22px;background:var(--bg)}
+.tools h3{font-size:18px}.tools .sub{color:var(--soft);font-size:14px;margin-top:4px}
+.tools li{padding:9px 0;border-top:1px solid var(--line);font-size:15px;color:var(--soft)}.tools ul{margin-top:12px}
+.tools code{display:block;font:500 13.5px "IBM Plex Mono",monospace;color:var(--ink);overflow-wrap:anywhere}
+.tools .w{font:600 11px "Instrument Sans",sans-serif;letter-spacing:.04em;text-transform:uppercase;background:var(--mark);color:#2a0a10;border-radius:3px;padding:1px 6px;margin-left:6px;vertical-align:1px}
 footer{background:var(--red);color:#fff;font-size:15px}footer .in{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:16px 56px}footer b{font-size:19px}
 
 @media(max-width:900px){
 .hero,.banks,.qa,.steps>li,.limits,footer .in,.kit,.skills,.alt{grid-template-columns:minmax(0,1fr)}
+.how,.why,.tools{grid-template-columns:repeat(2,minmax(0,1fr))}
+nav{gap:4px 18px}nav a[href="#in"],nav a[href="#privacy"]{display:none}
 .files{grid-template-columns:repeat(2,minmax(0,1fr))}
 .sheet{width:94%}.map{grid-template-columns:minmax(0,1fr)}.arrow{width:64px;transform:rotate(90deg);margin:10px auto}
 .sum{grid-template-columns:minmax(0,1fr)}.sum>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.sum>span{display:none}.sum{gap:8px}}
 @media(max-width:600px){
-nav a:not(.go){display:none}.skills li{grid-template-columns:minmax(0,1fr);gap:2px}.dev{grid-template-columns:minmax(0,1fr)}.files,.more,.three,.home ol,.limits dl{grid-template-columns:minmax(0,1fr)}
+nav a:not(.go){display:none}.how,.why,.tools{grid-template-columns:minmax(0,1fr)}.skills li{grid-template-columns:minmax(0,1fr);gap:2px}.dev{grid-template-columns:minmax(0,1fr)}.files,.more,.three,.home ol,.limits dl{grid-template-columns:minmax(0,1fr)}
 .sheet{width:100%;padding-inline:16px}.chat{width:94%}.bars li{grid-template-columns:104px minmax(0,1fr) 84px;font-size:15px}
 table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.doc{height:214px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
@@ -150,7 +166,7 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
 
 <div class="bar" id="bar"><nav class="in" aria-label="Page sections">
 <b><a href="#top"><svg width="24" height="28" viewBox="0 0 24 28" aria-hidden="true"><path d="M0 0h17l7 7v21H0z" fill="#fff"/><path d="M17 0v7h7z" fill="#eab9be"/><path d="M4 13h16v5H4z" fill="#ffd83d"/><path d="M4 8h9v2H4zM4 21h12v2H4z" fill="#c4162a"/></svg>Canadian finance</a></b>
-<a href="#in">What goes in</a><a href="#out">What comes out</a><a href="#kit">Plugin and skills</a><a href="#privacy">Privacy</a><a href="#setup" class="go">Setup</a>
+<a href="#in">What goes in</a><a href="#out">What comes out</a><a href="#mcp">How it works</a><a href="#kit">Plugin and skills</a><a href="#privacy">Privacy</a><a href="#setup" class="go">Setup</a>
 </nav></div>
 
 <header class="top band" id="top">
@@ -224,7 +240,39 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
 <p class="note" style="margin-top:28px;font-size:16px">It reports numbers and never tells you what to do with them. Contribution room always starts from the figure CRA gives you.</p>
 </div></section>
 
-<section class="band" id="kit"><div class="in">
+<section class="band" id="mcp"><div class="in">
+<h2>How it works: Claude asks, the tools do the math</h2>
+<p class="lead">finance-ca is an <b>MCP server</b>. MCP, the Model Context Protocol, is an open standard that lets an AI app such as Claude use tools running on your own computer. Claude never opens your statements or your database. It can only call these tools by name, and each one hands back figures it has worked out itself.</p>
+<ol class="how">
+<li><h3>You ask</h3><p>In plain words, in the Claude app.</p><pre>How much did I spend on groceries in November?</pre></li>
+<li><h3>Claude picks a tool</h3><p>It reads the tool list and sends a request.</p><pre>get_spending_summary
+{ "from": "2026-11", "to": "2026-11",
+  "group_by": "category" }</pre></li>
+<li><h3>The server counts</h3><p>On your computer: it reads the database and adds the rows in whole cents, leaving out card payments and transfers.</p><pre>{ "category": "Groceries",
+  "txn_count": 3,
+  "total_cents": -37958 }</pre></li>
+<li><h3>Claude answers</h3><p>It puts the figures into words, or a chart if you ask. It does not change them.</p><pre>$379.58 across 3 shopping trips.</pre></li>
+</ol>
+<div class="why">
+<div><h3>Exact, not guessed</h3><p>Totals are added in whole cents by the tools, so the same question gives the same figure every time.</p></div>
+<div><h3>Only results leave</h3><p>Claude receives the answer to each call, never the file or the database.</p></div>
+<div><h3>You approve changes</h3><p>21 tools only read. The 9 marked below write something: to your database, or for an export, a file. Claude asks before using each one.</p></div>
+<div><h3>Numbers, not advice</h3><p>No tool recommends anything. Contribution room always starts from your CRA figure, never a guess.</p></div>
+</div>
+<h3 style="margin-top:56px;font-size:24px">The 30 tools</h3>
+<p class="note" style="margin-top:6px;font-size:16px">Grouped by what they’re for. You never call them yourself: Claude chooses them from your question, and the plugin’s skills chain several in order.</p>
+<div class="tools">
+<div><h3>Statements in</h3><p class="sub">Reading files, and checking nothing is missing.</p><ul><li><code>list_pending_statements</code>Files in the inbox not read yet, and the bank and format each looks like.</li><li><code>ingest_statement<span class="w">writes</span></code>Reads statements and stores their transactions. The same file twice is stored once.</li><li><code>get_ingest_report</code>Everything about one file: its period, balances, warnings and any line it could not read.</li><li><code>get_coverage_gaps</code>Months with no statement, balances that don’t chain, and accounts you pay that aren’t on file.</li><li><code>remove_stored_data<span class="w">writes</span></code>Takes out one statement, or a whole account, put in by mistake.</li></ul></div>
+<div><h3>Accounts and balances</h3><p class="sub">What you have, what you owe, and how it changed.</p><ul><li><code>list_accounts</code>Every account: type, last 4 digits, latest balance, and the dates its statements cover.</li><li><code>get_balance_history</code>One account’s balance over time, month by month.</li><li><code>get_net_worth</code>Assets, debts and the total today, or at each month end.</li><li><code>upsert_account_facts<span class="w">writes</span></code>Stores what no statement shows: mortgage terms, CRA room, a home value.</li></ul></div>
+<div><h3>Spending and cash flow</h3><p class="sub">Where the money went, added up exactly.</p><ul><li><code>get_spending_summary</code>Totals by month, quarter, year, category, shop or account.</li><li><code>get_cash_flow</code>Money in, money out and what was kept, per month or year.</li><li><code>query_transactions</code>The individual transactions behind a total, filtered and paged.</li><li><code>find_anomalies</code>Charges that are unusual against your own history, each with the reason.</li><li><code>export_transactions<span class="w">writes</span></code>Writes matching transactions to a spreadsheet file in your exports folder.</li></ul></div>
+<div><h3>Bills and recurring</h3><p class="sub">What comes out, and in, on a schedule.</p><ul><li><code>get_recurring_charges</code>Subscriptions and bills, or with one setting your pay and benefits: how often, how much, when next.</li><li><code>get_bills</code>Utilities, phone, insurance, rent or mortgage: latest and previous amounts, and when the next is due.</li></ul></div>
+<div><h3>Categories</h3><p class="sub">Filing each purchase where it belongs.</p><ul><li><code>list_categories</code>The category tree with how many transactions each holds.</li><li><code>get_uncategorized</code>Shops not recognized yet, biggest first.</li><li><code>set_category_rule<span class="w">writes</span></code>“Luna Pizzeria is a restaurant”, from now on and for the past.</li><li><code>remove_category_rule<span class="w">writes</span></code>Takes a rule back out.</li><li><code>recategorize<span class="w">writes</span></code>Re-files everything with the current rules, showing the changes first.</li></ul></div>
+<div><h3>Home and savings</h3><p class="sub">Mortgage math and registered accounts.</p><ul><li><code>get_mortgage_summary</code>Balance, next payment’s interest and principal, payoff date, interest left.</li><li><code>project_mortgage</code>What-ifs: a bigger payment, a lump sum, a renewal rate you choose.</li><li><code>get_registered_room</code>RRSP, TFSA or FHSA room, counted forward from the figure CRA gave you.</li><li><code>get_resp_status</code>RESP contributions and the grant left, per child.</li></ul></div>
+<div><h3>Income and tax</h3><p class="sub">A year’s income, and an estimate of its tax.</p><ul><li><code>get_income_and_tax_summary</code>Pay, tax, CPP and EI from your slips, beside the deposits in your statements.</li><li><code>record_income_slip<span class="w">writes</span></code>Stores a T4 or a pay stub’s year-to-date figures.</li><li><code>remove_income_slip<span class="w">writes</span></code>Takes a recorded slip back out.</li><li><code>estimate_tax</code>Federal and provincial tax from the year’s official rates, with the sources.</li><li><code>list_potential_deductions</code>Spending in categories that often match a deduction or credit, with its CRA line.</li></ul></div>
+</div>
+</div></section>
+
+<section class="band tint" id="kit"><div class="in">
 <h2>What you get: an MCP server, a plugin, and skills</h2>
 <p class="lead">One program does the reading and the arithmetic. It comes packaged for the Claude app you use, and the plugin adds ready-made workflows on top.</p>
 <div class="kit">
@@ -247,7 +295,7 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
 </ul>
 </div></section>
 
-<section class="band tint"><div class="in">
+<section class="band"><div class="in">
 <h2>Every statement has to add up</h2>
 <p class="lead">When a file shows balances, the tool adds up every transaction and compares the result with the bank’s closing balance. If they differ, totals from that file carry a warning.</p>
 <div class="sum num"><div><span class="note">Opening balance</span><b>$4,120.55</b></div><span>+</span><div><span class="note">Money in</span><b>$16,112.40</b></div><span>−</span><div><span class="note">Money out</span><b>$7,731.16</b></div><span>=</span><div><span class="note">Closing balance</span><b>$12,501.79</b></div></div>
