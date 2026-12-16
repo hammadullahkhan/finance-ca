@@ -29,16 +29,15 @@ export const ingestStatementTool = defineTool({
   name: 'ingest_statement',
   writes: true,
   description:
-    'Parses a statement file from the statements directory and stores its transactions; paths takes several, stored in ' +
-    'order, with one result each (status error: that file only could not be read). The same file twice is a no-op ' +
+    'Parses statement files and stores their transactions; paths: several, one result each (error: that file only). ' +
+    'The same file twice is a no-op ' +
     '(already_ingested). balance_reconciles says whether opening + transactions = closing; when it is false the totals are ' +
     'untrustworthy. Any other status than ok wrote nothing, and its message says what to pass next: needs_bank (bank and ' +
     'format), period_overlap (replace_batch_id to replace the stored batch if it is the same account, or a new account_id ' +
     'if it is another whose export carries no number), matches_other_account (allow_matching_account, only once the user ' +
     'confirms it is a different account), account_unclear (account_id). Those follow-ups are for one file: pass it as path. ' +
-    'all_pending: true loads every file waiting in the inbox (years of statements at once) and returns a summary instead: ' +
-    'per account the files and dates stored, the files that need a decision (with their status and message), and the balance ' +
-    'breaks left once all are in. When next_cursor is not null, call again with all_pending and that cursor.',
+    'all_pending: true loads every waiting file and returns a summary: dates stored per account, files that need a decision, ' +
+    'balance breaks left. While next_cursor is not null, call again with it as cursor.',
   inputSchema: {
     path: pathInput
       .optional()
@@ -52,8 +51,8 @@ export const ingestStatementTool = defineTool({
     all_pending: z
       .boolean()
       .default(false)
-      .describe('Instead of path or paths: every file waiting in the inbox, in folder and name order, with a summary.'),
-    cursor: pathInput.optional().describe('With all_pending: the next_cursor of the call before.'),
+      .describe('Instead of path or paths: every file waiting in the inbox.'),
+    cursor: pathInput.optional().describe('With all_pending: the last next_cursor.'),
     bank: z.enum(INSTITUTIONS).optional().describe('Institution, if auto-detection needs help.'),
     format: z.enum(STATEMENT_FORMATS).optional().describe('Statement format, if auto-detection needs help.'),
     account_id: idInput.optional().describe('Existing account to attach the transactions to. Created if new.'),

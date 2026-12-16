@@ -166,6 +166,8 @@ the same file is a no-op based on content hash.
 |---|---|---|---|
 | `path` | string | one of | Path within the configured statements directory. Paths outside it are rejected. |
 | `paths` | string[] | one of | Instead of `path`: 1–25 files, stored in order through the same steps. Returns `{ counts, results }`, one result per file with its `path`; a file that cannot be read (missing, outside the statements directory, too large) is `status: "error"` with a `message`, and the others still run. The fields below are for one file and are refused with `paths`. |
+| `all_pending` | boolean | one of | Default false. Instead of `path` or `paths`: every statement file waiting in the inbox (as `list_pending_statements` finds them), in folder and name order. Returns a summary, not one result per file: `files_done`, `files_left`, `next_cursor`, `counts` by status, `accounts` (per account: files stored, first and last date, transactions inserted), `statements_not_adding_up`, `uncategorized_count`, `needs_attention` (every file stored with a failed reconciliation or unread lines, and every file that stored nothing, with its status and message; the first 40, `needs_attention_total` counts all) and `balance_breaks` for the accounts touched, found once all files are in. It stops starting new files after about 40 seconds; while `next_cursor` is not null, call again with it. The one-file fields below are refused with it. |
+| `cursor` | string | no | With `all_pending` only: the `next_cursor` of the call before. Files at or before it in walk order are skipped. |
 | `bank` | enum | no | `TD`\|`RBC`\|`BMO`\|`Scotiabank`\|`CIBC`\|`Tangerine`\|`Other`. Auto-detected if omitted. |
 | `format` | enum | no | `chequing_csv`\|`chequing_pdf`\|`credit_card_csv`\|`credit_card_pdf`\|`ofx`. Auto-detected if omitted. |
 | `account_id` | string | no | Links to an existing account; created if new. |
@@ -176,7 +178,7 @@ the same file is a no-op based on content hash.
 `period_overlap` (nothing written; see below) | `matches_other_account`
 (nothing written; see below) | `account_unclear` (nothing written; see below) |
 `needs_bank` (detection confidence < 0.6; nothing written, call again with
-`bank` and `format`). With `paths`, also `error`.
+`bank` and `format`). With `paths` or `all_pending`, also `error`.
 
 **Period overlap.** The rules differ by whether the file states its own period:
 
