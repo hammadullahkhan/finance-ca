@@ -7,6 +7,8 @@ import { sha256 } from '../../ingest/natural-key.js';
 import { PathError } from '../../ingest/paths.js';
 import { rankParsers } from '../../ingest/registry.js';
 import { MAX_STATEMENT_BYTES } from '../../ingest/types.js';
+import { findBalanceBreaks } from '../../analysis/balance-breaks.js';
+import type { AppContext } from '../context.js';
 import { findBatchBySha, getBatch } from '../../store/repositories/batches.js';
 import { INSTITUTIONS, STATEMENT_FORMATS } from '../../types.js';
 import { defineTool, ToolError } from '../tool.js';
@@ -18,6 +20,10 @@ const pathInput = z.string().min(1).max(4096); // not-a-figure: path length
 
 /** Files per ingest_statement call: PDFs take a moment each, and a client gives a call about a minute. */
 const MAX_FILES_PER_CALL = 25;
+/** all_pending stops starting new files after this long and says where to go on from. */
+const ALL_PENDING_BUDGET_MS = 40_000; // not-a-figure: milliseconds
+/** Files that need a decision, listed in an all_pending summary; the rest are counted. */
+const MAX_ATTENTION_LISTED = 40; // not-a-figure: files listed per call
 
 export const ingestStatementTool = defineTool({
   name: 'ingest_statement',
@@ -29,7 +35,10 @@ export const ingestStatementTool = defineTool({
     'untrustworthy. Any other status than ok wrote nothing, and its message says what to pass next: needs_bank (bank and ' +
     'format), period_overlap (replace_batch_id to replace the stored batch if it is the same account, or a new account_id ' +
     'if it is another whose export carries no number), matches_other_account (allow_matching_account, only once the user ' +
-    'confirms it is a different account), account_unclear (account_id). Those follow-ups are for one file: pass it as path.',
+    'confirms it is a different account), account_unclear (account_id). Those follow-ups are for one file: pass it as path. ' +
+    'all_pending: true loads every file waiting in the inbox (years of statements at once) and returns a summary instead: ' +
+    'per account the files and dates stored, the files that need a decision (with their status and message), and the balance ' +
+    'breaks left once all are in. When next_cursor is not null, call again with all_pending and that cursor.',
   inputSchema: {
     path: pathInput
       .optional()
@@ -40,6 +49,11 @@ export const ingestStatementTool = defineTool({
       .max(MAX_FILES_PER_CALL)
       .optional()
       .describe(`Instead of path: up to ${MAX_FILES_PER_CALL} files. The one-file follow-ups below are refused with it.`),
+    all_pending: z
+      .boolean()
+      .default(false)
+      .describe('Instead of path or paths: every file waiting in the inbox, in folder and name order, with a summary.'),
+    cursor: pathInput.optional().describe('With all_pending: the next_cursor of the call before.'),
     bank: z.enum(INSTITUTIONS).optional().describe('Institution, if auto-detection needs help.'),
     format: z.enum(STATEMENT_FORMATS).optional().describe('Statement format, if auto-detection needs help.'),
     account_id: idInput.optional().describe('Existing account to attach the transactions to. Created if new.'),
@@ -50,6 +64,16 @@ export const ingestStatementTool = defineTool({
       .describe('After a "matches_other_account" result, when the user confirms the file is a different account: store it anyway.'),
   },
   handler: async (ctx, args) => {
+    if (args.cursor !== undefined && !args.all_pending) throw new ToolError('cursor goes with all_pending: true');
+    if (args.all_pending) {
+      if (args.path !== undefined || args.paths !== undefined) throw new ToolError('pass all_pending, path or paths, not two of them');
+      const forOne = [
+        ...(['bank', 'format', 'account_id', 'replace_batch_id'] as const).filter((k) => args[k] !== undefined),
+        ...(args.allow_matching_account ? ['allow_matching_account'] : []),
+      ];
+      if (forOne.length > 0) throw new ToolError(`${forOne.join(', ')} apply to one file: pass that file as path`);
+      return ingestAllPending(ctx, args.cursor);
+    }
     if (args.path !== undefined && args.paths !== undefined) throw new ToolError('pass path (one file) or paths (several), not both');
     if (args.path === undefined) {
       if (args.paths === undefined) throw new ToolError('pass path (one file) or paths (several)');
@@ -88,6 +112,100 @@ export const ingestStatementTool = defineTool({
     }
   },
 });
+
+interface AccountLoaded {
+  account_id: string;
+  files: number;
+  from: string | null;
+  to: string | null;
+  transactions_inserted: number;
+}
+
+/**
+ * Every file waiting in the inbox, in walk order, until ALL_PENDING_BUDGET_MS has passed. Returns a summary rather than
+ * one result per file: years of statements are hundreds of files, and only the ones that need a decision are worth
+ * reading. Balance breaks are found once all are in, so a gap that a later file in the same run closes is not reported.
+ */
+async function ingestAllPending(ctx: AppContext, cursor: string | undefined): Promise<Record<string, unknown>> {
+  const started = performance.now();
+  const waiting = pendingFiles(ctx).filter((p) => cursor === undefined || p.path > cursor);
+  const counts: Record<string, number> = {};
+  const accounts = new Map<string, AccountLoaded>();
+  const attention: Record<string, unknown>[] = [];
+  let unreconciled = 0;
+  let uncategorized = 0;
+  let done = 0;
+  let nextCursor: string | null = null;
+  const count = (status: string): void => {
+    counts[status] = (counts[status] ?? 0) + 1;
+  };
+  for (const file of waiting) {
+    if (done > 0 && performance.now() - started > ALL_PENDING_BUDGET_MS) {
+      nextCursor = waiting[done - 1]?.path ?? null;
+      break;
+    }
+    done++;
+    if (file.problem !== null) {
+      count('error');
+      attention.push({ path: file.path, status: 'error', message: file.problem });
+      continue;
+    }
+    let r: Awaited<ReturnType<typeof ingestStatement>>;
+    try {
+      r = await ingestStatement(ctx, { path: file.path, allowMatchingAccount: false });
+    } catch (err) {
+      if (!(err instanceof PathError || err instanceof IngestError)) throw err;
+      count('error');
+      attention.push({ path: file.path, status: 'error', message: err.message });
+      continue;
+    }
+    count(r.status);
+    if (r.status === 'already_ingested') continue;
+    if (r.status !== 'ok') {
+      const { status, ...rest } = r;
+      attention.push({ path: file.path, status, ...rest });
+      continue;
+    }
+    const a = accounts.get(r.account_id) ?? { account_id: r.account_id, files: 0, from: null, to: null, transactions_inserted: 0 };
+    a.files++;
+    a.transactions_inserted += r.transactions_inserted;
+    if (r.period) {
+      if (a.from === null || r.period.from < a.from) a.from = r.period.from;
+      if (a.to === null || r.period.to > a.to) a.to = r.period.to;
+    }
+    accounts.set(r.account_id, a);
+    uncategorized += r.uncategorized_count;
+    if (r.balance_reconciles === false || r.transactions_failed > 0) {
+      if (r.balance_reconciles === false) unreconciled++;
+      attention.push({
+        path: file.path,
+        status: 'ok',
+        batch_id: r.batch_id,
+        account_id: r.account_id,
+        balance_reconciles: r.balance_reconciles,
+        transactions_failed: r.transactions_failed,
+        message:
+          r.balance_reconciles === false
+            ? 'Stored, but opening + transactions does not equal closing: totals that use it carry a coverage_warning. get_ingest_report shows why.'
+            : 'Stored, but some lines could not be read: get_ingest_report shows them.',
+      });
+    }
+  }
+  const touched = [...accounts.keys()];
+  const breaks = touched.length === 0 ? [] : findBalanceBreaks(ctx.db, { accountIds: touched });
+  return {
+    files_done: done,
+    files_left: waiting.length - done,
+    next_cursor: nextCursor,
+    counts,
+    accounts: [...accounts.values()].sort((x, y) => (x.account_id < y.account_id ? -1 : 1)),
+    statements_not_adding_up: unreconciled,
+    uncategorized_count: uncategorized,
+    needs_attention: attention.slice(0, MAX_ATTENTION_LISTED),
+    needs_attention_total: attention.length,
+    balance_breaks: breaks.map((b) => ({ account_id: b.account_id, between: b.between, difference_cents: b.difference_cents, earlier_batch_id: b.earlier_batch_id, later_batch_id: b.later_batch_id })),
+  };
+}
 
 export const getIngestReportTool = defineTool({
   name: 'get_ingest_report',
@@ -158,6 +276,52 @@ function walk(dir: string, depth = 0, out: string[] = []): string[] {
   return out;
 }
 
+interface PendingFile {
+  path: string;
+  full: string;
+  size: number | null;
+  /** Why the file cannot be read as it is: too large, or locked or gone. */
+  problem: string | null;
+  tooLarge: boolean;
+  bytes: Buffer | null;
+}
+
+/** Statement files in the inbox not stored yet (compared by content), in walk order; also how many were stored and the other files. */
+function inboxFiles(ctx: AppContext): { pending: PendingFile[]; already: number; others: string[]; walked: number } {
+  const inbox = ctx.config.inboxDir;
+  const walked = existsSync(inbox) && statSync(inbox).isDirectory() ? walk(inbox) : [];
+  const others = walked.filter((f) => !STATEMENT_FILE.test(f));
+  let already = 0;
+  const pending = walked.filter((f) => STATEMENT_FILE.test(f)).flatMap((full): PendingFile[] => {
+    const path = relative(ctx.config.filesDir, full).split(sep).join('/');
+    // One file locked by another program, or removed meanwhile, must not hide the others.
+    const unreadable: PendingFile[] = [{ path, full, size: null, problem: 'the file could not be opened (open in another program, or removed)', tooLarge: false, bytes: null }];
+    let size: number;
+    try {
+      size = statSync(full).size;
+    } catch {
+      return unreadable;
+    }
+    if (size > MAX_STATEMENT_BYTES) {
+      return [{ path, full, size, problem: `the file is ${size} bytes; files over ${MAX_STATEMENT_BYTES} bytes are not read`, tooLarge: true, bytes: null }];
+    }
+    let bytes: Buffer;
+    try {
+      bytes = readFileSync(full);
+    } catch {
+      return unreadable;
+    }
+    if (findBatchBySha(ctx.db, sha256(bytes))) {
+      already++;
+      return [];
+    }
+    return [{ path, full, size, problem: null, tooLarge: false, bytes }];
+  });
+  return { pending, already, others, walked: walked.length };
+}
+
+const pendingFiles = (ctx: AppContext): PendingFile[] => inboxFiles(ctx).pending;
+
 export const listPendingStatementsTool = defineTool({
   name: 'list_pending_statements',
   description:
@@ -170,44 +334,20 @@ export const listPendingStatementsTool = defineTool({
   },
   handler: (ctx, a) => {
     const problem = inboxProblem(ctx.config.filesDir, ctx.config.inboxDir, ctx.config.statementsDir);
-    const walked = existsSync(ctx.config.inboxDir) && statSync(ctx.config.inboxDir).isDirectory() ? walk(ctx.config.inboxDir) : [];
-    const files = walked.filter((f) => STATEMENT_FILE.test(f));
-    const others = walked.filter((f) => !STATEMENT_FILE.test(f));
-    let already = 0;
-    const pending = files.flatMap((full): Record<string, unknown>[] => {
-      const path = relative(ctx.config.filesDir, full).split(sep).join('/');
-      // One file locked by another program, or removed meanwhile, must not hide the others.
-      const unreadable = [{ path, detected_bank: null, detected_type: null, detection_confidence: 0, size_bytes: null, too_large: false, unreadable: true }];
-      let size: number;
-      try {
-        size = statSync(full).size;
-      } catch {
-        return unreadable;
+    const { pending: files, already, others, walked } = inboxFiles(ctx);
+    const pending = files.map((p): Record<string, unknown> => {
+      if (p.bytes === null) {
+        return { path: p.path, detected_bank: null, detected_type: null, detection_confidence: 0, size_bytes: p.size, too_large: p.tooLarge, ...(p.tooLarge ? {} : { unreadable: true }) };
       }
-      if (size > MAX_STATEMENT_BYTES) {
-        return [{ path, detected_bank: null, detected_type: null, detection_confidence: 0, size_bytes: size, too_large: true }];
-      }
-      let bytes: Buffer;
-      try {
-        bytes = readFileSync(full);
-      } catch {
-        return unreadable;
-      }
-      if (findBatchBySha(ctx.db, sha256(bytes))) {
-        already++;
-        return [];
-      }
-      const top = rankParsers({ bytes, filename: full.split(sep).pop() ?? full })[0];
-      return [
-        {
-          path,
-          detected_bank: top?.parser.institution ?? null,
-          detected_type: top?.parser.format ?? null,
-          detection_confidence: top?.detection.confidence ?? 0,
-          size_bytes: size,
-          too_large: false,
-        },
-      ];
+      const top = rankParsers({ bytes: p.bytes, filename: p.full.split(sep).pop() ?? p.full })[0];
+      return {
+        path: p.path,
+        detected_bank: top?.parser.institution ?? null,
+        detected_type: top?.parser.format ?? null,
+        detection_confidence: top?.detection.confidence ?? 0,
+        size_bytes: p.size,
+        too_large: false,
+      };
     });
     return {
       inbox_folder: showPath(ctx.config.inboxDir),
@@ -221,7 +361,7 @@ export const listPendingStatementsTool = defineTool({
       other_files_count: others.length,
       // The walk stops after MAX_FILES files (an inbox pointed at a large folder by mistake). Folders nested deeper
       // than MAX_DEPTH are not walked; real inboxes are one or two levels.
-      walk_stopped_early: walked.length >= MAX_FILES,
+      walk_stopped_early: walked >= MAX_FILES,
     };
   },
 });
