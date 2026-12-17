@@ -395,9 +395,10 @@ Changes are listed in [CHANGELOG.md](./CHANGELOG.md).
 
 ## Contributing
 
-finance-ca is open source, and contributions from anyone are welcome: adding a bank, checking an unverified one
-against your own downloads (with altered lines), reporting a layout it misreads, or fixing a bug.
-New banks and layout fixes are the most useful contributions. See
+finance-ca is open source and open to contributors. It is a practical project to learn from: parsing messy
+bank files, money kept in whole cents that must balance exactly, an MCP server, and a test behind every rule.
+Writing a parser for a bank, or checking an unverified one against your own (altered) downloads, is a good
+place to start. See
 [CONTRIBUTING.md](./CONTRIBUTING.md) and the
 [parser guide](./docs/parser-guide.md). Never put real financial data in an
 issue, a fixture or a commit. Security problems: see [SECURITY.md](./SECURITY.md).
