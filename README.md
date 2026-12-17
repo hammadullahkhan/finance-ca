@@ -398,7 +398,7 @@ Changes are listed in [CHANGELOG.md](./CHANGELOG.md).
 finance-ca is open source and open to contributors. It is a practical project to learn from: parsing messy
 bank files, money kept in whole cents that must balance exactly, an MCP server, and a test behind every rule.
 Writing a parser for a bank, or checking an unverified one against your own (altered) downloads, is a good
-place to start. See
+place to start. Everyone who contributes is listed in [CONTRIBUTORS.md](./CONTRIBUTORS.md). See
 [CONTRIBUTING.md](./CONTRIBUTING.md) and the
 [parser guide](./docs/parser-guide.md). Never put real financial data in an
 issue, a fixture or a commit. Security problems: see [SECURITY.md](./SECURITY.md).
@@ -406,7 +406,7 @@ issue, a fixture or a commit. Security problems: see [SECURITY.md](./SECURITY.md
 ## Developer
 
 finance-ca is built and maintained by Hammad Khan
-([@hammadullahkhan](https://github.com/hammadullahkhan)) as an independent,
+([GitHub](https://github.com/hammadullahkhan), [LinkedIn](https://www.linkedin.com/in/hammadullahkhan/)) as an independent,
 open-source project. Bugs, questions and statement formats:
 [open an issue](https://github.com/hammadullahkhan/finance-ca/issues). Never attach a
 real statement; change the amounts and names first.

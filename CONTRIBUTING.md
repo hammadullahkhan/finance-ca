@@ -3,6 +3,11 @@
 Thanks for helping. The most useful contributions are **new bank formats and
 fixes to existing layouts**: see the [parser guide](./docs/parser-guide.md).
 
+## Get credited
+
+In your first pull request, add yourself to [CONTRIBUTORS.md](./CONTRIBUTORS.md) and to the Contributors
+list on the project page (`docs/index.html`). A test checks that the two match.
+
 ## The one rule that matters most
 
 **Never commit, paste or attach real financial data**, not even part of a
