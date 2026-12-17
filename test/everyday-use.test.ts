@@ -120,13 +120,13 @@ describe('an update the running server has not loaded', () => {
 });
 
 describe('files in the inbox that are not statements', () => {
-  it('are named, up to a limit, so a screenshot put there is not silently ignored', async () => {
+  it('are named, up to a limit, so a document put there is not silently ignored', async () => {
     const h = await createHarness();
-    for (let i = 10; i < 35; i++) h.putStatement(`inbox/shot-${String(i)}.png`, 'x');
+    for (let i = 10; i < 35; i++) h.putStatement(`inbox/shot-${String(i)}.docx`, 'x');
     const r = (await h.call('list_pending_statements')) as { other_files: string[]; other_files_count: number; pending: unknown[] };
     expect(r).toMatchObject({ pending: [], other_files_count: 25 });
     expect(r.other_files).toHaveLength(20);
-    expect(r.other_files[0]).toBe('inbox/shot-10.png');
+    expect(r.other_files[0]).toBe('inbox/shot-10.docx');
   });
 });
 

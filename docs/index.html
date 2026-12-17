@@ -205,7 +205,7 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
 11/12/2026,TORONTO HYDR
 11/20/2026,PAYROLL SAMP
 11/21/2026,TD VISA PAYM</pre><span class="tag">CSV</span></div><h3>Spreadsheet export</h3><p>The “Download transactions” file for chequing, savings or a credit card.</p></div>
-<div><div class="doc pdf"><b>Statement of account</b><i style="width:55%"></i><i style="width:38%"></i><div style="height:14px"></div><div class="r"><i></i><i></i></div><div class="r"><i></i><i></i></div><div class="r"><i></i><i></i></div><div class="r"><i></i><i></i></div><div class="r"><i></i><i></i></div><span class="tag">PDF</span></div><h3>PDF statement</h3><p>Account and card statements from any bank, as downloaded. Kept only when every line adds up to the closing balance. Scans and photos can’t be read.</p></div>
+<div><div class="doc pdf"><b>Statement of account</b><i style="width:55%"></i><i style="width:38%"></i><div style="height:14px"></div><div class="r"><i></i><i></i></div><div class="r"><i></i><i></i></div><div class="r"><i></i><i></i></div><div class="r"><i></i><i></i></div><div class="r"><i></i><i></i></div><span class="tag">PDF</span></div><h3>PDF statement</h3><p>Account and card statements from any bank, as downloaded. Kept only when every line adds up to the closing balance. A scan or a phone photo of a statement works too: Claude reads it, and the tool checks it the same way.</p></div>
 <div><div class="doc"><pre>&lt;STMTTRN&gt;
 &lt;TRNTYPE&gt;DEBIT
 &lt;DTPOSTED&gt;20261109
@@ -220,7 +220,8 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
 <tr><td>RBC, Scotiabank, BMO, CIBC</td><td>Unverified</td><td>Unverified</td><td>No</td></tr>
 <tr><td>Tangerine</td><td>Unverified</td><td>No</td><td>No</td></tr>
 <tr><td>Any bank</td><td colspan="3">OFX or QFX download, for accounts, cards and lines of credit</td></tr>
-<tr><td>Any bank</td><td colspan="3">PDF statement of an account or card, read by a general reader and kept only when it adds up to the cent</td></tr></tbody></table></div>
+<tr><td>Any bank</td><td colspan="3">PDF statement of an account or card, read by a general reader and kept only when it adds up to the cent</td></tr>
+<tr><td>Any bank</td><td colspan="3">Photo, screenshot or scanned statement: Claude reads the picture, and the tool keeps it only when it adds up to the cent</td></tr></tbody></table></div>
 </div></section>
 
 <section class="band tint" id="out"><div class="in">
@@ -318,7 +319,7 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
 <p class="lead">The tool makes no internet connections of its own. Claude does, so it’s worth knowing what it sees.</p>
 <div class="map"><div class="home"><h3>Your computer</h3><ol><li><b>Your statements</b>Read from one inbox folder, in Documents unless you choose another. Nowhere else.</li><li><b>The tool</b>Reads, sorts and adds up. No account, no tracking.</li><li><b>Your database</b>One file, in a local folder OneDrive and Dropbox don’t sync. Account numbers cut to the last 4 digits.</li></ol></div>
 <svg class="arrow" viewBox="0 0 72 40" aria-hidden="true"><path d="M6 20h54M46 6l15 14-15 14" fill="none" stroke="#fff" stroke-width="4"/></svg>
-<div class="away"><b>Claude, online</b>Gets your question and the results needed to answer it, such as amounts, dates and shop names. It also gets anything you type or attach to the chat.</div></div>
+<div class="away"><b>Claude, online</b>Gets your question and the results needed to answer it, such as amounts, dates and shop names. It also gets anything you type or attach to the chat, and the whole picture of any photographed or scanned statement it reads, so cover anything on the page you’d rather it didn’t see.</div></div>
 <div class="three"><div><h3>Hide shop names</h3><p>One setting hides every shop name in results, if you’d rather Claude saw only categories and amounts.</p></div>
 <div><h3>Protect the file</h3><p>The database isn’t encrypted. Turn on disk encryption (BitLocker or FileVault), as you would for any bank records.</p></div>
 <div><h3>Delete any time</h3><p>Delete the finance-ca folders (statements in Documents, the database in your user folder) and the tool’s copy is gone. Past chats stay in your Claude account until you delete them.</p></div></div>
@@ -375,6 +376,14 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
 <div><dt>Read US-dollar accounts</dt><dd>Canadian dollars only. Other currencies are refused, not converted.</dd></div>
 <div><dt>Track investments</dt><dd>It doesn’t read brokerage statements or prices. You can give it an account’s balance for your net worth.</dd></div>
 <div><dt>Replace an advisor or your tax return</dt><dd>Tax results are estimates from the figures you give. It gives no financial or tax advice.</dd></div></dl>
+</div></section>
+<section class="band tint" id="contribute"><div class="in">
+<h2>Open source: help add your bank</h2>
+<p class="lead">finance-ca is free and open source under the MIT licence. Anyone can add a bank, check one against their own downloads, or fix what reads wrong.</p>
+<div class="three"><div><h3>Add or check a bank</h3><p>Most banks here were written without a real file to compare. If yours is one of them, or isn’t listed, the parser guide shows how to add or check it, with made-up amounts.</p></div>
+<div><h3>Report a layout it misreads</h3><p>Open a statement format issue with a few lines from your file, every amount and name changed first. That is often enough to fix it.</p></div>
+<div><h3>Improve the rest</h3><p>Fixes, tests and documentation are welcome. Every change passes the same checks: statements add up to the cent, and nothing leaves your computer.</p></div></div>
+<p class="links" style="margin-top:32px"><a href="https://github.com/hammadullahkhan/finance-ca/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">How to contribute</a><a href="https://github.com/hammadullahkhan/finance-ca/blob/main/docs/parser-guide.md" target="_blank" rel="noopener">Parser guide</a><a href="https://github.com/hammadullahkhan/finance-ca/issues" target="_blank" rel="noopener">Open issues</a></p>
 </div></section>
 <section class="band" id="developer"><div class="in dev">
 <div class="av" aria-hidden="true">HK</div>

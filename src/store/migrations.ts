@@ -405,4 +405,14 @@ ALTER TABLE recurring_charges_v11 RENAME TO recurring_charges;
     description: 'income_slips.person: whose slip it is. Two people with one employer had one record, the second replacing the first',
     sql: `ALTER TABLE income_slips ADD COLUMN person TEXT;`,
   },
+  {
+    version: 13,
+    description: 'batch_pages: further files one statement was read from (pages photographed apart), so each counts as stored',
+    sql: `
+CREATE TABLE batch_pages (
+  sha256    TEXT PRIMARY KEY,
+  batch_id  TEXT NOT NULL REFERENCES ingest_batches(batch_id)
+) STRICT;
+`,
+  },
 ];

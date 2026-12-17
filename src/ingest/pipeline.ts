@@ -12,7 +12,7 @@ import { recategorizeAll } from '../categorize/recategorize.js';
 import { detectTransfers, type TransferReport } from '../categorize/transfers.js';
 import type { AppContext } from '../server/context.js';
 import { ensureAccount, getAccount, listAccounts, makeAccountId, type AccountRow } from '../store/repositories/accounts.js';
-import { DEDUPLICATED, deleteBatch, findBatchBySha, findOverlappingBatches, getBatch, insertBatch, insertSharedRow, updateBatchCounts, type BatchRow } from '../store/repositories/batches.js';
+import { DEDUPLICATED, deleteBatch, findBatchBySha, findOverlappingBatches, getBatch, insertBatch, insertBatchPage, insertSharedRow, updateBatchCounts, type BatchRow } from '../store/repositories/batches.js';
 import { upsertStatementBalance } from '../store/repositories/balances.js';
 import { insertTransaction, naturalKeysInRange } from '../store/repositories/transactions.js';
 import { sumCents } from '../money.js';
@@ -31,6 +31,7 @@ import { extractPdfLayout, isPdf } from './pdf/layout.js';
 import { MAX_STATEMENT_BYTES, type ParseResult, type ParserInput, type ParserWarning, type StatementParser } from './types.js';
 import { findMatchingAccount, MATCH_WINDOW_DAYS, type AccountMatch } from './cross-account.js';
 import { findBalanceBreaks } from '../analysis/balance-breaks.js';
+import { PICTURE_FILE, transcriptionParser, type Transcription } from './transcription.js';
 
 export interface IngestRequest {
   path: string;
@@ -153,7 +154,10 @@ function accountsOfNumber(db: DB, hint: ParseResult['accountHint']): AccountRow[
 
 /** What to do with a file no parser reads. The file's own kind is the only thing known about it. */
 function unrecognisedHint(path: string): string {
-  if (/\.(png|jpe?g|gif|webp|heic|bmp|tiff?|docx?|xlsx?)$/i.test(path)) {
+  if (PICTURE_FILE.test(path)) {
+    return 'A picture: the server has no OCR. Read the statement in it and pass its figures to ingest_statement as transcription, with this file in pages; a pay stub or balance in a picture is stored with record_income_slip or upsert_account_facts.';
+  }
+  if (/\.(docx?|xlsx?)$/i.test(path)) {
     return 'This is not a bank export. Figures in a picture or document (a pay stub, a balance) are stored once they are in the conversation: record_income_slip for pay, upsert_account_facts for an account.';
   }
   return 'For another bank, its OFX, QFX or QBO download works; a pay stub or T4 is stored with record_income_slip.';
@@ -180,21 +184,7 @@ export async function ingestStatement(
     );
   }
   const hash = sha256(bytes);
-
-  // 1. Idempotency: the same bytes were ingested before.
-  const alreadyIngested = (): IngestResult | null => {
-    const existing = findBatchBySha(ctx.db, hash);
-    return existing
-      ? {
-          status: 'already_ingested',
-          batch_id: existing.batch_id,
-          account_id: existing.account_id,
-          source_path: existing.source_path,
-          ingested_at: existing.ingested_at,
-        }
-      : null;
-  };
-  const before = alreadyIngested();
+  const before = alreadyIngested(ctx.db, [hash]);
   if (before) return before;
 
   // 2. Pick a parser; below the confidence bar, ask rather than guess.
@@ -215,10 +205,110 @@ export async function ingestStatement(
     if (input.pdf.lines.length === 0) {
       throw new IngestError(
         `${basename(abs)} has no text layer (a scanned image?), and OCR is not supported; nothing was stored. Download the ` +
-          'statement from online banking as a PDF (those carry text), or as CSV or OFX.',
+          'statement from online banking as a PDF (those carry text), or as CSV or OFX, or read the pages and pass their ' +
+          'figures as transcription.',
       );
     }
   }
+  return storeStatement(ctx, { hashes: [hash], display, input }, req, enricher, parsers);
+}
+
+/** 1. Idempotency: any of these contents was ingested before. */
+function alreadyIngested(db: DB, hashes: readonly string[]): IngestResult | null {
+  for (const h of hashes) {
+    const existing = findBatchBySha(db, h);
+    if (existing) {
+      return {
+        status: 'already_ingested',
+        batch_id: existing.batch_id,
+        account_id: existing.account_id,
+        source_path: existing.source_path,
+        ingested_at: existing.ingested_at,
+      };
+    }
+  }
+  return null;
+}
+
+export interface TranscriptionRequest {
+  transcription: Transcription;
+  /** The pictures it was read from, in the statements directory; none when they were shown in the conversation. */
+  files: readonly string[];
+  accountId?: string | undefined;
+  replaceBatchId?: string | undefined;
+  allowMatchingAccount?: boolean | undefined;
+}
+
+/** Most picture files one statement is read from: a page each. */
+export const MAX_TRANSCRIPTION_FILES = 20; // not-a-figure: file count
+
+/**
+ * Stores a statement the assistant read from pictures (transcription.ts). Each file is a picture or a PDF with no text:
+ * a file the server can read itself goes through ingestStatement, so the figures come from the bank, not a reading.
+ */
+export async function ingestTranscription(ctx: AppContext, req: TranscriptionRequest, enricher?: Enricher): Promise<IngestResult> {
+  if (req.files.length > MAX_TRANSCRIPTION_FILES) throw new IngestError(`at most ${String(MAX_TRANSCRIPTION_FILES)} files make one statement`);
+  const shown: string[] = [];
+  const hashes: string[] = [];
+  for (const f of req.files) {
+    const { abs, display } = resolveStatementPath(f, ctx.config.filesDir, ctx.config.statementsDir);
+    if (statSync(abs).size > MAX_STATEMENT_BYTES) throw new IngestError(`${basename(abs)} is over ${MAX_STATEMENT_BYTES} bytes and is not read`);
+    let bytes: Buffer;
+    try {
+      bytes = readFileSync(abs);
+    } catch {
+      throw new IngestError(`${basename(abs)} could not be opened (open in another program, or not downloaded yet). Nothing was stored.`);
+    }
+    if (!PICTURE_FILE.test(abs) && !isPdf(bytes)) {
+      throw new IngestError(`${basename(abs)} is not a picture or a PDF; pass it as path, so the server reads the file itself`);
+    }
+    if (isPdf(bytes) && (await pdfHasText(bytes))) {
+      throw new IngestError(`${basename(abs)} carries text, so the server reads it itself: pass it as path, not with transcription. Figures from the bank's own file beat a reading of its picture.`);
+    }
+    shown.push(display);
+    hashes.push(sha256(bytes));
+  }
+  if (new Set(hashes).size < hashes.length) throw new IngestError('the same file is listed twice in files');
+  const before = alreadyIngested(ctx.db, hashes);
+  if (before) return before;
+  // Read from the conversation, the figures themselves identify it: the same reading twice is the same statement.
+  const own = sha256(`transcription\n${JSON.stringify(req.transcription)}`);
+  const display = shown.length === 0 ? 'transcribed in the conversation' : shown.length === 1 ? (shown[0] ?? '') : `${shown[0] ?? ''} and ${String(shown.length - 1)} more page(s)`;
+  const input: ParserInput = { bytes: Buffer.alloc(0), filename: shown.length === 0 ? 'the transcription' : basename(shown[0] ?? '') };
+  const parser = transcriptionParser(req.transcription);
+  const account = req.accountId !== undefined ? getAccount(ctx.db, req.accountId) : undefined;
+  if (account && !sameKind(account.kind, req.transcription.kind)) {
+    throw new IngestError(`account ${account.account_id} is a ${account.kind} account; this is a ${req.transcription.kind} statement`);
+  }
+  // Files: the first one's content is the batch's (as for any file), every other page is recorded beside it.
+  return storeStatement(ctx, { hashes: hashes.length > 0 ? hashes : [own], display, input }, { path: '', ...req, bank: undefined, format: undefined }, enricher, [parser]);
+}
+
+/** A PDF whose text layer has lines. One that cannot be opened (password) has none the server can use. */
+async function pdfHasText(bytes: Buffer): Promise<boolean> {
+  try {
+    return (await extractPdfLayout(bytes)).lines.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+interface Source {
+  /** Content hashes: the first is the batch's own, the rest are further pages of the same statement. */
+  hashes: readonly string[];
+  display: string;
+  input: ParserInput;
+}
+
+function storeStatement(
+  ctx: AppContext,
+  src: Source,
+  req: IngestRequest,
+  enricher: Enricher | undefined,
+  parsers: readonly StatementParser[],
+): IngestResult {
+  const { display, input } = src;
+  const hash = src.hashes[0] ?? '';
   // From here to the write, hold SQLite's write lock (BEGIN IMMEDIATE). Within
   // this process, reading a PDF yielded to the event loop; across processes
   // (Claude Desktop and a CLI client on one database) nothing is shared but the
@@ -226,7 +316,7 @@ export async function ingestStatement(
   // batch and nothing can commit between them and the write.
   return ctx.db
     .transaction((): IngestResult => {
-      const during = alreadyIngested();
+      const during = alreadyIngested(ctx.db, src.hashes);
       if (during) return during;
       // Category rules are read here, after the only await, so a rule set meanwhile is used.
       const enrich: Enricher =
@@ -250,7 +340,7 @@ export async function ingestStatement(
           status: 'needs_bank',
           message:
             resolution.candidates.length === 0
-              ? `No parser recognises this file. Supported: ${supportedList()}. ${unrecognisedHint(req.path)}`
+              ? `No parser recognises this file. Supported: ${supportedList()}. ${unrecognisedHint(input.filename)}`
               : 'More than one format fits, or none fits confidently. Call again with `bank` and `format`.',
           candidates: resolution.candidates,
         };
@@ -538,6 +628,7 @@ export async function ingestStatement(
           ingested_at: ctx.clock(),
         };
         insertBatch(ctx.db, batch);
+        for (const page of src.hashes.slice(1)) insertBatchPage(ctx.db, page, batchId);
 
         parsed.rows.forEach((row, i) => {
           const nk = keys[i] ?? '';

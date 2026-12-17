@@ -55,6 +55,7 @@ Personal-finance tooling is mostly built for the US. Canadians get weak support 
 | Tangerine | unverified (also read for savings exports, as chequing) | — | — |
 | Any bank | OFX / QFX download (chequing, savings, card, line of credit) | | |
 | Any bank | PDF statement of an account or card, by the general reader: kept only when it adds up to the cent | | |
+| Any bank | Photo, screenshot or scanned statement, read by Claude: kept only when it adds up to the cent | | |
 
 > **Provisional layouts.** TD's two CSV layouts were checked against real
 > downloads (December 2026): every row was read and every balance added up.
@@ -70,6 +71,15 @@ headings or the running balance. It keeps the statement only when the opening ba
 closing balance, to the cent; otherwise nothing is stored and the reply says by how much it was off. Such a
 batch carries the warning `general_pdf_reader`. A layout it keeps refusing is worth a dedicated parser: open a
 statement format issue with a few altered lines.
+
+**Photos, screenshots and scanned statements.** The tool has no OCR, so Claude reads the picture (one in the
+inbox, or one attached to the chat) and passes the figures to `ingest_statement` as `transcription`. The same
+check applies: opening balance plus every row must equal the closing balance to the cent, or nothing is
+stored and Claude is told by how much it is off, so a misread digit or a missed row is caught. A statement
+photographed as several pages is stored once, and every page leaves the inbox list. Such a batch carries the
+warning `transcribed_from_image`: the sum cannot catch a misread date or description. Unlike a CSV or PDF,
+the whole picture goes to Claude, as any chat attachment does, so cover anything on the page you would
+rather it did not see.
 
 Scanned PDFs (images with no text layer) are not supported: there is no OCR.
 
@@ -347,7 +357,8 @@ The full contract is in [docs/02-mcp-tools.md](./docs/02-mcp-tools.md).
 - **It cannot stop the AI client from seeing what the tools return.** If you
   use a cloud-hosted model (such as Claude Desktop with Anthropic's API), the
   tool results — transaction descriptions, amounts, balances — are sent to that
-  provider as part of the conversation. Use `redact_merchants`, or a local
+  provider as part of the conversation. A photographed or scanned statement
+  is shown to the model whole, page and all, for it to read. Use `redact_merchants`, or a local
   model, if that matters to you.
 - It does not encrypt the database. `data/finance.db` is protected only by your
   operating system's file permissions; use disk encryption.
@@ -384,6 +395,8 @@ Changes are listed in [CHANGELOG.md](./CHANGELOG.md).
 
 ## Contributing
 
+finance-ca is open source, and contributions from anyone are welcome: adding a bank, checking an unverified one
+against your own downloads (with altered lines), reporting a layout it misreads, or fixing a bug.
 New banks and layout fixes are the most useful contributions. See
 [CONTRIBUTING.md](./CONTRIBUTING.md) and the
 [parser guide](./docs/parser-guide.md). Never put real financial data in an

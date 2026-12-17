@@ -163,6 +163,8 @@ First public version. Local only: no network access at runtime.
   stays connected, answers with the reason, and works once that is fixed, without a restart
 - A copy of the server still running after a newer one upgraded the database stops reading and writing it, and says so
 - Project page: links to other sites open in a new tab.
+- Photos, screenshots and scanned statements: the assistant reads the picture and passes the figures to `ingest_statement` as `transcription`; stored only when opening + every row = closing to the cent and every row falls in the period, otherwise refused with the difference. A card reading with every sign reversed is refused. Several pages make one statement; each page is recorded (`batch_pages`, schema migration 13) so it leaves the inbox list. `list_pending_statements` lists pictures with `needs_reading`, and `all_pending` reports them instead of trying them. Warning `transcribed_from_image`.
+- The project page and README invite contributions: adding or checking a bank, reporting a misread layout.
 - PDF statements from any bank: a general reader (`general-chequing-pdf`, `general-credit-card-pdf`) reads a PDF no dedicated parser knows and keeps it only when opening + every row = closing, to the cent; otherwise nothing is stored and the message gives the figures. Warning `general_pdf_reader`.
 - `ingest_statement` `all_pending`: every file waiting in the inbox in one call, answered with a summary (per account, the files needing a decision, the balance breaks left), a time budget and a cursor.
 - `get_coverage_gaps` `by_year` (`months_by_year`: twelve characters per account and year) and `possible_continuations` (an account that seems to carry on under a new id, such as a replaced card).

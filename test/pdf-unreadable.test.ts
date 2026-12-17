@@ -7,6 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { createHarness } from './helpers/harness.js';
+import { makePdf } from './helpers/make-pdf.js';
 
 /** A minimal valid PDF: one empty page, no text. */
 function pdf(extraTrailer = ''): Buffer {
@@ -35,6 +36,21 @@ describe('unreadable PDFs', () => {
     const err = await h.callError('ingest_statement', { path: h.putStatement('scan.pdf', pdf()), ...extra });
     expect(err).toMatch(/^scan\.pdf has no text layer \(a scanned image\?\), and OCR is not supported; nothing was stored\./);
     expect(h.ctx.db.prepare('SELECT COUNT(*) FROM ingest_batches').pluck().get()).toBe(0);
+  });
+
+  it('a scan is stored once the assistant reads it (transcription); a PDF with text is refused as a page', async () => {
+    const h = await createHarness();
+    const t = {
+      kind: 'savings',
+      period: { from: '2026-09-01', to: '2026-09-30' },
+      opening_balance_cents: 50000,
+      closing_balance_cents: 50012,
+      rows: [{ date: '2026-09-30', description: 'INTEREST', amount_cents: 12 }],
+    };
+    const scan = h.putStatement('inbox/scan.pdf', pdf());
+    expect(await h.call('ingest_statement', { transcription: { ...t, pages: [scan] } })).toMatchObject({ status: 'ok', transactions_inserted: 1 });
+    const text = h.putStatement('inbox/text.pdf', makePdf('@40 Statement period September 1 to September 30, 2026'));
+    expect(await h.callError('ingest_statement', { transcription: { ...t, pages: [text] } })).toContain('carries text, so the server reads it itself');
   });
 
   it('a password-protected PDF: says so and what to do', async () => {

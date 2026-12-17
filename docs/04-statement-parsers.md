@@ -256,6 +256,34 @@ knows, under rules that replace the old "no generic PDF parsing" rule:
   above the 0.6 that asks the user. Each stored batch carries the warning
   `general_pdf_reader`.
 
+### 3.3 Pictures: read by the assistant, checked by the server (decision, user, 2026-12-16)
+
+A photo, a screenshot or a scanned PDF has no text for any parser, and the
+server has no OCR: a recognition engine is a large dependency, reads worse
+than the model, and the check below catches its mistakes anyway. The
+assistant reads the picture and passes the figures to `ingest_statement` as
+`transcription` (doc 02). `src/ingest/transcription.ts` turns them into a
+parser (`transcribed-image`, `generic: true`), so they go through the same
+account, overlap, dedup and storage steps as a file.
+
+- **The gate** is the general reader's: opening + every row = closing, to
+  the cent, or nothing is stored and the error gives the difference. One
+  misread digit or missed row breaks the sum. Rows outside the period (a
+  card: up to 31 days before it) are refused as misread dates.
+- Every sign reversed still adds up (-o - rows = -c). On a card that shows
+  as most rows positive with a positive closing balance, and is refused.
+- What the sum cannot catch: two errors that cancel, a misread date inside
+  the period, a misread description. The batch says where it came from
+  (warning `transcribed_from_image`).
+- Only pictures and PDFs without text are accepted as pages: a file the
+  server can read goes through its parsers, so its figures are the bank's.
+- Each page is recorded (`batch_pages`, migration 13), so a statement
+  photographed as three pages leaves the inbox list whole. With no pages
+  (pictures shown in the conversation), the figures are the content hash.
+- Privacy: a CSV or PDF stays on the computer and the model sees only what
+  tools return. A picture is shown to the model whole, as any chat
+  attachment is, including what else is on the page (a name, an address).
+
 ## 4. Detection pipeline
 
 ```

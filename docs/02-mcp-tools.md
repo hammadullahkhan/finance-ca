@@ -129,13 +129,16 @@ Lists files in the configured inbox directory that have not yet been ingested.
   "inbox_problem": null,
   "pending_total": 1, "truncated": false,
   "already_ingested_count": 37,
-  "other_files": ["inbox/balances.png", "inbox/notes.docx"],
-  "other_files_count": 2, "walk_stopped_early": false
+  "other_files": ["inbox/notes.docx"],
+  "other_files_count": 1, "walk_stopped_early": false
 }
 ```
 
-Only statement file types (`.csv .ofx .qfx .qbo .pdf .txt`) are read; other
-files are counted in `other_files_count` and the first 20 named in
+Statement file types (`.csv .ofx .qfx .qbo .pdf .txt`) are listed with their
+detected bank and type. Pictures (`.png .jpg .jpeg .webp .gif .bmp .tif .tiff
+.heic .heif`) are listed with `needs_reading: true`: the assistant reads them
+and passes the figures to `ingest_statement` as `transcription`; `all_pending`
+reports them as `needs_reading` instead of trying them. Other files are counted in `other_files_count` and the first 20 named in
 `other_files`, never opened. Links are not followed, folders more
 than 5 levels deep are not walked, and the walk stops after 10,000 files
 (`walk_stopped_early`).
@@ -173,6 +176,7 @@ the same file is a no-op based on content hash.
 | `account_id` | string | no | Links to an existing account; created if new. |
 | `replace_batch_id` | string | no | Required to proceed after a `period_overlap` result. Deletes that batch and all its transactions, then ingests this file, in one SQLite transaction. A file whose dates do not overlap that batch is refused (not a replacement; nothing changes). |
 | `allow_matching_account` | boolean | no | Default false. After a `matches_other_account` result, when the user confirms the file is a different account: store it anyway. |
+| `transcription` | object | one of | Instead of `path`: one statement the assistant read from pictures (a photo, a screenshot, a scanned PDF with no text), since the server has no OCR. `kind` (`chequing`\|`savings`\|`credit_card`), `bank` (optional), `account_last4` (optional, 4 digits), `period` {`from`, `to`}, `opening_balance_cents`, `closing_balance_cents`, `rows` [{`date`, `posted_date` (optional), `description`, `amount_cents`}], all signed (money out, and a card balance owed, negative), and `pages`: the picture files read, in page order, left out when the pictures were shown in the conversation. Stored only when opening + rows = closing to the cent and every row falls in the period (a card: up to 31 days before it); otherwise an error says by how much it is off and nothing is stored. A card reading with most rows positive and a positive closing balance is refused too: every sign reversed still adds up. A page that carries text, or is not a picture or PDF, is refused (pass it as `path`). Goes with `account_id`, `replace_batch_id` and `allow_matching_account`; not with `path`, `paths`, `all_pending`, `bank` or `format`. The batch carries the warning `transcribed_from_image` and parser `transcribed-image`; each page counts as ingested (`batch_pages`), and with no pages the figures themselves are the content hash. See doc 04 §3.3. |
 
 `status` ∈ `ok` | `already_ingested` (same content hash; nothing written) |
 `period_overlap` (nothing written; see below) | `matches_other_account`

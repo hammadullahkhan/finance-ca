@@ -43,8 +43,15 @@ export function getBatch(db: DB, batchId: string): BatchRow | undefined {
   return db.prepare(`SELECT * FROM ingest_batches WHERE batch_id = ?`).get(batchId) as BatchRow | undefined;
 }
 
+/** The batch holding this content: its own file, or one more page of a statement read from pictures. */
 export function findBatchBySha(db: DB, sha256: string): BatchRow | undefined {
-  return db.prepare(`SELECT * FROM ingest_batches WHERE source_sha256 = ?`).get(sha256) as BatchRow | undefined;
+  return (db.prepare(`SELECT * FROM ingest_batches WHERE source_sha256 = ?`).get(sha256) ??
+    db.prepare(`SELECT b.* FROM batch_pages p JOIN ingest_batches b ON b.batch_id = p.batch_id WHERE p.sha256 = ?`).get(sha256)) as BatchRow | undefined;
+}
+
+/** One more file a batch was read from (a further page photographed apart), so the inbox counts it as stored. */
+export function insertBatchPage(db: DB, sha256: string, batchId: string): void {
+  db.prepare(`INSERT INTO batch_pages (sha256, batch_id) VALUES (?, ?)`).run(sha256, batchId);
 }
 
 /** Batches for the account whose period intersects [from, to] (inclusive). */
@@ -187,5 +194,6 @@ export function deleteBatch(db: DB, batchId: string): void {
   db.prepare(`DELETE FROM shared_rows WHERE batch_id = ?`).run(batchId);
   db.prepare(`DELETE FROM transactions WHERE batch_id = ?`).run(batchId);
   db.prepare(`DELETE FROM balances WHERE batch_id = ?`).run(batchId);
+  db.prepare(`DELETE FROM batch_pages WHERE batch_id = ?`).run(batchId);
   db.prepare(`DELETE FROM ingest_batches WHERE batch_id = ?`).run(batchId);
 }

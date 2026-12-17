@@ -10,8 +10,10 @@ it('the tool list stays small', async () => {
   const { tools } = await (await createHarness()).client.listTools();
   // 42,000 for 29 tools; export_transactions, the 30th and last the count allows (doc 02), repeats query_transactions' filters.
   // ingest_statement's all_pending (years of statements in one call, a summary back) adds about 400, and get_coverage_gaps'
-  // by_year and possible_continuations (years of statements at a glance, a replaced card) about 250 more.
-  expect(JSON.stringify(tools).length).toBeLessThan(45_200);
+  // by_year and possible_continuations (years of statements at a glance, a replaced card) about 250 more. ingest_statement's
+  // transcription (a photo or scan read by the model, the only way in for a statement on paper) about 1,500: its rows
+  // need a schema, since a figure in the wrong field is refused only once the whole statement has been read.
+  expect(JSON.stringify(tools).length).toBeLessThan(46_800);
   expect(tools.filter((t) => (t.description?.length ?? 0) > 1_500).map((t) => t.name)).toEqual([]);
 });
 

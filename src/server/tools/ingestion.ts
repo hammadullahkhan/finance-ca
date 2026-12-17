@@ -1,7 +1,9 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { z } from 'zod';
-import { IngestError, ingestStatement } from '../../ingest/pipeline.js';
+import { IngestError, ingestStatement, ingestTranscription, MAX_TRANSCRIPTION_FILES } from '../../ingest/pipeline.js';
+import { PICTURE_FILE, TRANSCRIBABLE_KINDS } from '../../ingest/transcription.js';
+import { MAX_INPUT_CENTS } from '../../money.js';
 import { showPath } from '../../show-path.js';
 import { sha256 } from '../../ingest/natural-key.js';
 import { PathError } from '../../ingest/paths.js';
@@ -14,7 +16,7 @@ import { INSTITUTIONS, STATEMENT_FORMATS } from '../../types.js';
 import { defineTool, ToolError } from '../tool.js';
 import { Categorizer } from '../../categorize/engine.js';
 import type { FailedRow } from '../../ingest/types.js';
-import { idInput, redactor, sensitiveInput, checkAccountIdHasNoNumber } from './shared.js';
+import { idInput, isoDateSchema, redactor, sensitiveInput, checkAccountIdHasNoNumber } from './shared.js';
 
 const pathInput = z.string().min(1).max(4096); // not-a-figure: path length
 
@@ -24,6 +26,24 @@ const MAX_FILES_PER_CALL = 25;
 const ALL_PENDING_BUDGET_MS = 40_000; // not-a-figure: milliseconds
 /** Files that need a decision, listed in an all_pending summary; the rest are counted. */
 const MAX_ATTENTION_LISTED = 40; // not-a-figure: files listed per call
+/** Rows in one transcribed statement: a busy account's month is a few hundred. */
+const MAX_TRANSCRIBED_ROWS = 2000; // not-a-figure: row count
+
+const signedCents = z.number().int().min(-MAX_INPUT_CENTS).max(MAX_INPUT_CENTS);
+
+/** A statement read from pictures by the assistant (src/ingest/transcription.ts). */
+const transcriptionInput = z.object({
+  kind: z.enum(TRANSCRIBABLE_KINDS),
+  bank: z.enum(INSTITUTIONS).optional(),
+  account_last4: z.string().regex(/^\d{4}$/).optional(),
+  period: z.object({ from: isoDateSchema, to: isoDateSchema }),
+  opening_balance_cents: signedCents,
+  closing_balance_cents: signedCents,
+  rows: z
+    .array(z.object({ date: isoDateSchema, posted_date: isoDateSchema.optional(), description: z.string().min(1).max(200), amount_cents: signedCents })) // not-a-figure: character count
+    .max(MAX_TRANSCRIBED_ROWS),
+  pages: z.array(pathInput).min(1).max(MAX_TRANSCRIPTION_FILES).optional().describe('The picture files read, in page order. Leave out when shown in the conversation.'),
+});
 
 export const ingestStatementTool = defineTool({
   name: 'ingest_statement',
@@ -37,7 +57,8 @@ export const ingestStatementTool = defineTool({
     'if it is another whose export carries no number), matches_other_account (allow_matching_account, only once the user ' +
     'confirms it is a different account), account_unclear (account_id). Those follow-ups are for one file: pass it as path. ' +
     'all_pending: true loads every waiting file and returns a summary: dates stored per account, files that need a decision, ' +
-    'balance breaks left. While next_cursor is not null, call again with it as cursor.',
+    'balance breaks left. While next_cursor is not null, call again with it as cursor. ' +
+    'A photo, screenshot or scanned PDF (no text) is read by you: pass its figures as transcription, signed (money out and a card balance owed are negative), every row; stored only if opening + rows = closing to the cent.',
   inputSchema: {
     path: pathInput
       .optional()
@@ -61,8 +82,30 @@ export const ingestStatementTool = defineTool({
       .boolean()
       .default(false)
       .describe('After a "matches_other_account" result, when the user confirms the file is a different account: store it anyway.'),
+    transcription: transcriptionInput.optional().describe('Instead of path: one statement read from pictures.'),
   },
   handler: async (ctx, args) => {
+    if (args.transcription !== undefined) {
+      const extra = [
+        ...(['path', 'paths', 'cursor', 'bank', 'format'] as const).filter((k) => args[k] !== undefined),
+        ...(args.all_pending ? ['all_pending'] : []),
+      ];
+      if (extra.length > 0) throw new ToolError(`${extra.join(', ')} do not go with transcription (the pictures go in transcription.pages, the bank in transcription.bank)`);
+      if (args.account_id !== undefined) checkAccountIdHasNoNumber(args.account_id);
+      const { pages, ...transcription } = args.transcription;
+      try {
+        return await ingestTranscription(ctx, {
+          transcription,
+          files: pages ?? [],
+          accountId: args.account_id,
+          replaceBatchId: args.replace_batch_id,
+          allowMatchingAccount: args.allow_matching_account,
+        });
+      } catch (err) {
+        if (err instanceof PathError || err instanceof IngestError) throw new ToolError(err.message);
+        throw err;
+      }
+    }
     if (args.cursor !== undefined && !args.all_pending) throw new ToolError('cursor goes with all_pending: true');
     if (args.all_pending) {
       if (args.path !== undefined || args.paths !== undefined) throw new ToolError('pass all_pending, path or paths, not two of them');
@@ -147,6 +190,11 @@ async function ingestAllPending(ctx: AppContext, cursor: string | undefined): Pr
     if (file.problem !== null) {
       count('error');
       attention.push({ path: file.path, status: 'error', message: file.problem });
+      continue;
+    }
+    if (file.picture) {
+      count('needs_reading');
+      attention.push({ path: file.path, status: 'needs_reading', message: PICTURE_NEXT });
       continue;
     }
     let r: Awaited<ReturnType<typeof ingestStatement>>;
@@ -257,7 +305,7 @@ function inboxProblem(home: string, inbox: string, statementsDir: string): strin
   return null;
 }
 
-/** File types a statement comes as. Others in the inbox (photos, documents) are counted, never read. */
+/** File types a statement comes as. Pictures (PICTURE_FILE) are listed for the assistant to read; other files are counted, never read. */
 const STATEMENT_FILE = /\.(csv|ofx|qfx|qbo|pdf|txt)$/i;
 const MAX_OTHER_LISTED = 20; // not-a-figure: other files named per call
 const MAX_DEPTH = 5; // not-a-figure: inbox folder nesting walked
@@ -283,18 +331,22 @@ interface PendingFile {
   problem: string | null;
   tooLarge: boolean;
   bytes: Buffer | null;
+  /** A photo or screenshot: only the assistant can read it (transcription). */
+  picture: boolean;
 }
 
 /** Statement files in the inbox not stored yet (compared by content), in walk order; also how many were stored and the other files. */
 function inboxFiles(ctx: AppContext): { pending: PendingFile[]; already: number; others: string[]; walked: number } {
   const inbox = ctx.config.inboxDir;
   const walked = existsSync(inbox) && statSync(inbox).isDirectory() ? walk(inbox) : [];
-  const others = walked.filter((f) => !STATEMENT_FILE.test(f));
+  const isRead = (f: string): boolean => STATEMENT_FILE.test(f) || PICTURE_FILE.test(f);
+  const others = walked.filter((f) => !isRead(f));
   let already = 0;
-  const pending = walked.filter((f) => STATEMENT_FILE.test(f)).flatMap((full): PendingFile[] => {
+  const pending = walked.filter(isRead).flatMap((full): PendingFile[] => {
     const path = relative(ctx.config.filesDir, full).split(sep).join('/');
+    const picture = PICTURE_FILE.test(full);
     // One file locked by another program, or removed meanwhile, must not hide the others.
-    const unreadable: PendingFile[] = [{ path, full, size: null, problem: 'the file could not be opened (open in another program, or removed)', tooLarge: false, bytes: null }];
+    const unreadable: PendingFile[] = [{ path, full, size: null, problem: 'the file could not be opened (open in another program, or removed)', tooLarge: false, bytes: null, picture }];
     let size: number;
     try {
       size = statSync(full).size;
@@ -302,7 +354,7 @@ function inboxFiles(ctx: AppContext): { pending: PendingFile[]; already: number;
       return unreadable;
     }
     if (size > MAX_STATEMENT_BYTES) {
-      return [{ path, full, size, problem: `the file is ${size} bytes; files over ${MAX_STATEMENT_BYTES} bytes are not read`, tooLarge: true, bytes: null }];
+      return [{ path, full, size, problem: `the file is ${size} bytes; files over ${MAX_STATEMENT_BYTES} bytes are not read`, tooLarge: true, bytes: null, picture }];
     }
     let bytes: Buffer;
     try {
@@ -314,20 +366,22 @@ function inboxFiles(ctx: AppContext): { pending: PendingFile[]; already: number;
       already++;
       return [];
     }
-    return [{ path, full, size, problem: null, tooLarge: false, bytes }];
+    return [{ path, full, size, problem: null, tooLarge: false, bytes, picture }];
   });
   return { pending, already, others, walked: walked.length };
 }
 
 const pendingFiles = (ctx: AppContext): PendingFile[] => inboxFiles(ctx).pending;
 
+const PICTURE_NEXT = 'A picture: the server has no OCR. Read it, then pass the figures as transcription, with this file in pages (and any other pages of the same statement).';
+
 export const listPendingStatementsTool = defineTool({
   name: 'list_pending_statements',
   description:
     'Lists files in the inbox that have not been ingested yet (compared by content, not name), with the bank and format ' +
-    'each looks like. inbox_folder is where the user puts downloaded files. inbox_problem, when not null, says why an empty list may be wrong. other_files names files of other ' +
-    'types, which are never read: figures shown in the conversation instead (a screenshot of balances, a pay stub) are ' +
-    'stored with upsert_account_facts or record_income_slip.',
+    'each looks like. inbox_folder is where the user puts downloaded files. inbox_problem, when not null, says why an empty list may be wrong. needs_reading: a picture ' +
+      'you read (ingest_statement transcription). other_files names files of other types, which are never read: figures in ' +
+      'them (a pay stub, a balance) are stored with upsert_account_facts or record_income_slip.',
   inputSchema: {
     limit: z.number().int().min(1).max(1000).default(100), // not-a-figure: files listed per call
   },
@@ -338,6 +392,7 @@ export const listPendingStatementsTool = defineTool({
       if (p.bytes === null) {
         return { path: p.path, detected_bank: null, detected_type: null, detection_confidence: 0, size_bytes: p.size, too_large: p.tooLarge, ...(p.tooLarge ? {} : { unreadable: true }) };
       }
+      if (p.picture) return { path: p.path, detected_bank: null, detected_type: null, detection_confidence: 0, size_bytes: p.size, too_large: false, needs_reading: true };
       const top = rankParsers({ bytes: p.bytes, filename: p.full.split(sep).pop() ?? p.full })[0];
       return {
         path: p.path,

@@ -11,7 +11,7 @@ import { createHarness } from './helpers/harness.js';
 type Pending = { pending: { path: string }[]; pending_total: number; truncated: boolean; other_files_count: number; walk_stopped_early: boolean };
 
 describe('list_pending_statements', () => {
-  it('counts files that are not statements without listing them', async () => {
+  it('counts files that are not statements without listing them; a picture is listed for reading', async () => {
     const h = await createHarness();
     const inbox = join(h.home, 'inbox');
     mkdirSync(inbox, { recursive: true });
@@ -19,8 +19,8 @@ describe('list_pending_statements', () => {
     writeFileSync(join(inbox, 'photo.jpg'), Buffer.alloc(1000));
     writeFileSync(join(inbox, 'notes.docx'), 'x');
     const r = (await h.call('list_pending_statements')) as Pending;
-    expect(r.pending.map((p) => p.path)).toEqual(['inbox/td.csv']);
-    expect(r).toMatchObject({ pending_total: 1, truncated: false, other_files_count: 2, walk_stopped_early: false });
+    expect(r.pending.map((p) => p.path)).toEqual(['inbox/photo.jpg', 'inbox/td.csv']);
+    expect(r).toMatchObject({ pending_total: 2, truncated: false, other_files_count: 1, walk_stopped_early: false });
   });
 
   it('lists at most limit, sorted by path, and says it cut the list', async () => {
