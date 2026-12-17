@@ -115,6 +115,8 @@ td:first-child{font-weight:600}.hl{background:var(--mark);color:var(--pink);padd
 .code pre{margin:0;overflow-x:auto;padding:18px 96px 18px 18px;font:14px/1.65 "IBM Plex Mono",ui-monospace,monospace}
 .code button{position:absolute;top:8px;right:8px;min-height:44px;padding:0 16px;font:600 15px "Instrument Sans",sans-serif;border:0;border-radius:6px;background:#fff;color:#2a0a10;cursor:pointer}
 .code button:hover{background:var(--mark)}
+.says{display:grid;gap:10px;align-content:start}
+.steps .say{margin:0;color:#fff;align-self:start}
 .say{background:var(--pink);color:#fff;border-radius:16px 16px 4px 16px;padding:14px 20px;font-size:18px;font-weight:500;width:fit-content}
 :root[data-theme=dark] .say{background:var(--red)}
 .limits{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:24px 56px}.limits dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 40px}
@@ -351,15 +353,21 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
 </div></section>
 
 <section class="band" id="setup"><div class="in">
-<h2>Set it up in about five minutes</h2>
+<h2>Get started in six steps</h2>
 <p class="lead">You need the Claude desktop app. The extension file will be offered for download with version 0.1; until then it is built from the source code with <code>npm run build:extension</code>.</p>
 <ol class="steps">
-<li><div><h3>Install the extension</h3><p>In Claude, open Settings, then Extensions, and drag the finance-ca .mcpb file onto the page. Choose Install. Leave the data folder blank to use the defaults below.</p></div><div class="code"><pre id="c1">finance-ca-0.1.0-win32.mcpb</pre></div></li>
-<li><div><h3>Add statements</h3><p>The first start makes this folder in your Documents. Save your bank downloads in its inbox, as many years as you have, in folders if you like. Each file is read once, so adding one twice is safe. The database goes in a separate folder that cloud sync doesn’t touch.</p></div><div class="code"><pre id="c2">Documents/finance-ca/
+<li><div><h3>Install the extension</h3><p>In Claude, open Settings, then Extensions, and drag the finance-ca .mcpb file onto the page. Choose Install. Set your province, which provincial tax and RESP grants depend on; leave the data folder blank to use the defaults below.</p></div><div class="code"><pre id="c1">finance-ca-0.1.0-win32.mcpb</pre></div></li>
+<li><div><h3>Download your files</h3><p>From your bank’s website, download statements for each account and card: CSV, OFX, QFX or PDF. From CRA My Account, your T4 slips and notices of assessment. Receipts, bills and photos of them can go in too.</p></div><div class="code"><pre>chequing, savings   CSV, OFX, QFX or PDF
+credit cards        CSV, OFX, QFX or PDF
+CRA My Account      T4 slips, notices of assessment
+anything else       receipts, bills, photos</pre></div></li>
+<li><div><h3>Put them in the inbox</h3><p>The first start makes this folder in your Documents. Put everything in its inbox, every year mixed together, in folders if you like. The year comes from the dates inside each file, and each file is read once, so adding one twice is safe. The database goes in a separate folder that cloud sync doesn’t touch.</p></div><div class="code"><pre id="c2">Documents/finance-ca/
   inbox/       your downloads go here
     2024/      folders by year, if you like
   exports/     spreadsheets you ask for</pre></div></li>
-<li><div><h3>Ask your first question</h3><p>Claude asks permission before it uses each tool.</p></div><p class="say" style="color:#fff;margin:0;font-size:18px">Import my statements, show me which months are missing, and tell me where my money went last month.</p></li>
+<li><div><h3>Ask Claude to set you up</h3><p>Start a new chat. Claude loads every file and asks what only you can say: which account a CSV is for, whose T4 it is, your mortgage terms, the contribution room CRA shows you, and your home’s value if you want it in your net worth. Claude asks permission before it uses each tool.</p></div><p class="say">Set me up with finance-ca.</p></li>
+<li><div><h3>Check your records</h3><p>See which months are missing and whether any statement failed to add up. Then compare one month’s total with your bank’s figure.</p></div><p class="say">Are my records complete?</p></li>
+<li><div><h3>Ask anything</h3><p>In plain English. When you download new statements, put them in the inbox and ask Claude to load them; files already loaded are skipped.</p></div><div class="says"><p class="say">Where did my money go last month?</p><p class="say">What do my subscriptions cost a year?</p><p class="say">How much RRSP and TFSA room do I have?</p><p class="say">Get me ready for taxes for 2025.</p></div></li>
 </ol>
 <div class="alt">
 <div><h3>Using Claude Code instead</h3><p>Add the plugin from its marketplace. It brings the server and the eleven skills. Needs Node.js 22.13 or later.</p><div class="code"><pre id="c3">/plugin install finance-ca --marketplace hammadullahkhan/finance-ca</pre><button type="button" data-c="c3">Copy</button></div></div>
