@@ -1,7 +1,15 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { z } from 'zod';
-import { IngestError, ingestStatement, ingestTranscription, MAX_TRANSCRIPTION_FILES } from '../../ingest/pipeline.js';
+import { IngestError, ingestStatement, ingestTranscription, MAX_TRANSCRIPTION_FILES, readTaxDocumentFile } from '../../ingest/pipeline.js';
+import { documentFileStored, documentId, paidBy, putDocument, type StoredDocument } from '../../facts/documents.js';
+import { addDays, localDate } from '../../ingest/dates.js';
+import { maskLongNumbers } from '../../ingest/mask.js';
+import { IMAGES } from '../tool.js';
+import { recordIncomeSlipTool } from './income.js';
+import { upsertAccountFactsTool } from './facts.js';
+import { getAccount } from '../../store/repositories/accounts.js';
+import { markFileStored, readSourceFile } from './source-file.js';
 import { PICTURE_FILE, TRANSCRIBABLE_KINDS } from '../../ingest/transcription.js';
 import { MAX_INPUT_CENTS } from '../../money.js';
 import { showPath } from '../../show-path.js';
@@ -16,7 +24,7 @@ import { INSTITUTIONS, STATEMENT_FORMATS } from '../../types.js';
 import { defineTool, ToolError } from '../tool.js';
 import { Categorizer } from '../../categorize/engine.js';
 import type { FailedRow } from '../../ingest/types.js';
-import { idInput, isoDateSchema, redactor, sensitiveInput, checkAccountIdHasNoNumber } from './shared.js';
+import { categoryNameInput, centsInput, idInput, isoDateSchema, redactor, sensitiveInput, checkAccountIdHasNoNumber } from './shared.js';
 
 const pathInput = z.string().min(1).max(4096); // not-a-figure: path length
 
@@ -30,6 +38,17 @@ const MAX_ATTENTION_LISTED = 40; // not-a-figure: files listed per call
 const MAX_TRANSCRIBED_ROWS = 2000; // not-a-figure: row count
 
 const signedCents = z.number().int().min(-MAX_INPUT_CENTS).max(MAX_INPUT_CENTS);
+
+/** A receipt or bill read by the assistant (src/facts/documents.ts). */
+const documentInput = z.object({
+  kind: z.enum(['receipt', 'bill']),
+  date: isoDateSchema,
+  payee: z.string().trim().min(1).max(80), // not-a-figure: character count
+  amount_cents: centsInput.describe('Total paid (receipt) or due (bill), positive.'),
+  due_date: isoDateSchema.optional(),
+  category: categoryNameInput.optional().describe('Default: from the payee, as for a transaction.'),
+  pages: z.array(pathInput).min(1).max(MAX_TRANSCRIPTION_FILES).optional().describe('The files read; leave out when shown in the conversation.'),
+});
 
 /** A statement read from pictures by the assistant (src/ingest/transcription.ts). */
 const transcriptionInput = z.object({
@@ -58,7 +77,8 @@ export const ingestStatementTool = defineTool({
     'confirms it is a different account), account_unclear (account_id). Those follow-ups are for one file: pass it as path. ' +
     'all_pending: true loads every waiting file and returns a summary: dates stored per account, files that need a decision, ' +
     'balance breaks left. While next_cursor is not null, call again with it as cursor. ' +
-    'A photo, screenshot or scanned PDF (no text) is read by you: pass its figures as transcription, signed (money out and a card balance owed are negative), every row; stored only if opening + rows = closing to the cent.',
+    'A photo, screenshot or scanned PDF (no text) is read by you: pass its figures as transcription, signed (money out and a card balance owed are negative), every row; stored only if opening + rows = closing to the cent. ' +
+    'A picture path returns needs_reading with the picture. A T4 or notice of assessment PDF returns tax_document: figures read, stored on a second call with payer (T4) or account_id (RRSP). A receipt or bill: document.',
   inputSchema: {
     path: pathInput
       .optional()
@@ -83,8 +103,18 @@ export const ingestStatementTool = defineTool({
       .default(false)
       .describe('After a "matches_other_account" result, when the user confirms the file is a different account: store it anyway.'),
     transcription: transcriptionInput.optional().describe('Instead of path: one statement read from pictures.'),
+    document: documentInput.optional().describe('Instead of path: a receipt or bill you read.'),
+    payer: z.string().trim().min(1).max(60).optional().describe('After tax_document for a T4: the employer, as a label.'), // not-a-figure: character count
+    person: z.string().trim().min(1).max(40).optional().describe('With payer, when two people file: "me", "spouse".'), // not-a-figure: character count
   },
   handler: async (ctx, args) => {
+    if (args.document !== undefined) {
+      const extra = (['path', 'paths', 'cursor', 'bank', 'format', 'account_id', 'replace_batch_id', 'transcription', 'payer', 'person'] as const).filter((k) => args[k] !== undefined);
+      if (extra.length > 0 || args.all_pending) throw new ToolError(`${[...extra, ...(args.all_pending ? ['all_pending'] : [])].join(', ')} do not go with document`);
+      return storeDocument(ctx, args.document);
+    }
+    if ((args.payer !== undefined || args.person !== undefined) && args.path === undefined) throw new ToolError('payer and person go with path: the T4 to store');
+    if (args.person !== undefined && args.payer === undefined) throw new ToolError('person goes with payer');
     if (args.transcription !== undefined) {
       const extra = [
         ...(['path', 'paths', 'cursor', 'bank', 'format'] as const).filter((k) => args[k] !== undefined),
@@ -127,7 +157,7 @@ export const ingestStatementTool = defineTool({
       const results: Record<string, unknown>[] = [];
       for (const path of args.paths) {
         try {
-          results.push({ path, ...(await ingestStatement(ctx, { path, allowMatchingAccount: false })) });
+          results.push({ path, ...withoutPicture(await ingestStatement(ctx, { path, allowMatchingAccount: false })) });
         } catch (err) {
           // One file that cannot be read must not lose the results of the others; storage failures still stop the call.
           if (err instanceof PathError || err instanceof IngestError) results.push({ path, status: 'error', message: err.message });
@@ -140,7 +170,13 @@ export const ingestStatementTool = defineTool({
     }
     if (args.account_id !== undefined) checkAccountIdHasNoNumber(args.account_id);
     try {
-      return await ingestStatement(ctx, {
+      // A T4 or notice of assessment to store: payer says whose T4, account_id which RRSP the room is for.
+      if (args.payer !== undefined || args.account_id !== undefined) {
+        const tax = await readTaxDocumentFile(ctx, args.path);
+        if (tax) return storeTaxDocument(ctx, tax, args.path, args.payer, args.person, args.account_id);
+        if (args.payer !== undefined) throw new ToolError('payer goes with a T4 slip, and this file is not one');
+      }
+      const r = await ingestStatement(ctx, {
         path: args.path,
         bank: args.bank,
         format: args.format,
@@ -148,12 +184,103 @@ export const ingestStatementTool = defineTool({
         replaceBatchId: args.replace_batch_id,
         allowMatchingAccount: args.allow_matching_account,
       });
+      if (r.status === 'needs_reading' && r.picture) {
+        return { ...withoutPicture(r), picture_attached: true, [IMAGES]: [{ data: r.picture.base64, mimeType: r.picture.mime_type }] };
+      }
+      return r;
     } catch (err) {
       if (err instanceof PathError || err instanceof IngestError) throw new ToolError(err.message);
       throw err;
     }
   },
 });
+
+const withoutPicture = <T extends object>(r: T): Omit<T, 'picture'> => {
+  const rest = { ...r } as T & { picture?: unknown };
+  delete rest.picture;
+  return rest;
+};
+
+type TaxFile = NonNullable<Awaited<ReturnType<typeof readTaxDocumentFile>>>;
+
+/** Stores a T4 (as record_income_slip does) or a notice of assessment's RRSP limit (as upsert_account_facts does). */
+async function storeTaxDocument(ctx: AppContext, tax: TaxFile, path: string, payer?: string, person?: string, accountId?: string): Promise<Record<string, unknown>> {
+  const { reading } = tax;
+  if (documentFileStored(ctx.db, tax.hash)) return { status: 'already_stored', message: 'This file was stored before; nothing was written.' };
+  const refuse = (why: string, tool: string): never => {
+    throw new ToolError(`${why}. Nothing was stored: read the document with the user and store it with ${tool} (source_file: this path).`);
+  };
+  if (reading.problem !== null) refuse(`the figures read do not hold together: ${reading.problem}`, reading.document === 't4' ? 'record_income_slip' : 'upsert_account_facts');
+  const f = reading.figures;
+  if (reading.document === 't4') {
+    if (payer === undefined) throw new ToolError('this is a T4: pass payer (the employer, as a label) to store it');
+    const income = f['employment_income_cents'];
+    const tax22 = f['income_tax_deducted_cents'];
+    if (reading.tax_year === null || income === undefined || tax22 === undefined) refuse(`the tax year, box 14 or box 22 was not found (not_found: ${reading.not_found.join(', ') || 'tax_year'})`, 'record_income_slip');
+    const stored = recordIncomeSlipTool.handler(ctx, {
+      tax_year: reading.tax_year ?? 0,
+      payer,
+      person,
+      kind: 't4',
+      employment_income_cents: income ?? 0,
+      income_tax_deducted_cents: tax22 ?? 0,
+      cpp_cents: f['cpp_cents'] ?? 0,
+      cpp2_cents: f['cpp2_cents'] ?? 0,
+      ei_cents: f['ei_cents'] ?? 0,
+      ppip_cents: f['ppip_cents'] ?? 0,
+      source_file: path,
+    }) as Record<string, unknown>;
+    return { status: 'ok', stored: 't4', ...stored, other_boxes: reading.other_boxes };
+  }
+  if (accountId === undefined) throw new ToolError('this is a notice of assessment: pass account_id, the RRSP account the room is for');
+  const account = getAccount(ctx.db, accountId);
+  if (!account) throw new ToolError(`no account ${accountId}: make it with upsert_account_facts create_account (kind rrsp) first`);
+  if (account.kind !== 'rrsp') throw new ToolError(`${accountId} is a ${account.kind} account; the deduction limit belongs on an RRSP account`);
+  const limit = f['rrsp_deduction_limit_cents'];
+  if (limit === undefined || reading.limit_year === null) refuse('the RRSP deduction limit was not found', 'upsert_account_facts');
+  const asOf = `${String(reading.limit_year)}-01-01`;
+  if (asOf > localDate(ctx.clock())) refuse(`the limit is for ${String(reading.limit_year)}, which has not started`, 'upsert_account_facts');
+  const stored = upsertAccountFactsTool.handler(ctx, { account_id: accountId, facts: { cra_reported_room_cents: limit ?? 0 }, as_of_date: asOf, source: 'document', source_file: path }) as Record<string, unknown>;
+  return {
+    status: 'ok',
+    stored: 'notice_of_assessment',
+    tax_year: reading.tax_year,
+    limit_year: reading.limit_year,
+    read: f,
+    ...stored,
+    ...(f['fhsa_participation_room_cents'] !== undefined ? { note: 'fhsa_participation_room_cents was read but not stored: it belongs on the FHSA account (upsert_account_facts cra_reported_room_cents).' } : {}),
+  };
+}
+
+/** Stores a receipt or bill the model read; the same one again replaces it. */
+function storeDocument(ctx: AppContext, d: z.infer<typeof documentInput>): Record<string, unknown> {
+  const now = ctx.clock();
+  const today = localDate(now);
+  if (d.date > today) throw new ToolError(`date ${d.date} is after today (${today}); a date was probably misread`);
+  if (d.kind === 'receipt' && d.due_date !== undefined) throw new ToolError('due_date is for a bill');
+  if (d.due_date !== undefined && d.due_date < d.date) throw new ToolError(`due_date ${d.due_date} is before the bill's date ${d.date}`);
+  if (d.category !== undefined && ctx.db.prepare(`SELECT 1 FROM categories WHERE name = ?`).get(d.category) === undefined) {
+    throw new ToolError(`no category ${d.category}: list_categories names them`);
+  }
+  const payee = maskLongNumbers(d.payee);
+  const files = (d.pages ?? []).map((p) => readSourceFile(ctx, p));
+  const doc: StoredDocument = {
+    document_id: documentId(d.kind, d.date, payee, d.amount_cents),
+    kind: d.kind,
+    doc_date: d.date,
+    payee,
+    amount_cents: d.amount_cents,
+    category: d.category ?? Categorizer.load(ctx.db).categorize(payee).category,
+    due_date: d.due_date ?? null,
+    source_path: files[0]?.shown ?? null,
+    created_at: now,
+  };
+  ctx.db.transaction(() => {
+    putDocument(ctx.db, doc);
+    for (const f of files) markFileStored(ctx, f, `document:${doc.document_id}`);
+  }).immediate();
+  return { status: 'ok', stored: d.kind, document: doc, paid_by: paidBy(ctx.db, doc, addDays) };
+}
 
 interface AccountLoaded {
   account_id: string;
@@ -207,7 +334,7 @@ async function ingestAllPending(ctx: AppContext, cursor: string | undefined): Pr
       continue;
     }
     count(r.status);
-    if (r.status === 'already_ingested') continue;
+    if (r.status === 'already_ingested' || r.status === 'already_stored') continue;
     if (r.status !== 'ok') {
       const { status, ...rest } = r;
       attention.push({ path: file.path, status, ...rest });
@@ -362,7 +489,8 @@ function inboxFiles(ctx: AppContext): { pending: PendingFile[]; already: number;
     } catch {
       return unreadable;
     }
-    if (findBatchBySha(ctx.db, sha256(bytes))) {
+    const h = sha256(bytes);
+    if (findBatchBySha(ctx.db, h) || documentFileStored(ctx.db, h)) {
       already++;
       return [];
     }
@@ -373,7 +501,7 @@ function inboxFiles(ctx: AppContext): { pending: PendingFile[]; already: number;
 
 const pendingFiles = (ctx: AppContext): PendingFile[] => inboxFiles(ctx).pending;
 
-const PICTURE_NEXT = 'A picture: the server has no OCR. Read it, then pass the figures as transcription, with this file in pages (and any other pages of the same statement).';
+const PICTURE_NEXT = 'A picture: the server has no OCR. ingest_statement with this path hands it to you to read; then store a statement as transcription, a receipt or bill as document, with this file in pages.';
 
 export const listPendingStatementsTool = defineTool({
   name: 'list_pending_statements',

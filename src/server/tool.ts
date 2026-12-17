@@ -21,6 +21,13 @@ export function defineTool<Shape extends z.ZodRawShape>(def: ToolDef<Shape>): To
   return def;
 }
 
+/** Key under which a result carries pictures for the model to view; JSON.stringify skips symbol keys. */
+export const IMAGES = Symbol('images');
+export interface ToolImage {
+  data: string;
+  mimeType: string;
+}
+
 /** An error the model should see as a tool error (bad input, path outside the statements dir…). */
 export class ToolError extends Error {
   override name = 'ToolError';

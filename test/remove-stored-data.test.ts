@@ -151,8 +151,8 @@ describe('remove_stored_data', () => {
 
   it('wants exactly one target, and one that exists', async () => {
     const h = await createHarness();
-    expect(await h.callError('remove_stored_data', {})).toBe('give exactly one of batch_id and account_id');
-    expect(await h.callError('remove_stored_data', { batch_id: 'b', account_id: 'a' })).toBe('give exactly one of batch_id and account_id');
+    expect(await h.callError('remove_stored_data', {})).toBe('give exactly one of batch_id, account_id and document_id');
+    expect(await h.callError('remove_stored_data', { batch_id: 'b', account_id: 'a' })).toBe('give exactly one of batch_id, account_id and document_id');
     expect(await h.callError('remove_stored_data', { batch_id: 'b_nope', dry_run: false })).toMatch(/^no batch b_nope/);
     expect(await h.callError('remove_stored_data', { account_id: 'nope', dry_run: false })).toMatch(/^unknown account nope/);
   });

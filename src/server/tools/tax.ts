@@ -119,7 +119,8 @@ export const listPotentialDeductionsTool = defineTool({
     'Returns the year\'s spending in categories related to common deductions and credits (child care, medical, donations, ' +
     'tuition, union dues, home office, moving), each with its total, CRA line and CRA page. Medical is one total, less ' +
     'claims an insurer paid into the account. uncategorized is money out with no category: more may be in there. It says ' +
-    'nothing about eligibility, which depends on facts the server does not have. Defaults to the previous calendar year.',
+    'nothing about eligibility, which depends on facts the server does not have. Defaults to the previous calendar year. ' +
+    'receipt_count and receipts_total_cents count receipts stored with ingest_statement document in its categories.',
   inputSchema: { tax_year: taxYearInput.optional() },
   handler: (ctx, a) => {
     const year = a.tax_year ?? Number(localDate(ctx.clock()).slice(0, 4)) - 1;
@@ -131,10 +132,15 @@ export const listPotentialDeductionsTool = defineTool({
        WHERE txn_date BETWEEN ? AND ? AND is_transfer = 0 AND category IN (SELECT value FROM json_each(?))`,
     );
     const stored = ctx.db.prepare(`SELECT name, parent FROM categories`).all() as { name: string; parent: string | null }[];
+    const receipts = ctx.db.prepare(
+      `SELECT COALESCE(SUM(amount_cents), 0) AS total, COUNT(*) AS n FROM documents
+       WHERE kind = 'receipt' AND doc_date BETWEEN ? AND ? AND category IN (SELECT value FROM json_each(?))`,
+    );
     const items = (data?.deductions ?? [])
       .map((d) => {
         const counted = withWholeGroups(d.categories, stored);
         const r = sum.get(from, to, JSON.stringify(counted)) as { total: number; n: number };
+        const rc = receipts.get(from, to, JSON.stringify(counted)) as { total: number; n: number };
         return {
           key: d.key,
           description: d.description,
@@ -143,11 +149,13 @@ export const listPotentialDeductionsTool = defineTool({
           total_cents: -r.total,
           total_display: display(-r.total),
           txn_count: r.n,
+          receipt_count: rc.n,
+          receipts_total_cents: rc.total,
           cra_line: d.cra_line,
           url: d.url,
         };
       })
-      .filter((d) => d.txn_count > 0);
+      .filter((d) => d.txn_count > 0 || d.receipt_count > 0);
     const unfiled = ctx.db
       .prepare(
         `SELECT COALESCE(SUM(amount_cents), 0) AS total, COUNT(*) AS n FROM transactions

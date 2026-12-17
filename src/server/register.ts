@@ -1,4 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { IMAGES, type ToolImage } from './tool.js';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import type { AppContext } from './context.js';
@@ -101,7 +102,10 @@ export function createServer(app: AppContext | (() => AppContext), tools: readon
           if (!tool.writes) checkCommonArgs(ctx, args);
           const result = await tool.handler(ctx, args as never);
           // Compact JSON: the reader is a model, and indentation cost ~26% more context per response for nothing.
-          return { content: [{ type: 'text' as const, text: JSON.stringify(result) }, ...notice()] };
+          const images = typeof result === 'object' && result !== null ? ((result as { [IMAGES]?: ToolImage[] })[IMAGES] ?? []) : [];
+          return {
+            content: [{ type: 'text' as const, text: JSON.stringify(result) }, ...images.map((i) => ({ type: 'image' as const, data: i.data, mimeType: i.mimeType })), ...notice()],
+          };
         } catch (err) {
           const known = startProblem(err);
           const message = known ?? storageErrorMessage(err) ?? (err instanceof Error ? err.message : String(err));

@@ -415,4 +415,29 @@ CREATE TABLE batch_pages (
 ) STRICT;
 `,
   },
+  {
+    version: 14,
+    description: "documents: receipts and bills read by the assistant; document_files: files stored as something other than a statement (a T4, a notice of assessment, a receipt), so the inbox counts them",
+    sql: `
+CREATE TABLE documents (
+  document_id   TEXT PRIMARY KEY,
+  kind          TEXT NOT NULL CHECK (kind IN ('receipt','bill')),
+  doc_date      TEXT NOT NULL,
+  payee         TEXT NOT NULL,
+  amount_cents  INTEGER NOT NULL CHECK (amount_cents >= 0),
+  category      TEXT,
+  due_date      TEXT,
+  source_path   TEXT,
+  created_at    TEXT NOT NULL,
+  ${DATE('doc_date')},
+  ${OPT_DATE('due_date')}
+) STRICT;
+CREATE TABLE document_files (
+  sha256       TEXT PRIMARY KEY,
+  stored_as    TEXT NOT NULL,
+  source_path  TEXT NOT NULL,
+  stored_at    TEXT NOT NULL
+) STRICT;
+`,
+  },
 ];

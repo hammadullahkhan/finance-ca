@@ -1,0 +1,164 @@
+/**
+ * T4 slips and notices of assessment as files (doc 04 §3.4), pictures handed to the model, and receipts and bills
+ * (doc 02 `ingest_statement` `document`). Figures read from a PDF reach the model, the page's name, address and SIN
+ * never do; a T4 or the RRSP limit is stored only on a second call that says whose it is.
+ */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { maskLongNumbers } from '../src/ingest/mask.js';
+import { readTaxDocument } from '../src/ingest/tax-docs.js';
+import { createHarness, type Harness } from './helpers/harness.js';
+import { makePdf } from './helpers/make-pdf.js';
+
+const spec = (name: string): string => readFileSync(new URL(`./fixtures/tax-docs/${name}`, import.meta.url), 'utf8');
+const T4 = makePdf(spec('t4.txt'));
+const NOA = makePdf(spec('noa.txt'));
+
+const pending = async (h: Harness): Promise<string[]> => ((await h.call('list_pending_statements')) as { pending: { path: string }[] }).pending.map((p) => p.path);
+
+describe('T4 slips', () => {
+  it('reads the boxes, stores nothing until the payer is given, then stores them as record_income_slip does', async () => {
+    const h = await createHarness();
+    const path = h.putStatement('inbox/t4-2025.pdf', T4);
+    const read = (await h.call('ingest_statement', { path })) as { status: string; reading: Record<string, unknown>; message: string };
+    expect(read.status).toBe('tax_document');
+    expect(read.reading).toMatchObject({
+      document: 't4',
+      tax_year: 2025,
+      figures: { employment_income_cents: 6500000, income_tax_deducted_cents: 1234567, cpp_cents: 375445, cpp2_cents: 0, ei_cents: 104912 },
+      other_boxes: { union_dues_cents: 52000, pension_adjustment_cents: 0 },
+      problem: null,
+    });
+    // Only figures: not the employer, the person, or any part of the SIN.
+    expect(JSON.stringify(read)).not.toMatch(/SAMPLE|789/);
+    expect(h.ctx.db.prepare('SELECT COUNT(*) FROM income_slips').pluck().get()).toBe(0);
+
+    const stored = (await h.call('ingest_statement', { path, payer: 'Sample Employer' })) as { status: string; recorded: Record<string, unknown> };
+    expect(stored.status).toBe('ok');
+    expect(stored.recorded).toMatchObject({ tax_year: 2025, payer: 'Sample Employer', kind: 't4', employment_income_cents: 6500000, ei_cents: 104912 });
+    expect(await pending(h)).toEqual([]);
+    expect(await h.call('ingest_statement', { path })).toMatchObject({ status: 'already_stored' });
+
+    // Removing the slip puts the file back in the inbox list.
+    await h.call('remove_income_slip', { tax_year: 2025, payer: 'Sample Employer' });
+    expect(await pending(h)).toEqual([path]);
+  });
+
+  it('refuses to store a slip whose boxes disagree, and says to read it with the user', async () => {
+    const h = await createHarness();
+    const path = h.putStatement('inbox/t4.pdf', makePdf(spec('t4.txt').replace(/(---page---[\s\S]*)65,000\.00/, '$156,000.00')));
+    const read = (await h.call('ingest_statement', { path })) as { reading: { problem: string | null } };
+    expect(read.reading.problem).toMatch(/box 14 shows 2 different amounts/);
+    expect(await h.callError('ingest_statement', { path, payer: 'Sample Employer' })).toMatch(/do not hold together.*record_income_slip \(source_file/);
+  });
+
+  it('payer goes only with a T4', async () => {
+    const h = await createHarness();
+    const path = h.putStatement('inbox/noa.pdf', NOA);
+    expect(await h.callError('ingest_statement', { path: h.putStatement('inbox/a.csv', '11/02/2026,FAKE SHOP,5.00,,95.00\n'), payer: 'X' })).toMatch(/not one/);
+    expect(await h.callError('ingest_statement', { path, payer: 'X' })).toMatch(/notice of assessment: pass account_id/);
+  });
+});
+
+describe('notices of assessment', () => {
+  it("stores next year's RRSP deduction limit as the RRSP's CRA figure, after checking the statement's own arithmetic", async () => {
+    const h = await createHarness();
+    const path = h.putStatement('inbox/noa-2025.pdf', NOA);
+    const read = (await h.call('ingest_statement', { path })) as { status: string; reading: Record<string, unknown> };
+    expect(read).toMatchObject({
+      status: 'tax_document',
+      reading: {
+        document: 'notice_of_assessment',
+        tax_year: 2025,
+        limit_year: 2026,
+        figures: { rrsp_deduction_limit_cents: 2670000, unused_rrsp_contributions_cents: 120000, available_contribution_room_cents: 2550000 },
+        problem: null,
+      },
+    });
+    expect(JSON.stringify(read)).not.toMatch(/SAMPLE/);
+    expect(await h.callError('ingest_statement', { path, account_id: 'rrsp' })).toMatch(/no account rrsp/);
+    await h.call('upsert_account_facts', { account_id: 'rrsp', create_account: { institution: 'Other', kind: 'rrsp' } });
+    const stored = (await h.call('ingest_statement', { path, account_id: 'rrsp' })) as { status: string; facts: { key?: string; fact_key?: string; value?: unknown }[] };
+    expect(stored.status).toBe('ok');
+    const fact = h.ctx.db.prepare(`SELECT fact_value, as_of_date, source FROM account_facts WHERE account_id = 'rrsp' AND fact_key = 'cra_reported_room_cents'`).get();
+    expect(fact).toEqual({ fact_value: '2670000', as_of_date: '2026-01-01', source: 'document' });
+    expect(await pending(h)).toEqual([]);
+  });
+
+  it('refuses a statement whose lines do not add up', () => {
+    const r = readTaxDocument(spec('noa.txt').replace('25,500.00', '25,050.00').split('\n').map((l) => l.replace(/@\d+ /g, '')));
+    expect(r?.problem).toMatch(/does not equal the available contribution room/);
+  });
+});
+
+describe('pictures', () => {
+  it('a picture path is handed to the model to read, with what to do next', async () => {
+    const h = await createHarness();
+    const path = h.putStatement('inbox/receipt.png', Buffer.from('synthetic png bytes'));
+    const res = await h.client.callTool({ name: 'ingest_statement', arguments: { path } });
+    const content = res.content as { type: string; text?: string; mimeType?: string; data?: string }[];
+    expect(JSON.parse(content[0]?.text ?? '{}')).toMatchObject({ status: 'needs_reading', picture_attached: true });
+    expect(content[1]).toMatchObject({ type: 'image', mimeType: 'image/png', data: Buffer.from('synthetic png bytes').toString('base64') });
+  });
+
+  it('one the model cannot view is described instead', async () => {
+    const h = await createHarness();
+    const r = (await h.call('ingest_statement', { path: h.putStatement('inbox/scan.heic', 'x') })) as { status: string; message: string; picture_attached?: boolean };
+    expect(r).toMatchObject({ status: 'needs_reading' });
+    expect(r.message).toMatch(/attach it to the chat/);
+    expect(r.picture_attached).toBeUndefined();
+  });
+
+  it('a T4 photo stored with record_income_slip source_file leaves the inbox list', async () => {
+    const h = await createHarness();
+    const path = h.putStatement('inbox/t4-photo.jpg', Buffer.from('synthetic jpg bytes'));
+    await h.call('record_income_slip', { tax_year: 2025, payer: 'Sample', kind: 't4', employment_income_cents: 100000, income_tax_deducted_cents: 10000, source_file: path });
+    expect(await pending(h)).toEqual([]);
+  });
+});
+
+describe('receipts and bills', () => {
+  it('a receipt counts toward its deduction category and is matched to the payment', async () => {
+    const h = await createHarness();
+    await h.call('ingest_statement', { path: h.putStatement('inbox/a.csv', '03/10/2025,FAKETOWN DENTAL,250.00,,750.00\n'), bank: 'TD', format: 'chequing_csv' });
+    const path = h.putStatement('inbox/dentist.jpg', Buffer.from('synthetic receipt'));
+    const r = (await h.call('ingest_statement', { document: { kind: 'receipt', date: '2025-03-10', payee: 'Faketown Dental', amount_cents: 25000, category: 'Dental', pages: [path] } })) as {
+      status: string;
+      document: { document_id: string; category: string };
+      paid_by: { date: string } | null;
+    };
+    expect(r).toMatchObject({ status: 'ok', document: { category: 'Dental' }, paid_by: { date: '2025-03-10' } });
+    expect(await pending(h)).toEqual([]);
+    const d = (await h.call('list_potential_deductions', { tax_year: 2025 })) as { potential_deductions: { key: string; receipt_count: number; receipts_total_cents: number }[] };
+    expect(d.potential_deductions.find((x) => x.receipt_count > 0)).toMatchObject({ receipt_count: 1, receipts_total_cents: 25000 });
+    // The same receipt again is one receipt.
+    await h.call('ingest_statement', { document: { kind: 'receipt', date: '2025-03-10', payee: 'Faketown Dental', amount_cents: 25000, category: 'Dental' } });
+    expect(h.ctx.db.prepare('SELECT COUNT(*) FROM documents').pluck().get()).toBe(1);
+    // Removed, its picture is waiting again.
+    await h.call('remove_stored_data', { document_id: r.document.document_id, dry_run: false });
+    expect(await pending(h)).toEqual([path]);
+  });
+
+  it('a bill shows in get_bills with its due date, paid once the payment is stored', async () => {
+    const h = await createHarness();
+    await h.call('ingest_statement', { document: { kind: 'bill', date: '2026-11-01', due_date: '2026-11-20', payee: 'Faketown Hydro', amount_cents: 11460 } });
+    const before = (await h.call('get_bills')) as { bills_on_file: { due_date: string; paid_by: unknown; category: string | null }[] };
+    expect(before.bills_on_file).toEqual([expect.objectContaining({ due_date: '2026-11-20', paid_by: null, category: 'Utilities' })]);
+    await h.call('ingest_statement', { path: h.putStatement('inbox/a.csv', '11/18/2026,FAKETOWN HYDRO,114.60,,885.40\n'), bank: 'TD', format: 'chequing_csv' });
+    const after = (await h.call('get_bills')) as { bills_on_file: { paid_by: { date: string } | null }[] };
+    expect(after.bills_on_file[0]?.paid_by).toMatchObject({ date: '2026-11-18' });
+  });
+
+  it('refuses a receipt dated in the future, an unknown category, or a due date on a receipt', async () => {
+    const h = await createHarness();
+    const base = { kind: 'receipt', date: '2026-01-05', payee: 'Sample', amount_cents: 100 };
+    expect(await h.callError('ingest_statement', { document: { ...base, date: '2027-01-01' } })).toMatch(/after today/);
+    expect(await h.callError('ingest_statement', { document: { ...base, category: 'Nope' } })).toMatch(/no category Nope/);
+    expect(await h.callError('ingest_statement', { document: { ...base, due_date: '2026-02-01' } })).toMatch(/due_date is for a bill/);
+    expect(await h.callError('ingest_statement', { document: base, path: 'inbox/x.csv' })).toMatch(/do not go with document/);
+  });
+});
+
+it('a SIN written with dashes keeps only its last 4 digits; a phone number and a date are untouched', () => {
+  expect(maskLongNumbers('SIN 123-456-789, call 416-555-1234 by 2026-11-03')).toBe('SIN …6789, call 416-555-1234 by 2026-11-03');
+});

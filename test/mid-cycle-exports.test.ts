@@ -75,7 +75,7 @@ describe('a card downloaded mid-cycle and again later', () => {
     const db = h.ctx.db;
     const before = db.prepare('SELECT * FROM shared_rows ORDER BY transaction_id').all();
     expect(before).toHaveLength(2);
-    db.exec(`DROP TABLE shared_rows; DROP TABLE batch_pages; ALTER TABLE income_slips DROP COLUMN person; UPDATE schema_meta SET value = '9' WHERE key = 'schema_version'`);
+    db.exec(`DROP TABLE shared_rows; DROP TABLE batch_pages; DROP TABLE documents; DROP TABLE document_files; ALTER TABLE income_slips DROP COLUMN person; UPDATE schema_meta SET value = '9' WHERE key = 'schema_version'`);
     db.close();
     const after = openDatabase(dbPath);
     expect(after.prepare('SELECT * FROM shared_rows ORDER BY transaction_id').all()).toEqual(before);

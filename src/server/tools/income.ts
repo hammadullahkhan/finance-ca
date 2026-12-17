@@ -5,6 +5,8 @@ import { localDate } from '../../ingest/dates.js';
 import { maskLongNumbers } from '../../ingest/mask.js';
 import { sumCents } from '../../money.js';
 import { defineTool, ToolError } from '../tool.js';
+import { forgetDocumentFiles } from '../../facts/documents.js';
+import { markFileStored, readSourceFile, sourceFileInput } from './source-file.js';
 import { centsInput, coverageWarning, display, isoDateSchema, redactor, sensitiveInput } from './shared.js';
 
 const taxYearInput = z.number().int().min(2000).max(2999); // not-a-figure: plausible tax-year bounds
@@ -41,8 +43,10 @@ export const recordIncomeSlipTool = defineTool({
     cpp2_cents: centsInput.default(0).describe('Second CPP contributions, T4 box 16A (QPP: 17A).'),
     ei_cents: centsInput.default(0).describe('EI premiums, T4 box 18.'),
     ppip_cents: centsInput.default(0).describe('Quebec parental insurance premiums, T4 box 55.'),
+    source_file: sourceFileInput,
   },
   handler: (ctx, a) => {
+    const file = a.source_file === undefined ? undefined : readSourceFile(ctx, a.source_file);
     const now = ctx.clock();
     const today = localDate(now);
     const year = String(a.tax_year);
@@ -87,6 +91,7 @@ export const recordIncomeSlipTool = defineTool({
         // The same payer with and without a person: one slip recorded twice, or two people's. Only the user knows.
         const others = listSlips(ctx.db, a.tax_year).filter((s) => s.slip_id !== slip.slip_id && slipId(s.tax_year, s.payer) === slipId(a.tax_year, payer) && (s.person === null || person === null));
         putSlip(ctx.db, slip, now);
+        if (file) markFileStored(ctx, file, `income_slip:${slip.slip_id}`);
         return {
           recorded: shapeSlip(slip),
           replaced: old ? shapeSlip(old) : null,
@@ -107,7 +112,10 @@ export const removeIncomeSlipTool = defineTool({
   handler: (ctx, a) => {
     const id = slipId(a.tax_year, maskLongNumbers(a.payer), a.person === undefined ? null : maskLongNumbers(a.person));
     const old = getSlip(ctx.db, id);
-    if (old) deleteSlip(ctx.db, id);
+    if (old) {
+      deleteSlip(ctx.db, id);
+      forgetDocumentFiles(ctx.db, `income_slip:${id}`);
+    }
     return { removed: old ? shapeSlip(old) : null, remaining_payers: listSlips(ctx.db, a.tax_year).map((s) => (s.person === null ? s.payer : `${s.payer} (${s.person})`)) };
   },
 });

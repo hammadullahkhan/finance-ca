@@ -1,0 +1,11 @@
+# Synthetic notice of assessment (makePdf spec). Every name and figure is made up.
+@40 Notice of assessment
+@40 Tax year 2025
+@40 SAMPLE PERSON, 1 SAMPLE STREET
+@40 RRSP deduction limit statement
+@40 RRSP deduction limit for 2025 @420 20,000.00
+@40 Minus: Allowable RRSP contributions deducted for 2025 @420 5,000.00
+@40 Plus: 18% of your 2025 earned income @420 11,700.00
+@40 RRSP deduction limit for 2026 @420 26,700.00
+@40 Minus: Unused RRSP contributions previously reported and available to deduct for 2026 @420 1,200.00
+@40 Available contribution room for 2026 @420 25,500.00

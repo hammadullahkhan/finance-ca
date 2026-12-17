@@ -177,8 +177,29 @@ the same file is a no-op based on content hash.
 | `replace_batch_id` | string | no | Required to proceed after a `period_overlap` result. Deletes that batch and all its transactions, then ingests this file, in one SQLite transaction. A file whose dates do not overlap that batch is refused (not a replacement; nothing changes). |
 | `allow_matching_account` | boolean | no | Default false. After a `matches_other_account` result, when the user confirms the file is a different account: store it anyway. |
 | `transcription` | object | one of | Instead of `path`: one statement the assistant read from pictures (a photo, a screenshot, a scanned PDF with no text), since the server has no OCR. `kind` (`chequing`\|`savings`\|`credit_card`), `bank` (optional), `account_last4` (optional, 4 digits), `period` {`from`, `to`}, `opening_balance_cents`, `closing_balance_cents`, `rows` [{`date`, `posted_date` (optional), `description`, `amount_cents`}], all signed (money out, and a card balance owed, negative), and `pages`: the picture files read, in page order, left out when the pictures were shown in the conversation. Stored only when opening + rows = closing to the cent and every row falls in the period (a card: up to 31 days before it); otherwise an error says by how much it is off and nothing is stored. A card reading with most rows positive and a positive closing balance is refused too: every sign reversed still adds up. A page that carries text, or is not a picture or PDF, is refused (pass it as `path`). Goes with `account_id`, `replace_batch_id` and `allow_matching_account`; not with `path`, `paths`, `all_pending`, `bank` or `format`. The batch carries the warning `transcribed_from_image` and parser `transcribed-image`; each page counts as ingested (`batch_pages`), and with no pages the figures themselves are the content hash. See doc 04 §3.3. |
+| `document` | object | one of | Instead of `path`: a receipt or bill the assistant read (a picture, a PDF, the conversation). `kind` (`receipt`\|`bill`), `date`, `payee` (a label; long numbers masked), `amount_cents` (total paid or due, positive), `due_date?` (bill only, not before `date`), `category?` (an existing category; default: the payee's, as for a transaction), `pages?` (the files read; each then counts as ingested). A date after today and an unknown category are refused. The same kind, date, payee and amount again is the same document (updated, not added). Returns `stored`, `document` (with `document_id`) and `paid_by`: the first money-out row of the same amount from 2 days before its date to 10 days after it (after the due date, for a bill), or null. Receipts count in `list_potential_deductions`, bills in `get_bills`; `remove_stored_data` `document_id` removes one. |
+| `payer` | string | no | With `path`, after a `tax_document` result for a T4: the employer as a label. Stores the figures read from the file as `record_income_slip` does, and the file counts as ingested. |
+| `person` | string | no | With `payer`, in a household with two earners: "me", "spouse". |
+
+**T4 slips and notices of assessment** (doc 04 §3.4). A PDF whose text is a T4 or a notice of assessment returns
+`tax_document` with `reading` and stores nothing: `document`, `tax_year`, `figures` (T4: the `record_income_slip`
+fields found; notice: `rrsp_deduction_limit_cents`, `unused_rrsp_contributions_cents`,
+`available_contribution_room_cents`, `fhsa_participation_room_cents` when printed), `other_boxes` (T4 boxes 20,
+44, 46, 52), `limit_year` (notice: the year its limit is for), `not_found` and `problem` (boxes that disagree,
+deductions over box 14, or a limit minus unused contributions that is not the available room). Only figures are
+returned: the name, address and SIN on the page never leave the server. A second call stores them: with `payer`
+for a T4; with `account_id`, an existing RRSP account, for a notice, whose deduction limit becomes that account's
+`cra_reported_room_cents` as of January 1 of `limit_year` (`source` `document`). A `problem`, or box 14, box 22 or
+the year not found, refuses the store, and the error says to read the document with the user and use
+`record_income_slip` or `upsert_account_facts` with `source_file`.
+
+**Pictures.** A picture `path` (`.png .jpg .jpeg .gif .webp`, up to 3.5 MB) returns `needs_reading` with
+`picture_attached: true` and the picture itself as an image in the result, so a client that cannot open files
+(Claude Desktop) can still read it. Other picture types, and larger files, return `needs_reading` with a message to
+attach it to the chat. With `paths`, pictures are not attached.
 
 `status` ∈ `ok` | `already_ingested` (same content hash; nothing written) |
+`tax_document` | `needs_reading` | `already_stored` (a file stored before as a T4, notice or receipt) |
 `period_overlap` (nothing written; see below) | `matches_other_account`
 (nothing written; see below) | `account_unclear` (nothing written; see below) |
 `needs_bank` (detection confidence < 0.6; nothing written, call again with
@@ -318,7 +339,8 @@ Line numbers and reasons are always shown.
 Undoes an ingest or an account entered by mistake: a file that is someone
 else's, or went into the wrong account.
 
-**Input:** exactly one of `batch_id` (one statement) and `account_id` (the
+**Input:** exactly one of `batch_id` (one statement), `document_id` (one receipt
+or bill: returns `document`; its files count as waiting again) and `account_id` (the
 account with everything stored for it); `dry_run` (default true: only returns
 what would go)
 
@@ -830,6 +852,10 @@ with `schedule_rows_total` and `schedule_truncated`.
 Recurring non-subscription obligations detected from transactions or entered
 manually: utilities, property tax, insurance, phone.
 
+`bills_on_file` lists the bills stored with `ingest_statement` `document` dated in the range (default: the last
+366 days): `document_id`, `payee` (null when redacted), `category`, `bill_date`, `due_date`, `amount_cents`,
+`paid_by` (the payment found, or null).
+
 **Input:** `bill_id?`, `from?`, `to?`. Without `bill_id`, returns every bill
 with its latest amount; with it, the full amount history so the model can spot
 increases. (One tool with a filter rather than a list/history pair; see "Tool
@@ -964,6 +990,10 @@ Canadian deductions or credits — childcare, medical, moving, union dues, home
 office, donations, tuition — with the user's own totals attached and a pointer
 to the relevant CRA line number.
 
+Each item also has `receipt_count` and `receipts_total_cents`: receipts stored
+with `ingest_statement` `document` dated in the year in its categories. An item
+with receipts and no transactions is listed too.
+
 It returns *data and line numbers*, not "you should claim this." Eligibility
 is a question for the model and ultimately for an accountant.
 
@@ -1023,7 +1053,9 @@ two earners), `kind` ∈ `t4`|`pay_stub`,
 (box 14), `income_tax_deducted_cents` (box 22), `cpp_cents?` (16, or QPP 17),
 `cpp2_cents?` (16A, or 17A), `ei_cents?` (18), `ppip_cents?` (55). Box numbers
 are from CRA guide RC4120 (retrieved 2026-12-12). Box 22 leaves out Quebec
-provincial tax, which is on the RL-1 slip and is not covered.
+provincial tax, which is on the RL-1 slip and is not covered. `source_file?`:
+the inbox file the figures were read from (a photo of the slip); it then counts
+as ingested, and `remove_income_slip` makes it wait again.
 
 **Returns:** `recorded` and `replaced` (the earlier figures, or `null`).
 One record per payer, tax year and person, case ignored. When the same payer is
@@ -1043,7 +1075,8 @@ property assessed value.
 
 **Input:** `account_id`, `facts` (object; `null` deletes a key), `source` ∈
 `user_stated`|`document`, `as_of_date?` (default today), `create_account?`
-(`institution`, `kind`, `mask?` — last 4 digits only), `nickname?`,
+(`institution`, `kind`, `mask?` — last 4 digits only), `nickname?`, `source_file?` (the inbox
+file the figures were read from, such as a photo of a notice of assessment; it then counts as ingested),
 `beneficiaries?` (RESP only: `label`, `birth_year`, statement figures,
 `cesg_age_16_17_condition_met`; `beneficiary_id` to update, `remove`).
 Without `beneficiary_id`, `label` + `birth_year` name the beneficiary: an

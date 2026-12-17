@@ -6,6 +6,7 @@ import { ensureAccount, getAccount } from '../../store/repositories/accounts.js'
 import { ACCOUNT_KINDS, INSTITUTIONS, OWED_KINDS } from '../../types.js';
 import type { DB } from '../../store/db.js';
 import { defineTool, ToolError } from '../tool.js';
+import { markFileStored, readSourceFile, sourceFileInput } from './source-file.js';
 import { centsInput, checkAccountIdHasNoNumber, idInput, isoDateSchema } from './shared.js';
 import { localDate } from '../../ingest/dates.js';
 import { maskLongNumbers } from '../../ingest/mask.js';
@@ -103,6 +104,7 @@ export const upsertAccountFactsTool = defineTool({
     beneficiaries: z.array(beneficiaryInput).optional().describe('RESP accounts only.'),
     as_of_date: isoDateSchema.optional().describe('Date the figures are true as of: today or earlier. Defaults to today.'),
     source: z.enum(['user_stated', 'document']).default('user_stated'),
+    source_file: sourceFileInput,
   },
   handler: (ctx, input) => {
     // Rule 8: a full account or card number typed into free text (a nickname, a label) is masked to its last 4
@@ -274,6 +276,7 @@ export const upsertAccountFactsTool = defineTool({
       throw err;
     }
 
+    if (a.source_file !== undefined) markFileStored(ctx, readSourceFile(ctx, a.source_file), `account_facts:${a.account_id}`);
     const acct = getAccount(ctx.db, a.account_id);
     return {
       account: { account_id: a.account_id, institution: acct?.institution, kind, nickname: acct?.nickname ?? null, mask: acct?.mask ?? null },

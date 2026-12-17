@@ -212,7 +212,7 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
 &lt;TRNAMT&gt;-84.75
 &lt;NAME&gt;ROGERS WIRELESS
 &lt;/STMTTRN&gt;</pre><span class="tag">OFX, QFX</span></div><h3>Quicken or Money file</h3><p>A standard format many banks offer. The best choice if your bank’s CSV isn’t read well.</p></div>
-<div><div class="doc typed num"><p><span>Mortgage rate</span><b>4.5%</b></p><p><span>Payment</span><b>$2,500</b></p><p><span>TFSA room (CRA)</span><b>$18,500</b></p><p><span>Home value</span><b>optional</b></p><span class="tag">You type it</span></div><h3>Facts you tell Claude</h3><p>Mortgage terms, CRA contribution room, RESP grants, and your T4 or pay stub. Claude can also read these from a photo you attach to the chat. Cover your SIN first.</p></div>
+<div><div class="doc typed num"><p><span>Mortgage rate</span><b>4.5%</b></p><p><span>Payment</span><b>$2,500</b></p><p><span>TFSA room (CRA)</span><b>$18,500</b></p><p><span>Home value</span><b>optional</b></p><span class="tag">You type it</span></div><h3>Facts you tell Claude</h3><p>Mortgage terms, CRA contribution room, RESP grants, and your T4 or pay stub. A T4 or notice of assessment PDF in the inbox is read for you; a photo, Claude reads. Receipts and bills go in the same way. Cover your SIN on a photo first.</p></div>
 </div>
 <div class="banks"><div><h3>Which banks</h3><p class="note" style="margin-top:8px;font-size:16px">CSV layouts differ by bank. TD’s CSV files have been checked against real downloads. The others were written without a real file to compare, so check the first import closely.</p></div>
 <table><thead><tr><th>Bank</th><th>Account CSV</th><th>Card CSV</th><th>Card PDF</th></tr></thead><tbody>
@@ -333,7 +333,7 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
 <tbody>
 <tr><td>Setup</td><td>None. Attach the file and ask.</td><td>Install the extension once, and save downloads in one folder.</td></tr>
 <tr><td>Where it works</td><td>Anywhere Claude runs, phone and web included.</td><td>Claude Desktop and Claude Code on your computer.</td></tr>
-<tr><td>Files it reads</td><td>Any, including scans and photos.</td><td>CSV, OFX and QFX, and PDF statements. No scans. Canadian dollars only.</td></tr>
+<tr><td>Files it reads</td><td>Any, including scans and photos.</td><td>CSV, OFX and QFX, PDF statements, T4 slips and notices of assessment. Scans and photos through Claude, kept only when they add up. Canadian dollars only.</td></tr>
 <tr><td>The arithmetic</td><td>Claude adds the rows itself, and can slip on a long statement.</td><td>Added by the tools in whole cents. The same question gives the same figure.</td></tr>
 <tr><td>Checks</td><td>None. A missing month or a file added twice goes unnoticed.</td><td>Every statement must add up to its closing balance. Duplicates are caught, gaps are named.</td></tr>
 <tr><td>Memory</td><td>Each chat starts empty. A year of statements may not fit in one.</td><td>Years of history stay on your computer, ready in every chat.</td></tr>

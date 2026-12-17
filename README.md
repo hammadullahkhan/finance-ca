@@ -81,6 +81,14 @@ warning `transcribed_from_image`: the sum cannot catch a misread date or descrip
 the whole picture goes to Claude, as any chat attachment does, so cover anything on the page you would
 rather it did not see.
 
+**T4 slips, notices of assessment, receipts and bills.** A T4 or notice of assessment PDF in the inbox is read
+by the server itself: Claude gets only the box figures (never the name, address or SIN on the page) and
+stores them once you say whose they are, the T4 under its employer and the notice's RRSP deduction limit on
+your RRSP account. A notice whose lines do not add up (limit minus unused contributions should equal the
+available room) is refused. These readers are new: check the figures they report against the paper. A
+receipt or bill, in a picture or the chat, Claude reads and stores as a document: receipts appear next to
+the deduction categories at tax time, bills in the bills list with whether a matching payment was found.
+
 Scanned PDFs (images with no text layer) are not supported: there is no OCR.
 
 **Years of statements.** Put them all in the inbox, in folders if you like (`inbox/2023/`, up to 5 levels), and
@@ -262,7 +270,8 @@ Restart Claude Desktop, put a statement in `inbox/`, and ask:
 
 ### Using it day to day
 
-- **Statements** go in `inbox/`, or a folder inside it. Pictures put there are not read.
+- **Statements** go in `inbox/`, or a folder inside it, with T4 slips, notices of assessment, receipts and
+  bills. Claude reads pictures there itself: the server has no OCR.
 - **Figures no statement has** (a home value, a loan balance, a T4 or pay stub) are
   told to Claude in the chat, typed or as a screenshot, and it stores them: *"Record my
   latest pay stub"*. Whatever you attach goes to the model, so cover your SIN, address

@@ -32,6 +32,8 @@ import { MAX_STATEMENT_BYTES, type ParseResult, type ParserInput, type ParserWar
 import { findMatchingAccount, MATCH_WINDOW_DAYS, type AccountMatch } from './cross-account.js';
 import { findBalanceBreaks } from '../analysis/balance-breaks.js';
 import { PICTURE_FILE, transcriptionParser, type Transcription } from './transcription.js';
+import { readTaxDocument, type TaxDocumentReading } from './tax-docs.js';
+import { documentFileStored } from '../facts/documents.js';
 
 export interface IngestRequest {
   path: string;
@@ -96,6 +98,12 @@ export type IngestResult =
       candidate_accounts?: CandidateAccount[];
     }
   | ({ status: 'matches_other_account'; account_id: string; message: string } & AccountMatch)
+  /** A T4 or notice of assessment: read, not stored. The tool stores it once it knows whose (payer, account_id). */
+  | { status: 'tax_document'; reading: TaxDocumentReading; message: string }
+  /** A picture: the server has no OCR, so the assistant reads it; `picture` is handed to it when it can view one. */
+  | { status: 'needs_reading'; message: string; picture?: { mime_type: string; base64: string } }
+  /** Stored before as something other than a statement (a T4, a receipt). */
+  | { status: 'already_stored'; stored_as: string; message: string }
   | {
       status: 'account_unclear';
       message: string;
@@ -186,6 +194,11 @@ export async function ingestStatement(
   const hash = sha256(bytes);
   const before = alreadyIngested(ctx.db, [hash]);
   if (before) return before;
+  if (documentFileStored(ctx.db, hash)) {
+    const row = ctx.db.prepare(`SELECT stored_as FROM document_files WHERE sha256 = ?`).pluck().get(hash) as string;
+    return { status: 'already_stored', stored_as: row, message: 'This file was stored before; nothing was written.' };
+  }
+  if (PICTURE_FILE.test(abs)) return pictureToRead(abs, bytes);
 
   // 2. Pick a parser; below the confidence bar, ask rather than guess.
   const input: ParserInput = { bytes, filename: basename(abs) };
@@ -210,7 +223,46 @@ export async function ingestStatement(
       );
     }
   }
+  if (input.pdf) {
+    const reading = readTaxDocument(input.pdf.lines.map((l) => l.text));
+    if (reading) return { status: 'tax_document', reading, message: TAX_DOCUMENT_NEXT[reading.document] };
+  }
   return storeStatement(ctx, { hashes: [hash], display, input }, req, enricher, parsers);
+}
+
+/** A T4 or notice of assessment read from a PDF's text, with the file's hash and shown path; null for any other file. */
+export async function readTaxDocumentFile(ctx: AppContext, path: string): Promise<{ reading: TaxDocumentReading; hash: string; shown: string } | null> {
+  const { abs, display } = resolveStatementPath(path, ctx.config.filesDir, ctx.config.statementsDir);
+  if (!/\.pdf$/i.test(abs) || statSync(abs).size > MAX_STATEMENT_BYTES) return null;
+  const bytes = readFileSync(abs);
+  if (!isPdf(bytes)) return null;
+  let lines: string[];
+  try {
+    lines = (await extractPdfLayout(bytes)).lines.map((l) => l.text);
+  } catch {
+    return null;
+  }
+  const reading = readTaxDocument(lines);
+  return reading ? { reading, hash: sha256(bytes), shown: maskLongNumbers(display) } : null;
+}
+
+const TAX_DOCUMENT_NEXT: Record<TaxDocumentReading['document'], string> = {
+  t4: 'A T4 slip: figures read, nothing stored yet. Show them to the user; call again with payer (the employer, as a label) and person if two people file, to store them as record_income_slip does. Ask the user for anything in not_found.',
+  notice_of_assessment:
+    'A notice of assessment: figures read, nothing stored yet. Call again with account_id, the RRSP account (upsert_account_facts create_account makes one), to store rrsp_deduction_limit_cents as its cra_reported_room_cents for limit_year. unused_rrsp_contributions_cents are not room: say so if not zero.',
+};
+
+/** Kinds of picture the model can view, and the largest one handed over (encoded, it grows by a third). */
+const VIEWABLE: Readonly<Record<string, string>> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
+export const MAX_PICTURE_BYTES = 3_500_000; // not-a-figure: byte count
+
+function pictureToRead(abs: string, bytes: Buffer): IngestResult {
+  const mime = VIEWABLE[abs.split('.').pop()?.toLowerCase() ?? ''];
+  const what =
+    'A picture: the server has no OCR. Read it, then store what it shows: a statement with transcription (pages: [this path]); a receipt or bill with document; a T4 with record_income_slip, or a notice of assessment with upsert_account_facts (source_file: this path).';
+  if (mime === undefined) return { status: 'needs_reading', message: `${what} This kind of picture cannot be handed over: ask the user to attach it to the chat, or save it as JPEG or PNG.` };
+  if (bytes.length > MAX_PICTURE_BYTES) return { status: 'needs_reading', message: `${what} It is over ${String(MAX_PICTURE_BYTES)} bytes, too large to hand over: ask the user to attach it to the chat, or save a smaller copy.` };
+  return { status: 'needs_reading', message: `${what} The picture is attached to this result.`, picture: { mime_type: mime, base64: bytes.toString('base64') } };
 }
 
 /** 1. Idempotency: any of these contents was ingested before. */

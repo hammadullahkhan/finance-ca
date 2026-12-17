@@ -22,6 +22,12 @@ description: Load new bank, credit card, mortgage or investment statements into 
    negative), with `pages` listing the files in order. Pages of one statement go in one call.
    If it does not add up, the error says by how much: look again rather than adjust a figure
    to fit, and if it still does not add up, tell the user which statement and why.
+   `ingest_statement` with the picture's path returns it to you to read. A picture that is not
+   a statement: a receipt or bill goes in as `document` (kind, date, payee, amount, `pages`); a
+   T4 with `record_income_slip` and a notice of assessment with `upsert_account_facts`, each with
+   `source_file`.
+   A `tax_document` result is a T4 or notice of assessment PDF: say what was read, then call
+   again with `payer` (T4) or the RRSP `account_id` (notice) to store it.
 5. A statement that did not add up (opening + transactions ≠ closing) is stored but flagged, and
    each of `balance_breaks` means statements are missing between two dates: say so plainly.
 6. Then call `get_uncategorized`. If rows are waiting, offer the `fix-categories` workflow.

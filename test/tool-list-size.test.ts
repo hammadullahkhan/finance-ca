@@ -13,7 +13,9 @@ it('the tool list stays small', async () => {
   // by_year and possible_continuations (years of statements at a glance, a replaced card) about 250 more. ingest_statement's
   // transcription (a photo or scan read by the model, the only way in for a statement on paper) about 1,500: its rows
   // need a schema, since a figure in the wrong field is refused only once the whole statement has been read.
-  expect(JSON.stringify(tools).length).toBeLessThan(46_800);
+  // T4s and notices of assessment read from their PDFs, receipts and bills (payer, person, document, source_file,
+  // document_id) about 1,850: tax documents and receipts had no way in but typing every figure.
+  expect(JSON.stringify(tools).length).toBeLessThan(48_800);
   expect(tools.filter((t) => (t.description?.length ?? 0) > 1_500).map((t) => t.name)).toEqual([]);
 });
 

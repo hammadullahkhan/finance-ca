@@ -5,7 +5,9 @@ import { sha256 } from '../../ingest/natural-key.js';
 import { prorate } from '../../money.js';
 import type { AppContext } from '../context.js';
 import { defineTool, ToolError } from '../tool.js';
-import { addRange, coverageWarning, idInput, display, rangeInput, Where } from './shared.js';
+import { addRange, coverageWarning, idInput, display, rangeInput, redactor, Where } from './shared.js';
+import { listDocuments, paidBy } from '../../facts/documents.js';
+import { addDays, localDate } from '../../ingest/dates.js';
 
 /** Categories that hold obligations rather than discretionary spending (doc 02 `get_bills`). */
 export const BILL_CATEGORIES = ['Mortgage/Rent', 'Property Tax', 'Utilities', 'Home Insurance', 'Condo Fees', 'Auto Insurance', 'Insurance', 'Loan Payment', 'Childcare'] as const;
@@ -49,7 +51,7 @@ export const getBillsTool = defineTool({
     'Returns bills seen in transactions (utilities, phone and internet, property tax, insurance, rent or mortgage, loan ' +
     'payments, childcare) by payee: latest and previous amount, count and average; cadence and next_expected_date if it recurs (get_recurring_charges). With bill_id: that bill\'s full history. ' +
     'Bills are found by category (categories_counted): an uncategorized one appears once categorized, and ' +
-    'get_recurring_charges finds those filed elsewhere.',
+    'get_recurring_charges finds those filed elsewhere. bills_on_file: bills stored with ingest_statement document, each with paid_by (the payment found) or null.',
   inputSchema: {
     bill_id: idInput.optional(),
     ...rangeInput,
@@ -109,7 +111,27 @@ export const getBillsTool = defineTool({
           };
         })
         .sort((x, y) => (x.latest_amount_cents ?? 0) - (y.latest_amount_cents ?? 0) || (x.bill_id < y.bill_id ? -1 : x.bill_id > y.bill_id ? 1 : 0)),
+      bills_on_file: billsOnFile(ctx, a.from, a.to),
       coverage_warning: coverageWarning(ctx, a.from, a.to),
     };
   },
 });
+
+/** Bills stored as documents, dated in the range (default: the last year and what is still due). */
+function billsOnFile(ctx: AppContext, from: string | undefined, to: string | undefined): Record<string, unknown>[] {
+  const today = localDate(ctx.clock());
+  const redact = redactor(ctx, false);
+  return listDocuments(ctx.db, 'bill', from ?? addDays(today, -366), to ?? today).map((d) => {
+    const r = redact(d.category);
+    return {
+      document_id: d.document_id,
+      payee: r.hideText ? null : d.payee,
+      category: r.category,
+      bill_date: d.doc_date,
+      due_date: d.due_date,
+      amount_cents: d.amount_cents,
+      amount_display: display(d.amount_cents),
+      paid_by: paidBy(ctx.db, d, addDays),
+    };
+  });
+}

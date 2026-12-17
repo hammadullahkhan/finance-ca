@@ -284,6 +284,26 @@ account, overlap, dedup and storage steps as a file.
   tools return. A picture is shown to the model whole, as any chat
   attachment is, including what else is on the page (a name, an address).
 
+### 3.4 T4 slips and notices of assessment (decision, user, 2026-12-16) — PROVISIONAL
+
+`src/ingest/tax-docs.ts` reads the text of a T4 or a notice of assessment PDF; the pipeline asks it before any
+statement parser. Written from CRA's published box numbers (RC4120) and the wording of the notice's RRSP deduction
+limit statement, not from a real file: it stays PROVISIONAL until checked against real (altered) ones.
+
+- **Detection:** a notice says "Notice of assessment" (or reassessment, or the French); a T4 says "T4" and
+  "Statement of Remuneration Paid" (or the French).
+- **T4:** each box number on a line is followed by its amount before the next box number ("14 Employment income
+  65,000.00 22 Income tax deducted 12,345.67"). Boxes 14, 16/17, 16A/17A, 18, 22, 55 fill `record_income_slip`;
+  20, 44, 46, 52 are reported. The same box with two different amounts (two slips in one file) is a problem, not
+  a guess. The year comes from a "Year" label.
+- **Notice:** the RRSP statement names two years; the latest is the one stated. The gate is the statement's own
+  arithmetic: deduction limit - unused contributions = available contribution room.
+- Only figures leave the server; the name, address and SIN printed beside them never do (rule 8). A SIN written
+  with dashes is masked like an account number wherever text is stored.
+- Nothing is stored on the first call: the second says whose it is (`payer`, or the RRSP `account_id`).
+- Pictures of either go through the assistant: `record_income_slip` or `upsert_account_facts` with
+  `source_file`. Receipts and bills too, with `ingest_statement` `document`.
+
 ## 4. Detection pipeline
 
 ```

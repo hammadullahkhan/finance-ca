@@ -16,7 +16,8 @@ The tax year is `$ARGUMENTS` if given, else the current year.
      the RRSP deduction limit on their latest Notice of Assessment, TFSA room on January 1 in
      CRA My Account, FHSA participation room on the Notice of Assessment or My Account.
      Store it as `cra_reported_room_cents` with `upsert_account_facts` (`create_account` if the
-     plan has no statements), then call again.
+     plan has no statements), then call again. A notice of assessment PDF in the inbox:
+     `ingest_statement` reads it, and a second call with the RRSP `account_id` stores the limit.
    - **Never estimate contribution room**: only CRA can state it, and a guess can cause an
      over-contribution penalty.
 3. For an RESP, call `get_resp_status` for the year: per child, contributions, CESG received

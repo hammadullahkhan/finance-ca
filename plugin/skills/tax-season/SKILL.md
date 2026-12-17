@@ -8,15 +8,20 @@ description: Gather the user's tax-year figures from their own records (finance-
 The tax year is `$ARGUMENTS` if given, else the previous calendar year.
 
 1. `get_income_and_tax_summary` for the year: slips on file, income and tax withheld.
-   If a slip is missing (a T4 from an employer whose pay appears in the transactions, a T5),
-   ask the user for its boxes and store it with `record_income_slip`. Never invent a figure.
+   If a slip is missing (a T4 from an employer whose pay appears in the transactions, a T5):
+   a T4 PDF in the inbox goes through `ingest_statement` (it returns the boxes read; call again
+   with `payer` to store them); a photo of one you read, then `record_income_slip` with
+   `source_file`; otherwise ask the user for its boxes. Never invent a figure.
 2. `list_potential_deductions` for the year: the user's spending in categories that commonly
    map to a deduction or credit (childcare, medical, moving, union dues, home office,
-   donations, tuition), with totals and the CRA line. Eligibility is for the user, or their
-   tax preparer, to confirm.
+   donations, tuition), with totals and the CRA line, and the receipts on file for each
+   (receipts the user has go in with `ingest_statement` `document`). Eligibility is for the
+   user, or their tax preparer, to confirm.
 3. `get_registered_room` for `rrsp`, `tfsa` and `fhsa`, and `get_resp_status` if an RESP is on
    file. Where the answer has `requires_user_input`, ask the user for the figure from their CRA
-   Notice of Assessment or My Account and store it with `upsert_account_facts`.
+   Notice of Assessment or My Account and store it with `upsert_account_facts`. A notice of
+   assessment PDF in the inbox can be read by `ingest_statement`: call again with the RRSP
+   `account_id` to store its deduction limit.
    **Never estimate contribution room**: only CRA can state it, and a guess can cause an
    over-contribution penalty.
 4. `estimate_tax` with the income, CPP, EI and RRSP deduction from step 1: federal and

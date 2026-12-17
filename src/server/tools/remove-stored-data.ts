@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { deleteDocument, forgetDocumentFiles, getDocument } from '../../facts/documents.js';
 import { refreshRecurring } from '../../analysis/recurring.js';
 import { recategorizeAll } from '../../categorize/recategorize.js';
 import { detectTransfers } from '../../categorize/transfers.js';
@@ -62,7 +63,7 @@ export const removeStoredDataTool = defineTool({
   name: 'remove_stored_data',
   writes: true,
   description:
-    'Removes one ingested statement (batch_id) or one whole account (account_id): a file that is someone else\'s or went ' +
+    'Removes one ingested statement (batch_id), one receipt or bill (document_id) or one whole account (account_id): a file that is someone else\'s or went ' +
     'into the wrong account, or an account entered by mistake. Give exactly one. dry_run (default true) only returns what ' +
     'would go. Removing an account also removes its stated balances, facts and beneficiaries, which no file can restore. ' +
     'Files on disk are never touched and can be ingested again. An account closed or paid off is not a mistake: set its ' +
@@ -70,10 +71,17 @@ export const removeStoredDataTool = defineTool({
   inputSchema: {
     batch_id: idInput.optional().describe('The statement to remove (from ingest_statement or a coverage_warning).'),
     account_id: idInput.optional().describe('The account to remove, with everything stored for it.'),
+    document_id: idInput.optional().describe('A receipt or bill stored with ingest_statement document.'),
     dry_run: z.boolean().default(true),
   },
   handler: (ctx, a) => {
-    if ((a.batch_id === undefined) === (a.account_id === undefined)) throw new ToolError('give exactly one of batch_id and account_id');
+    if ([a.batch_id, a.account_id, a.document_id].filter((x) => x !== undefined).length !== 1) throw new ToolError('give exactly one of batch_id, account_id and document_id');
+    if (a.document_id !== undefined) {
+      const d = getDocument(ctx.db, a.document_id);
+      if (!d) throw new ToolError(`no document ${a.document_id}`);
+      if (!a.dry_run) deleteDocument(ctx.db, d.document_id);
+      return { dry_run: a.dry_run, removed: !a.dry_run, document: d };
+    }
     const db = ctx.db;
     const removal = db
       .transaction((): Removal => {
@@ -82,6 +90,7 @@ export const removeStoredDataTool = defineTool({
         for (const s of plan.statements) deleteBatch(db, s.batch_id);
         if (plan.account_removed) {
           for (const table of ['balances', 'account_facts', 'resp_beneficiaries', 'accounts']) db.prepare(`DELETE FROM ${table} WHERE account_id = ?`).run(plan.account_id);
+          forgetDocumentFiles(db, `account_facts:${plan.account_id}`);
         }
         // Transfers paired with the removed rows, and recurring charges that counted them, are worked out again.
         recategorizeAll(db, { dryRun: false });

@@ -49,11 +49,13 @@ describe('numbers written in groups (dashes, dots, several spaces)', () => {
     ['ACCT 12345-6789012', 'ACCT …9012'],
     ['TRANSIT 00123-004-1234567', 'TRANSIT …4567'],
     ['4500  1234  5678  9012', '…9012'],
+    // A SIN as printed on a T4 or notice of assessment: three groups of three.
+    ['SIN 123-456-789', 'SIN …6789'],
   ])('masks %j → %j', (raw, masked) => {
     expect(maskLongNumbers(raw)).toBe(masked);
   });
 
-  it.each(['ON 2026-11-03', 'X 2026.11.03', 'PHONE 416-555-1234', 'PERIOD 2026-11-03-2026-11-30', 'ID 123-456-789', 'AMT 1,234,567.89', 'V1.2.3', '4500********9012'])(
+  it.each(['ON 2026-11-03', 'X 2026.11.03', 'PHONE 416-555-1234', 'PERIOD 2026-11-03-2026-11-30', 'AMT 1,234,567.89', 'V1.2.3', '4500********9012'])(
     'leaves %j alone',
     (raw) => {
       expect(maskLongNumbers(raw)).toBe(raw);
