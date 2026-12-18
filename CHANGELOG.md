@@ -4,7 +4,9 @@ All notable changes. Versions follow [Semantic Versioning](https://semver.org/):
 a parser layout fix is a patch, a new tool or parser a minor, a changed tool
 contract a major. Parser output changes also bump that parser's `version`.
 
-## [0.1.0] — not yet published
+## [0.1.0] — 2026-12-18
+
+Released on GitHub with the Windows extension file; not yet on npm.
 
 First public version. Local only: no network access at runtime.
 

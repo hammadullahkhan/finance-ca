@@ -198,6 +198,8 @@ file to begin a new database, then ingest your statements again.
 
 ### As an extension (one file, no Node.js needed)
 
+For Windows, download `finance-ca-<version>-win32.mcpb` from the
+[latest release](https://github.com/hammadullahkhan/finance-ca/releases/latest). On another system,
 `npm run build:extension` in a copy of this repository makes
 `build/finance-ca-<version>-<system>.mcpb` for the system it runs on. In
 Claude Desktop open Settings → Desktop app → Extensions → Manage (in some versions Settings has its own
