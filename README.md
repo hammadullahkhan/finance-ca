@@ -363,8 +363,9 @@ The full contract is in [docs/02-mcp-tools.md](./docs/02-mcp-tools.md).
 **What it does:**
 - Makes no network connections. There is no telemetry, update check or
   exchange-rate lookup; `test/no-network.test.ts` blocks a release otherwise.
-- Stores only the last 4 digits of any account or card number, and no names or
-  addresses.
+- Stores only the last 4 digits of any account or card number, and no names,
+  addresses or SIN. From a T4 or notice of assessment PDF only the figures are
+  read; the name, address and SIN printed beside them never leave the server.
 - Hides merchant names for health categories (pharmacy, dental, vision,
   practitioners) by default, since they can reveal a diagnosis.
 - Reads statements only from the configured statements folder; paths and links leading outside it are refused.
@@ -374,7 +375,8 @@ The full contract is in [docs/02-mcp-tools.md](./docs/02-mcp-tools.md).
   use a cloud-hosted model (such as Claude Desktop with Anthropic's API), the
   tool results — transaction descriptions, amounts, balances — are sent to that
   provider as part of the conversation. A photographed or scanned statement
-  is shown to the model whole, page and all, for it to read. Use `redact_merchants`, or a local
+  is shown to the model whole, page and all, for it to read; so is a photo of a
+  receipt, bill or T4. Use `redact_merchants`, or a local
   model, if that matters to you.
 - It does not encrypt the database. `data/finance.db` is protected only by your
   operating system's file permissions; use disk encryption.

@@ -41,6 +41,10 @@ because users will reasonably ask:
 | Full account numbers | **Never stored** | No |
 | Transaction amounts, dates, merchants | Yes | **Yes — when a tool returns them** |
 | Account masks (last 4) | Yes | Yes |
+| T4 slips and notices of assessment (PDF) | The figures, once the user says whose; the file itself is only hashed | The figures read; **never** the name, address or SIN beside them |
+| Pictures (photos, screenshots, scans) | Only what the model reads and passes back, checked; the file is only hashed | **Yes, the whole picture**, as any chat attachment is: the server has no OCR |
+| Receipts and bills | Kind, date, payee (long numbers masked), amount, category, due date | Yes, when listed; a health payee only with `include_sensitive_detail` |
+| SIN | **Never stored**: a SIN written 123-456-789 is masked to its last 4 like an account number | No |
 
 The second column is the honest part people gloss over: **tool results are sent
 to the model to be reasoned over.** That is the entire point of the
@@ -67,6 +71,11 @@ provides:
   `source_path` is masked too: bank downloads are often named with the
   account number. Migration 6 masks these fields in a database written
   before; the `finance.db.pre-v5.bak` it leaves holds the old text.
+- A file stored as a T4, notice, receipt or bill is recorded by its content hash and masked
+  path (`document_files`), so it leaves the inbox list; its contents are not kept.
+- A picture is sent to the model only when `ingest_statement` is called with its path (or the
+  user attaches it). The README tells the user to cover anything on it they would rather the
+  model did not see.
 - A `redact_merchants` setting replaces merchant names with category labels in
   tool output, for users who want category-level analysis only.
 
