@@ -8,10 +8,13 @@ description: Gather the user's tax-year figures from their own records (finance-
 The tax year is `$ARGUMENTS` if given, else the previous calendar year.
 
 1. `get_income_and_tax_summary` for the year: slips on file, income and tax withheld.
-   If a slip is missing (a T4 from an employer whose pay appears in the transactions, a T5):
-   a T4 PDF in the inbox goes through `ingest_statement` (it returns the boxes read; call again
-   with `payer` to store them); a photo of one you read, then `record_income_slip` with
-   `source_file`; otherwise ask the user for its boxes. Never invent a figure.
+   If a T4 is missing (an employer whose pay appears in the transactions): a T4 PDF in the
+   inbox goes through `ingest_statement` (it returns the boxes read; call again with `payer` to
+   store them); a photo of one you read, then `record_income_slip` with `source_file`; otherwise
+   ask the user for its boxes. Never invent a figure.
+   Only T4s and pay stubs are stored. For a T5, ask for its box 13 interest and pass it to
+   `estimate_tax` as `other_income_cents`; its dividends, like capital gains and pension income,
+   are not modelled (`unsupported`): say they are left out.
 2. `list_potential_deductions` for the year: the user's spending in categories that commonly
    map to a deduction or credit (childcare, medical, moving, union dues, home office,
    donations, tuition), with totals and the CRA line, and the receipts on file for each
