@@ -86,7 +86,7 @@ by the server itself: Claude gets only the box figures (never the name, address 
 stores them once you say whose they are, the T4 under its employer and the notice's RRSP deduction limit on
 your RRSP account. A notice whose lines do not add up (limit minus unused contributions should equal the
 available room) is refused. These readers are new: check the figures they report against the paper. A
-receipt or bill, in a picture or the chat, Claude reads and stores as a document: receipts appear next to
+receipt or bill, as a PDF, a picture or in the chat, Claude reads and stores as a document: receipts appear next to
 the deduction categories at tax time, bills in the bills list with whether a matching payment was found.
 
 Scanned PDFs (images with no text layer) are not supported: there is no OCR.
