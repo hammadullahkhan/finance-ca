@@ -1,0 +1,45 @@
+name: Release files
+
+# Builds the Claude Desktop extension on each system it is offered for, starts it there as Claude Desktop would
+# (the end-to-end tests), and attaches it to the release. Runs when a release is published, or by hand for an
+# existing release (Actions → Release files → Run workflow, giving its tag).
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the release to attach the files to (e.g. v0.1.0)
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  extension:
+    strategy:
+      fail-fast: false
+      matrix:
+        # macOS: one file for Apple silicon and Intel Macs (it carries both SQLite binaries).
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      # As in ci.yml: better-sqlite3 loads its bundled prebuilt binary, and no dependency needs an install script.
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      # Builds the .mcpb, unpacks it outside the repo and starts it as its manifest says.
+      - run: npx vitest run --config vitest.e2e.config.ts
+      - name: Attach to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" build/*.mcpb --clobber
