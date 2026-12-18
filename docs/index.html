@@ -196,7 +196,7 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
 <h1>Know where every dollar goes</h1>
 <p>Drop your bank and card statements in a folder, add your pay, mortgage and CRA figures in the chat, and ask Claude anything about your money in plain English. The files stay on your computer, and every figure is calculated from them, not guessed by the AI.</p>
 <div class="btns"><a href="#out">See sample answers</a><a href="#setup">How to set it up</a></div>
-<p class="state">A Claude plugin and Claude Desktop extension, built on an MCP server. Use it from your phone too, through <a href="#phone">Remote Control</a>, while the files stay on your computer. Free, under the MIT licence, by <a href="#developer" class="by"><img src="https://github.com/hammadullahkhan.png?size=64" alt="" width="24" height="24" onerror="this.remove()">Hammad Khan</a>. Version 0.1, in testing before its first public release.</p>
+<p class="state">A Claude plugin and Claude Desktop extension, built on an MCP server. Use it from your phone too, through <a href="#phone">Remote Control</a>, while the files stay on your computer. Free, under the MIT licence, by <a href="#developer" class="by"><img src="https://github.com/hammadullahkhan.png?size=64" alt="" width="24" height="24" onerror="this.remove()">Hammad Khan</a>. Version 0.1, the first public release.</p>
 </div>
 <div class="scene" role="img" aria-label="A credit card statement with three grocery lines highlighted, and a chat where Claude answers how much was spent on groceries in November: $379.58.">
 <div class="sheet mono"><header><span>Credit card, November</span><span>CAD</span></header><ul id="lines"></ul></div>
@@ -367,7 +367,7 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
 
 <section class="band" id="setup"><div class="in">
 <h2>Get started in six steps</h2>
-<p class="lead">You need the Claude desktop app. The extension file will be offered for download with version 0.1; until then it is built from the source code with <code>npm run build:extension</code>.</p>
+<p class="lead">You need the Claude desktop app. Download the extension file for Windows from the <a href="https://github.com/hammadullahkhan/finance-ca/releases/latest" target="_blank" rel="noopener">latest release</a>; on a Mac or Linux, build it from the source code with <code>npm run build:extension</code>.</p>
 <ol class="steps">
 <li><div><h3>Install the extension</h3><p>In Claude, open Settings, then Extensions, and drag the finance-ca .mcpb file onto the page. Choose Install. Set your province, which provincial tax and RESP grants depend on. Leave the folder fields blank to use the defaults below.</p></div><div class="code"><pre id="c1">finance-ca-0.1.0-win32.mcpb</pre></div></li>
 <li><div><h3>Download your files</h3><p>From your bank’s website, download statements for each account and card: CSV, OFX, QFX or PDF. From CRA My Account, your T4 slips and notices of assessment. Receipts, bills and photos of them can go in too.</p></div><div class="code"><pre>chequing, savings   CSV, OFX, QFX or PDF
