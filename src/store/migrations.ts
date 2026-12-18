@@ -440,4 +440,12 @@ CREATE TABLE document_files (
 ) STRICT;
 `,
   },
+  {
+    version: 15,
+    description: 'income_slips.rpp_cents, union_dues_cents: T4 boxes 20 and 44, deducted from income (CRA lines 20700, 21200)',
+    sql: `
+ALTER TABLE income_slips ADD COLUMN rpp_cents INTEGER NOT NULL DEFAULT 0 CHECK (rpp_cents >= 0);
+ALTER TABLE income_slips ADD COLUMN union_dues_cents INTEGER NOT NULL DEFAULT 0 CHECK (union_dues_cents >= 0);
+`,
+  },
 ];

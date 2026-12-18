@@ -228,6 +228,8 @@ async function storeTaxDocument(ctx: AppContext, tax: TaxFile, path: string, pay
       cpp2_cents: f['cpp2_cents'] ?? 0,
       ei_cents: f['ei_cents'] ?? 0,
       ppip_cents: f['ppip_cents'] ?? 0,
+      rpp_cents: f['rpp_cents'] ?? 0,
+      union_dues_cents: f['union_dues_cents'] ?? 0,
       source_file: path,
     }) as Record<string, unknown>;
     return { status: 'ok', stored: 't4', ...stored, other_boxes: reading.other_boxes };

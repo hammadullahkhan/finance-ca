@@ -20,7 +20,7 @@ const personInput = z
   .describe('Whose slip, when the household has two earners: a label such as "me" or "spouse", not a name.');
 const MAX_PAYERS = 25;
 
-const deductions = (s: IncomeSlip): number => sumCents([s.income_tax_deducted_cents, s.cpp_cents, s.cpp2_cents, s.ei_cents, s.ppip_cents]);
+const deductions = (s: IncomeSlip): number => sumCents([s.income_tax_deducted_cents, s.cpp_cents, s.cpp2_cents, s.ei_cents, s.ppip_cents, s.rpp_cents, s.union_dues_cents]);
 
 const shapeSlip = (s: IncomeSlip): Record<string, unknown> => ({ ...s, total_deducted_cents: deductions(s), after_deductions_cents: s.employment_income_cents - deductions(s) });
 
@@ -43,6 +43,8 @@ export const recordIncomeSlipTool = defineTool({
     cpp2_cents: centsInput.default(0).describe('Second CPP contributions, T4 box 16A (QPP: 17A).'),
     ei_cents: centsInput.default(0).describe('EI premiums, T4 box 18.'),
     ppip_cents: centsInput.default(0).describe('Quebec parental insurance premiums, T4 box 55.'),
+    rpp_cents: centsInput.default(0).describe('Pension plan contributions, T4 box 20.'),
+    union_dues_cents: centsInput.default(0).describe('Union dues, T4 box 44.'),
     source_file: sourceFileInput,
   },
   handler: (ctx, a) => {
@@ -75,6 +77,8 @@ export const recordIncomeSlipTool = defineTool({
       cpp2_cents: a.cpp2_cents,
       ei_cents: a.ei_cents,
       ppip_cents: a.ppip_cents,
+      rpp_cents: a.rpp_cents,
+      union_dues_cents: a.union_dues_cents,
     };
     if (deductions(slip) > slip.employment_income_cents) {
       throw new ToolError(
@@ -212,6 +216,8 @@ export const getIncomeAndTaxSummaryTool = defineTool({
         cpp_cents: add((s) => s.cpp_cents + s.cpp2_cents),
         ei_cents: add((s) => s.ei_cents),
         ppip_cents: add((s) => s.ppip_cents),
+        rpp_cents: add((s) => s.rpp_cents),
+        union_dues_cents: add((s) => s.union_dues_cents),
         after_deductions_cents: add((s) => s.employment_income_cents - deductions(s)),
       };
     };

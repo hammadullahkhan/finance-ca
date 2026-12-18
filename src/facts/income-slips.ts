@@ -23,9 +23,13 @@ export interface IncomeSlip {
   cpp2_cents: number;
   ei_cents: number;
   ppip_cents: number;
+  /** Registered pension plan contributions, box 20. */
+  rpp_cents: number;
+  /** Union dues, box 44. */
+  union_dues_cents: number;
 }
 
-const COLUMNS = 'slip_id, tax_year, payer, person, kind, covers_to, employment_income_cents, income_tax_deducted_cents, cpp_cents, cpp2_cents, ei_cents, ppip_cents';
+const COLUMNS = 'slip_id, tax_year, payer, person, kind, covers_to, employment_income_cents, income_tax_deducted_cents, cpp_cents, cpp2_cents, ei_cents, ppip_cents, rpp_cents, union_dues_cents';
 
 /** Payer names differing only in case or spacing are the same payer. */
 const folded = (s: string): string => s.normalize('NFC').toUpperCase().replace(/\s+/g, ' ').trim();
@@ -41,7 +45,7 @@ export const listSlips = (db: DB, taxYear: number): IncomeSlip[] =>
 export function putSlip(db: DB, s: IncomeSlip, now: string): void {
   db.prepare(
     `INSERT OR REPLACE INTO income_slips (${COLUMNS}, updated_at)
-     VALUES (@slip_id, @tax_year, @payer, @person, @kind, @covers_to, @employment_income_cents, @income_tax_deducted_cents, @cpp_cents, @cpp2_cents, @ei_cents, @ppip_cents, @now)`,
+     VALUES (@slip_id, @tax_year, @payer, @person, @kind, @covers_to, @employment_income_cents, @income_tax_deducted_cents, @cpp_cents, @cpp2_cents, @ei_cents, @ppip_cents, @rpp_cents, @union_dues_cents, @now)`,
   ).run({ ...s, now });
 }
 

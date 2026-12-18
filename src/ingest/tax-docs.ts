@@ -53,10 +53,12 @@ const T4_FIELDS: Readonly<Record<string, string>> = {
   '16A': 'cpp2_cents',
   '17A': 'cpp2_cents',
   '18': 'ei_cents',
+  '20': 'rpp_cents',
   '22': 'income_tax_deducted_cents',
+  '44': 'union_dues_cents',
   '55': 'ppip_cents',
 };
-const T4_OTHER: Readonly<Record<string, string>> = { '20': 'rpp_contributions_cents', '44': 'union_dues_cents', '46': 'charitable_donations_cents', '52': 'pension_adjustment_cents' };
+const T4_OTHER: Readonly<Record<string, string>> = { '46': 'charitable_donations_cents', '52': 'pension_adjustment_cents' };
 const BOX = /(?:^|\s)(?:box\s*|case\s*)?(16A|17A|14|16|17|18|20|22|44|46|52|55)(?=\s|$)/gi;
 
 function readT4(lines: readonly string[]): TaxDocumentReading {
@@ -91,7 +93,7 @@ function readT4(lines: readonly string[]): TaxDocumentReading {
     else other[field] = cents;
   }
   const notFound = ['employment_income_cents', 'income_tax_deducted_cents'].filter((f) => figures[f] === undefined);
-  const deducted = ['income_tax_deducted_cents', 'cpp_cents', 'cpp2_cents', 'ei_cents', 'ppip_cents'].reduce((t, f) => t + (figures[f] ?? 0), 0);
+  const deducted = ['income_tax_deducted_cents', 'cpp_cents', 'cpp2_cents', 'ei_cents', 'ppip_cents', 'rpp_cents', 'union_dues_cents'].reduce((t, f) => t + (figures[f] ?? 0), 0);
   const income = figures['employment_income_cents'];
   if (income !== undefined && deducted > income) problems.push('the deductions read add up to more than box 14, so a box was misread');
   const year = lines.map((l) => /\b(?:year|ann[ée]e)\b\D{0,20}(20\d\d)\b/i.exec(l)?.[1]).find((y) => y !== undefined);

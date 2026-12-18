@@ -960,7 +960,9 @@ At the conditional ages (16–17) eligibility needs
 
 ### `estimate_tax`
 **Input:** `tax_year`, `province` (default from config), `employment_income_cents`,
-`other_income_cents?`, `rrsp_deduction_cents?`, `cpp_contributions_cents?`,
+`other_income_cents?`, `rrsp_deduction_cents?`, `other_deductions_cents?` (pension plan
+contributions and union dues, T4 boxes 20 and 44: lines 20700 and 21200, off income like the
+RRSP deduction), `cpp_contributions_cents?`,
 `cpp2_contributions_cents?`, `ei_premiums_cents?` (T4 boxes 16, 16A and 18),
 `additional_credit_amounts_cents?` (base amounts of other non-refundable
 credits). Out-of-scope inputs (`capital_gains_cents`, `dividend_income_cents`,
@@ -1056,7 +1058,8 @@ statement shows pay after deductions, so these can only come from the user.
 two earners), `kind` ∈ `t4`|`pay_stub`,
 `as_of_date` (pay stub only, required: the pay date), `employment_income_cents`
 (box 14), `income_tax_deducted_cents` (box 22), `cpp_cents?` (16, or QPP 17),
-`cpp2_cents?` (16A, or 17A), `ei_cents?` (18), `ppip_cents?` (55). Box numbers
+`cpp2_cents?` (16A, or 17A), `ei_cents?` (18), `ppip_cents?` (55), `rpp_cents?`
+(20, pension plan contributions), `union_dues_cents?` (44). Box numbers
 are from CRA guide RC4120 (retrieved 2026-12-12). Box 22 leaves out Quebec
 provincial tax, which is on the RL-1 slip and is not covered. `source_file?`:
 the inbox file the figures were read from (a photo of the slip); it then counts

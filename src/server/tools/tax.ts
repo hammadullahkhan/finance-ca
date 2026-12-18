@@ -34,6 +34,7 @@ export const estimateTaxTool = defineTool({
     employment_income_cents: cents,
     other_income_cents: cents.default(0).describe('Interest and other fully taxable income.'),
     rrsp_deduction_cents: cents.default(0),
+    other_deductions_cents: cents.default(0).describe('Pension plan contributions (T4 box 20) and union dues (box 44).'),
     cpp_contributions_cents: cents.default(0).describe("Employee's CPP paid, T4 box 16."),
     cpp2_contributions_cents: cents.default(0).describe('Second CPP contributions, T4 box 16A.'),
     ei_premiums_cents: cents.default(0).describe('EI premiums paid, T4 box 18.'),
@@ -61,6 +62,7 @@ export const estimateTaxTool = defineTool({
       employment_income_cents: a.employment_income_cents,
       other_income_cents: a.other_income_cents,
       rrsp_deduction_cents: a.rrsp_deduction_cents,
+      other_deductions_cents: a.other_deductions_cents,
       additional_credit_amounts_cents: a.additional_credit_amounts_cents,
       cpp_deduction_cents: relief?.deduction_cents ?? 0,
       cpp_ei_credit_base_cents: relief?.credit_base_cents ?? 0,
@@ -69,7 +71,7 @@ export const estimateTaxTool = defineTool({
     const less = estimate(federal, provincial, { ...input, rrsp_deduction_cents: input.rrsp_deduction_cents + Math.min(RRSP_PROBE_CENTS, r.taxable) });
     const more = estimate(federal, provincial, { ...input, other_income_cents: input.other_income_cents + RRSP_PROBE_CENTS });
     const gross = input.employment_income_cents + input.other_income_cents;
-    const beforeRrsp = Math.max(0, gross - (relief?.deduction_cents ?? 0));
+    const beforeRrsp = Math.max(0, gross - (relief?.deduction_cents ?? 0) - a.other_deductions_cents);
     return {
       ...base,
       cpp_ei_counted: relief !== null,

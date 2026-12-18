@@ -28,7 +28,8 @@ The tax year is `$ARGUMENTS` if given, else the previous calendar year.
    `account_id` to store its deduction limit.
    **Never estimate contribution room**: only CRA can state it, and a guess can cause an
    over-contribution penalty.
-4. `estimate_tax` with the income, CPP, EI and RRSP deduction from step 1: federal and
+4. `estimate_tax` with the income, CPP, EI and RRSP deduction from step 1, and the slips'
+   `rpp_cents` plus `union_dues_cents` as `other_deductions_cents`: federal and
    provincial tax and the marginal and average rates. Compare it with the tax withheld for an
    idea of a balance owing or a refund. It is an estimate from versioned rules data (`rules_data_version`);
    say which year's rules it used and that the return itself decides.

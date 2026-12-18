@@ -88,7 +88,7 @@ describe('get_income_and_tax_summary', () => {
     await h.call('record_income_slip', T4);
     const s = await summary(h);
     // 5200.00 − (800.00 + 250.00 + 10.00 + 80.00) = 4060.00
-    expect(s.slip_totals).toEqual({ employment_income_cents: 520000, income_tax_deducted_cents: 80000, cpp_cents: 26000, ei_cents: 8000, ppip_cents: 0, after_deductions_cents: 406000 });
+    expect(s.slip_totals).toEqual({ employment_income_cents: 520000, income_tax_deducted_cents: 80000, cpp_cents: 26000, ei_cents: 8000, ppip_cents: 0, rpp_cents: 0, union_dues_cents: 0, after_deductions_cents: 406000 });
     // 800.00 deducted + 300.00 paid − 450.00 refunded
     expect(s.taxes).toMatchObject({ income_tax_deducted_from_pay_cents: 80000, income_tax_net_cents: 65000 });
     expect(s.requires_user_input).toEqual([]);

@@ -25,8 +25,8 @@ describe('T4 slips', () => {
     expect(read.reading).toMatchObject({
       document: 't4',
       tax_year: 2025,
-      figures: { employment_income_cents: 6500000, income_tax_deducted_cents: 1234567, cpp_cents: 375445, cpp2_cents: 0, ei_cents: 104912 },
-      other_boxes: { union_dues_cents: 52000, pension_adjustment_cents: 0 },
+      figures: { employment_income_cents: 6500000, income_tax_deducted_cents: 1234567, cpp_cents: 375445, cpp2_cents: 0, ei_cents: 104912, union_dues_cents: 52000 },
+      other_boxes: { pension_adjustment_cents: 0 },
       problem: null,
     });
     // Only figures: not the employer, the person, or any part of the SIN.
@@ -35,7 +35,7 @@ describe('T4 slips', () => {
 
     const stored = (await h.call('ingest_statement', { path, payer: 'Sample Employer' })) as { status: string; recorded: Record<string, unknown> };
     expect(stored.status).toBe('ok');
-    expect(stored.recorded).toMatchObject({ tax_year: 2025, payer: 'Sample Employer', kind: 't4', employment_income_cents: 6500000, ei_cents: 104912 });
+    expect(stored.recorded).toMatchObject({ tax_year: 2025, payer: 'Sample Employer', kind: 't4', employment_income_cents: 6500000, ei_cents: 104912, union_dues_cents: 52000, rpp_cents: 0 });
     expect(await pending(h)).toEqual([]);
     expect(await h.call('ingest_statement', { path })).toMatchObject({ status: 'already_stored' });
 

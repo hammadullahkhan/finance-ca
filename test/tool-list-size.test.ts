@@ -15,7 +15,9 @@ it('the tool list stays small', async () => {
   // need a schema, since a figure in the wrong field is refused only once the whole statement has been read.
   // T4s and notices of assessment read from their PDFs, receipts and bills (payer, person, document, source_file,
   // document_id) about 1,850: tax documents and receipts had no way in but typing every figure.
-  expect(JSON.stringify(tools).length).toBeLessThan(48_800);
+  // T4 boxes 20 and 44 stored on slips and taken off income in estimate_tax (rpp_cents, union_dues_cents,
+  // other_deductions_cents) about 420: without them the estimate is too high for anyone with a pension plan or a union.
+  expect(JSON.stringify(tools).length).toBeLessThan(49_300);
   expect(tools.filter((t) => (t.description?.length ?? 0) > 1_500).map((t) => t.name)).toEqual([]);
 });
 

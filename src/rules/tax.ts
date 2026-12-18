@@ -11,6 +11,8 @@ export interface TaxInput {
   employment_income_cents: number;
   other_income_cents: number;
   rrsp_deduction_cents: number;
+  /** Other deductions from income: pension plan contributions (line 20700), union dues (line 21200). */
+  other_deductions_cents?: number;
   /** Base amounts of other non-refundable credits (tuition, medical above threshold…). */
   additional_credit_amounts_cents: number;
   /** Enhanced CPP, deducted from income (payrollRelief). */
@@ -86,7 +88,7 @@ export function jurisdictionTax(j: TaxJurisdiction, taxable: number, employment:
 }
 
 export function taxableIncome(i: TaxInput): number {
-  return Math.max(0, i.employment_income_cents + i.other_income_cents - (i.cpp_deduction_cents ?? 0) - i.rrsp_deduction_cents);
+  return Math.max(0, i.employment_income_cents + i.other_income_cents - (i.cpp_deduction_cents ?? 0) - (i.other_deductions_cents ?? 0) - i.rrsp_deduction_cents);
 }
 
 export function estimate(federal: TaxJurisdiction, provincial: TaxJurisdiction, i: TaxInput): { taxable: number; federal: JurisdictionTax; provincial: JurisdictionTax; total: number } {
