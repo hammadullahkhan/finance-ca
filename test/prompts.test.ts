@@ -3,7 +3,7 @@
  * with the extension, gets the same workflows. One prompt per skill folder, its text the skill's, with the
  * user's details in place of $ARGUMENTS.
  */
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadSkills, PROMPTS_ENV, registerPrompts } from '../src/server/prompts.js';
@@ -18,7 +18,13 @@ describe('skills as prompts', () => {
     expect(prompts.map((p) => p.name)).toEqual(SKILLS);
     const monthly = prompts.find((p) => p.name === 'monthly-review');
     expect(monthly).toMatchObject({ title: 'Monthly review', description: expect.stringMatching(/^Review one month/) });
-    expect(monthly?.arguments).toEqual([expect.objectContaining({ name: 'details', required: false })]);
+    expect(monthly?.arguments).toEqual([{ name: 'details', description: 'Optional: month as YYYY-MM.', required: false }]);
+    // A skill that takes nothing shows no box: Claude Desktop would ask for details it then ignores.
+    expect(prompts.find((p) => p.name === 'net-worth')?.arguments ?? []).toEqual([]);
+    for (const p of prompts) for (const a of p.arguments ?? []) expect(a.description, p.name).not.toBe('Optional: details in plain words.');
+    const withBox = prompts.filter((p) => (p.arguments ?? []).length > 0).map((p) => p.name);
+    expect(withBox).toEqual(['monthly-review', 'mortgage-check', 'records-check', 'registered-room', 'tax-season', 'year-review']);
+    expect(withBox).toEqual(SKILLS.filter((s) => readFileSync(join(import.meta.dirname, '..', 'plugin', 'skills', s, 'SKILL.md'), 'utf8').includes('$ARGUMENTS')));
   });
 
   it("returns the skill's steps, with the details given in place of $ARGUMENTS", async () => {

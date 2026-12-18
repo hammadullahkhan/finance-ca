@@ -14,7 +14,22 @@ export interface Skill {
   title: string;
   description: string;
   body: string;
+  /** What the skill takes in place of $ARGUMENTS, or null when it takes nothing. */
+  takes: string | null;
 }
+
+/**
+ * What each skill's details box takes. Kept here, not in the skills: claude.ai refuses frontmatter keys other than
+ * name and description (test/plugin.test.ts).
+ */
+const TAKES: Readonly<Record<string, string>> = {
+  'monthly-review': 'month as YYYY-MM',
+  'mortgage-check': 'scenario in plain words',
+  'records-check': 'YYYY, or YYYY-MM to YYYY-MM',
+  'registered-room': 'tax year as YYYY',
+  'tax-season': 'tax year as YYYY',
+  'year-review': 'year as YYYY',
+};
 
 const SKILL_DIRS = [new URL('../skills/', import.meta.url), new URL('../../plugin/skills/', import.meta.url)].map((u) => fileURLToPath(u));
 
@@ -32,7 +47,8 @@ export function loadSkills(dirs: readonly string[] = SKILL_DIRS): Skill[] {
     const description = /^description: (.+)$/m.exec(m?.[1] ?? '')?.[1]?.trim();
     if (m === null || name === undefined || description === undefined) continue;
     const body = (m[2] ?? '').trim();
-    skills.push({ name, title: /^# (.+)$/m.exec(body)?.[1]?.trim() ?? name, description, body });
+    const takes = body.includes('$ARGUMENTS') ? (TAKES[name] ?? 'details in plain words') : null;
+    skills.push({ name, title: /^# (.+)$/m.exec(body)?.[1]?.trim() ?? name, description, body, takes });
   }
   return skills.sort((a, b) => (a.name < b.name ? -1 : 1));
 }
@@ -54,7 +70,8 @@ export function registerPrompts(server: McpServer, skills: readonly Skill[] = lo
       {
         title: skill.title,
         description: skill.description,
-        argsSchema: { details: z.string().max(200).optional().describe('Optional: a month (YYYY-MM), a year, or a scenario in plain words.') }, // not-a-figure: characters
+        // Only a skill that uses $ARGUMENTS gets the box, described by its own argument-hint.
+        ...(skill.takes === null ? {} : { argsSchema: { details: z.string().max(200).optional().describe(`Optional: ${skill.takes}.`) } }), // not-a-figure: characters
       },
       ({ details }) => ({ messages: [{ role: 'user' as const, content: { type: 'text' as const, text: promptText(skill, details) } }] }),
     );

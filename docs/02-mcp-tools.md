@@ -1138,8 +1138,9 @@ mortgages, cards and investments paid but not stored, so not in the total.
 
 Each plugin skill (`plugin/skills/<name>/SKILL.md`) is also an MCP prompt of the same name, for clients
 without the plugin (Claude Desktop shows them in a chat's + menu). Title: the skill's heading;
-description: its frontmatter `description`; one optional argument, `details` (a month, a year, a scenario,
-at most 200 characters), which replaces `$ARGUMENTS` in the skill text, or "(none given)". The text is the
+description: its frontmatter `description`. A skill whose text uses `$ARGUMENTS` takes one optional argument,
+`details` (at most 200 characters, described per skill in `src/server/prompts.ts`: a month, a year, a scenario),
+which replaces it, or "(none given)"; the others take none. The text is the
 skill's body, sent as one user message. The build copies the skills to `dist/skills/`
 (`scripts/copy-rules-data.mjs`); from source they are read from `plugin/skills/`. The Claude Code plugin sets
 `CANADIAN_FINANCE_PROMPTS=off`: it has the same workflows as skills, and Claude Code would list each twice.
