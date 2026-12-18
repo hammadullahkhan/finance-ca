@@ -24,10 +24,11 @@ export function createApp(home: string, opts: { clock?: Clock; dbPath?: string; 
   const dbPath = opts.dbPath ?? config.dbPath;
   const firstRun = opts.dbPath === undefined && !existsSync(dbPath);
   const db = openDatabase(dbPath);
-  // A new data folder gets its inbox. One that is missing beside an existing database is left for
-  // list_pending_statements to report: it was moved or renamed, and an empty new one would hide that.
+  // A new data folder gets its inbox, and so does an inbox folder chosen in the settings. One that is missing beside
+  // an existing database is left for list_pending_statements to report: it was moved or renamed, and an empty new one
+  // would hide that.
   const inbox = relative(config.filesDir, config.inboxDir);
-  if (firstRun && !inbox.startsWith('..') && !isAbsolute(inbox)) mkdirSync(config.inboxDir, { recursive: true });
+  if (firstRun && (config.inboxChosen || (!inbox.startsWith('..') && !isAbsolute(inbox)))) mkdirSync(config.inboxDir, { recursive: true });
   try {
     prepare(db, clock, config.settings.sensitive_categories);
   } catch (err) {

@@ -79,9 +79,9 @@ const manifest = {
       type: 'directory',
       title: 'Inbox folder',
       description:
-        'Optional. The folder you put downloaded statements, T4s, receipts and bills in, if not the inbox inside the data folder. The database and exports stay where they are. It can be a synced folder.',
+        'Where you put downloaded statements, T4s, receipts and bills. Change it to use another folder, a synced one included; the database and exports stay where they are. With a data folder chosen and this left as it is, the data folder\'s inbox is used.',
       required: false,
-      default: '',
+      default: '${DOCUMENTS}/finance-ca/inbox',
     },
     province: {
       type: 'string',

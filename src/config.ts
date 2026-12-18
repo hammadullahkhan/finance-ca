@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { z } from 'zod';
-import { syncWarning } from './default-folders.js';
+import { defaultFilesFolder, documentsFolder, syncWarning } from './default-folders.js';
 import { decodeText } from './ingest/parsers/shared/decode.js';
 
 /**
@@ -62,6 +62,8 @@ export interface ResolvedConfig {
   inboxDir: string;
   /** File paths in tool input and output are relative to this: filesDir, or the folder holding a chosen inbox. */
   pathsBase: string;
+  /** The inbox came from the Inbox folder setting. */
+  inboxChosen: boolean;
   settings: Settings;
   provinceSource: ProvinceSource;
 }
@@ -125,6 +127,10 @@ export function loadConfig(home: string, env: Readonly<Record<string, string | u
       throw new ConfigError(`the Inbox folder setting (${INBOX_ENV}) is "${inboxGiven.slice(0, 80)}": give the full path of a folder (or start it with ~ for your home folder)`); // not-a-figure: characters shown
     }
     inbox = resolve(p);
+    // The extension shows Documents/finance-ca/inbox in the field, the default. With a data folder chosen, that
+    // folder's own inbox is the one meant, unless the user typed another.
+    const fold = (f: string): string => (process.platform === 'win32' ? resolve(f).toLowerCase() : resolve(f));
+    if (filesDir === home && fold(inbox) === fold(join(defaultFilesFolder(documentsFolder(env)), INBOX))) inbox = null;
   }
   return {
     home,
@@ -134,6 +140,7 @@ export function loadConfig(home: string, env: Readonly<Record<string, string | u
     statementsDir: inbox ?? abs(settings.statements_dir),
     inboxDir: inbox ?? abs(settings.inbox_dir),
     pathsBase: inbox !== null ? dirname(inbox) : filesDir,
+    inboxChosen: inbox !== null,
     settings,
     provinceSource,
   };

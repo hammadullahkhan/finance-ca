@@ -3,11 +3,13 @@
  * database and exports stay in the data folder. Paths in tool input and output are relative to the folder holding
  * that inbox ("Finance inbox/a.csv"), never "../../".
  */
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createApp } from '../src/app.js';
 import { ConfigError, INBOX_ENV, loadConfig } from '../src/config.js';
+import { defaultFilesFolder, documentsFolder } from '../src/default-folders.js';
 import { createHarness } from './helpers/harness.js';
 
 const tmp = (prefix: string): string => mkdtempSync(join(tmpdir(), prefix));
@@ -40,6 +42,27 @@ describe('where the inbox is', () => {
     writeFileSync(join(home, 'config', 'settings.json'), JSON.stringify({ inbox_dir: './elsewhere', statements_dir: './elsewhere' }));
     const inbox = tmp('mcf-inbox-');
     expect(loadConfig(home, { [INBOX_ENV]: inbox }).inboxDir).toBe(inbox);
+  });
+
+  it("the extension's prefilled Documents inbox is the default: used with no data folder, set aside for a chosen one", () => {
+    const home = tmp('mcf-inbox-home-');
+    const env = { [INBOX_ENV]: join(defaultFilesFolder(documentsFolder({})), 'inbox') };
+    // No data folder: home is the app folder and the files are in Documents/finance-ca, so the field changes nothing.
+    const files = defaultFilesFolder(documentsFolder({}));
+    const none = loadConfig(home, env, files);
+    expect([none.inboxDir, none.pathsBase]).toEqual([join(files, 'inbox'), files]);
+    // A data folder chosen and the field left as it was: that folder's own inbox.
+    const chosen = loadConfig(home, env);
+    expect([chosen.inboxDir, chosen.pathsBase, chosen.inboxChosen]).toEqual([join(home, 'inbox'), home, false]);
+  });
+
+  it('a chosen inbox that does not exist yet is made on first start', () => {
+    const home = tmp('mcf-inbox-home-');
+    const inbox = join(tmp('mcf-inbox-'), 'not yet', 'inbox');
+    vi.stubEnv(INBOX_ENV, inbox);
+    const ctx = createApp(home);
+    ctx.db.close();
+    expect(existsSync(inbox)).toBe(true);
   });
 
   it('refuses a relative path or an unexpanded variable, naming the setting', () => {
