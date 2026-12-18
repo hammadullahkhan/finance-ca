@@ -146,9 +146,15 @@ export const listPotentialDeductionsTool = defineTool({
       `SELECT COALESCE(SUM(amount_cents), 0) AS total, COUNT(*) AS n FROM documents
        WHERE kind = 'receipt' AND doc_date BETWEEN ? AND ? AND category IN (SELECT value FROM json_each(?))`,
     );
+    const allCounted = new Set<string>();
+    const shownReceipt = (doc: StoredDocument): Record<string, unknown> => {
+      const r = redact(doc.category);
+      return { document_id: doc.document_id, date: doc.doc_date, payee: r.hideText ? null : doc.payee, category: r.category, amount_cents: doc.amount_cents, paid_by: paidBy(ctx.db, doc, addDays) };
+    };
     const items = (data?.deductions ?? [])
       .map((d) => {
         const counted = withWholeGroups(d.categories, stored);
+        for (const c of counted) allCounted.add(c);
         const r = sum.get(from, to, JSON.stringify(counted)) as { total: number; n: number };
         const rc = receipts.get(from, to, JSON.stringify(counted)) as { total: number; n: number };
         return {
@@ -163,10 +169,7 @@ export const listPotentialDeductionsTool = defineTool({
           receipts_total_cents: rc.total,
           ...(a.include_receipts
             ? {
-                receipts: (receiptRows.all(from, to, JSON.stringify(counted)) as StoredDocument[]).map((doc) => {
-                  const r = redact(doc.category);
-                  return { document_id: doc.document_id, date: doc.doc_date, payee: r.hideText ? null : doc.payee, category: r.category, amount_cents: doc.amount_cents, paid_by: paidBy(ctx.db, doc, addDays) };
-                }),
+                receipts: (receiptRows.all(from, to, JSON.stringify(counted)) as StoredDocument[]).map(shownReceipt),
               }
             : {}),
           cra_line: d.cra_line,
@@ -184,6 +187,15 @@ export const listPotentialDeductionsTool = defineTool({
       tax_year: year,
       ...rulesMeta(ctx.rules, year),
       potential_deductions: items,
+      ...(a.include_receipts
+        ? {
+            other_receipts: (
+              ctx.db
+                .prepare(`SELECT * FROM documents WHERE kind = 'receipt' AND doc_date BETWEEN ? AND ? AND (category IS NULL OR category NOT IN (SELECT value FROM json_each(?))) ORDER BY doc_date, document_id`)
+                .all(from, to, JSON.stringify([...allCounted])) as StoredDocument[]
+            ).map(shownReceipt),
+          }
+        : {}),
       uncategorized: { total_cents: -unfiled.total, total_display: display(-unfiled.total), txn_count: unfiled.n },
       medical_expense_threshold: data?.medical_expense_threshold ?? null,
       requires_user_input: data && data.deductions.length > 0 ? [] : [`rules data: deductions for ${year}`],

@@ -138,11 +138,16 @@ describe('receipts and bills', () => {
     const hidden = (await h.call('list_potential_deductions', { tax_year: 2025, include_receipts: true })) as Listed;
     expect(hidden.potential_deductions.flatMap((x) => x.receipts ?? [])).toEqual([expect.objectContaining({ payee: null, amount_cents: 25000, paid_by: expect.objectContaining({ date: '2025-03-10' }) })]);
     expect(JSON.stringify(hidden)).not.toMatch(/Faketown/i);
+    // A receipt outside every deduction category is listed too, so it can be found and removed.
+    await h.call('ingest_statement', { document: { kind: 'receipt', date: '2025-06-01', payee: 'Sample Electronics', amount_cents: 89999, category: 'Shopping' } });
+    const other = (await h.call('list_potential_deductions', { tax_year: 2025, include_receipts: true })) as { other_receipts: { payee: string; category: string }[] };
+    expect(other.other_receipts).toEqual([expect.objectContaining({ payee: 'Sample Electronics', category: 'Shopping' })]);
+    expect(JSON.stringify(other.other_receipts)).not.toMatch(/Dental/);
     const shown = (await h.call('list_potential_deductions', { tax_year: 2025, include_receipts: true, include_sensitive_detail: true })) as Listed;
     expect(shown.potential_deductions.flatMap((x) => x.receipts ?? []).map((r) => r.payee)).toEqual(['Faketown Dental']);
     // The same receipt again is one receipt.
     await h.call('ingest_statement', { document: { kind: 'receipt', date: '2025-03-10', payee: 'Faketown Dental', amount_cents: 25000, category: 'Dental' } });
-    expect(h.ctx.db.prepare('SELECT COUNT(*) FROM documents').pluck().get()).toBe(1);
+    expect(h.ctx.db.prepare("SELECT COUNT(*) FROM documents WHERE payee = 'Faketown Dental'").pluck().get()).toBe(1);
     // Removed, its picture is waiting again.
     await h.call('remove_stored_data', { document_id: r.document.document_id, dry_run: false });
     expect(await pending(h)).toEqual([path]);
