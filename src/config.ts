@@ -8,7 +8,7 @@ import { decodeText } from './ingest/parsers/shared/decode.js';
 /**
  * config/settings.json (doc 06 §2.1). The home directory (`--home <dir>`, else $CANADIAN_FINANCE_HOME, parsed in
  * src/cli.ts) holds the settings and the database. The user's files (statements, inbox, exports) are in the files
- * folder: the home directory itself, or with no folder chosen Documents/finance-ca while home is a local application
+ * folder: the home directory itself, or with no folder chosen Documents/finance-ca-docs while home is a local application
  * folder (src/default-folders.ts). Relative paths in settings resolve against the files folder. Statements go in its
  * inbox folder.
  */
@@ -28,7 +28,7 @@ export class ConfigError extends Error {
 export const expandHome = (p: string): string => (/^~(?=$|[\\/])/.test(p) ? join(homedir(), p.slice(1)) : p);
 
 /**
- * The inbox is one level down from the files folder (Documents/finance-ca/inbox), and is also the statements folder:
+ * The inbox is one level down from the files folder (Documents/finance-ca-docs/inbox), and is also the statements folder:
  * every file ingest_statement reads is in it or in a folder inside it.
  */
 const INBOX = './inbox';
@@ -53,7 +53,7 @@ export type ProvinceSource = 'extension_setting' | 'settings_file' | 'default';
 
 export interface ResolvedConfig {
   home: string;
-  /** Statements, the inbox and exports: home, or Documents/finance-ca when no data folder was chosen. */
+  /** Statements, the inbox and exports: home, or Documents/finance-ca-docs when no data folder was chosen. */
   filesDir: string;
   /** Set when the database folder is synced to the cloud (src/default-folders.ts). */
   storageWarning: string | null;

@@ -13,7 +13,7 @@
     "data_folder": {
       "type": "directory",
       "title": "Data folder",
-      "description": "Optional. Left blank, statements go in Documents\\finance-ca and the database in a local folder that OneDrive, Dropbox and iCloud do not sync. A folder you already use keeps all its data; a synced one is reported.",
+      "description": "Optional. Left blank, statements go in Documents\\finance-ca-docs and the database in a local folder that OneDrive, Dropbox and iCloud do not sync. A folder you already use keeps all its data; a synced one is reported.",
       "required": false,
       "default": ""
     },

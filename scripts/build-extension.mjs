@@ -46,7 +46,7 @@ const manifest = {
     'mortgage and registered accounts. It reports numbers and gives no advice.\n\n' +
     'The server makes no network requests: your files and its database stay in the folder you choose. What Claude reads from it to ' +
     'answer you goes to Claude, like the rest of the conversation.\n\n' +
-    'Put statements in the folder’s `inbox` (Documents\\finance-ca\\inbox when no folder is chosen), then ask Claude to read them.\n\n' +
+    'Put statements in the folder’s `inbox` (Documents\\finance-ca-docs\\inbox when no folder is chosen), then ask Claude to read them.\n\n' +
     'Provided as is, without warranty of any kind; you use it at your own risk. It is not financial, tax or legal advice, and its ' +
     'results can be wrong: check them against your statements and your CRA account before you act on them.\n\n' +
     `Build: ${buildLabel()}.`,
@@ -71,7 +71,7 @@ const manifest = {
     data_folder: {
       type: 'directory',
       title: 'Data folder',
-      description: 'Optional. Left blank, statements go in Documents\\finance-ca and the database in a local folder that OneDrive, Dropbox and iCloud do not sync. A folder you already use keeps all its data; a synced one is reported.',
+      description: 'Optional. Left blank, statements go in Documents\\finance-ca-docs and the database in a local folder that OneDrive, Dropbox and iCloud do not sync. A folder you already use keeps all its data; a synced one is reported.',
       required: false,
       default: '',
     },
@@ -79,7 +79,7 @@ const manifest = {
       type: 'directory',
       title: 'Inbox folder',
       description:
-        'Optional. Where you put downloaded statements, T4s, receipts and bills. Left blank, it is the inbox folder inside the data folder: Documents\\finance-ca\\inbox unless you chose one above. Any folder works, a synced one included; the database and exports stay where they are.',
+        'Optional. Where you put downloaded statements, T4s, receipts and bills. Left blank, it is the inbox folder inside the data folder: Documents\\finance-ca-docs\\inbox unless you chose one above. Any folder works, a synced one included; the database and exports stay where they are.',
       required: false,
       default: '',
     },

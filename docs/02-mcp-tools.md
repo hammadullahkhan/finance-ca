@@ -125,7 +125,7 @@ Lists files in the configured inbox directory that have not yet been ingested.
       "size_bytes": 184203,
       "too_large": false }
   ],
-  "inbox_folder": "%USERPROFILE%\\Documents\\finance-ca\\inbox",
+  "inbox_folder": "%USERPROFILE%\\Documents\\finance-ca-docs\\inbox",
   "inbox_problem": null,
   "pending_total": 1, "truncated": false,
   "already_ingested_count": 37,

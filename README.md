@@ -125,7 +125,7 @@ npm install -g finance-ca --ignore-scripts
 and the database is where no sync service can reach it:
 
 ```
-Documents/finance-ca/
+Documents/finance-ca-docs/
   inbox/                   put downloaded statements here (made on first start)
   exports/                 spreadsheets you ask for
 <local folder>/

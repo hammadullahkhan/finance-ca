@@ -50,7 +50,9 @@ export function documentsFolder(env: Env = process.env, platform: NodeJS.Platfor
 }
 
 /** Statements, the inbox and exports, when no data folder is chosen. */
-export const defaultFilesFolder = (documents: string = documentsFolder()): string => join(documents, APP_FOLDER);
+/** The folder in Documents: named apart from the app's own folder, so it reads as the user's documents. */
+export const DOCUMENTS_FOLDER = 'finance-ca-docs';
+export const defaultFilesFolder = (documents: string = documentsFolder()): string => join(documents, DOCUMENTS_FOLDER);
 
 /** Folder names sync clients use, and the service each belongs to. */
 const SYNCED_NAME: readonly [RegExp, string][] = [

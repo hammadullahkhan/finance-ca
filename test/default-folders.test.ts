@@ -1,5 +1,5 @@
 /**
- * With no data folder chosen, statements and exports go in Documents/finance-ca, where people look for them, and the
+ * With no data folder chosen, statements and exports go in Documents/finance-ca-docs, where people look for them, and the
  * database in a local application folder: sync services (OneDrive, Dropbox, iCloud) can damage a database they copy
  * mid-write and put every transaction in the cloud. Windows often keeps Documents in OneDrive, under a name in the
  * user's language, so it is read from the registry rather than guessed. A chosen folder that is synced is reported.
@@ -35,7 +35,7 @@ describe('default folders', () => {
     writeFileSync(join(home, '.config', 'user-dirs.dirs'), 'XDG_DESKTOP_DIR="$HOME/Bureau"\nXDG_DOCUMENTS_DIR="$HOME/Documents personnels"\n');
     expect(documentsFolder({}, 'linux', home)).toBe(`${home}/Documents personnels`);
     expect(documentsFolder({}, 'linux', join(home, 'nobody'))).toBe(join(home, 'nobody', 'Documents'));
-    expect(defaultFilesFolder('/Users/sam/Documents')).toBe(join('/Users/sam/Documents', 'finance-ca'));
+    expect(defaultFilesFolder('/Users/sam/Documents')).toBe(join('/Users/sam/Documents', 'finance-ca-docs'));
   });
 
   it.runIf(process.platform === 'win32')('find this computer’s Documents folder (read only)', () => {

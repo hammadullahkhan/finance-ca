@@ -13,7 +13,7 @@ An MCP server over stdio, started by an MCP client such as Claude Desktop.
 It reads statements from <dir>/statements and keeps its database in <dir>/data.
 
   --home <dir>   Data folder. Default: $CANADIAN_FINANCE_HOME. With neither, statements
-                 and exports go in Documents/finance-ca and the database in a local
+                 and exports go in Documents/finance-ca-docs and the database in a local
                  folder no sync service touches (on Windows %USERPROFILE%\\.finance-ca).
   --version, -v  Print the version and exit.
   --help, -h     Print this help and exit.
