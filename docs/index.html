@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Canadian finance for Claude</title>
+<title>finance-ca: your Canadian finances, for Claude</title>
 <meta name="claude:search" content="Product page for finance-ca, a free tool that lets an AI assistant answer questions about your own Canadian bank and credit card statements. Shows which files go in (CSV, PDF, OFX), sample answers that come out (spending, cash flow, recurring charges, mortgage), privacy limits and setup steps. Red and white page with a highlighted bank statement; also a landing page or MCP server overview.">
 <meta name="description" content="Ask Claude about your own Canadian bank statements. The files stay on your computer.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600;700&display=swap">
@@ -155,7 +155,7 @@ td:first-child{font-weight:600}.hl{background:var(--mark);color:var(--pink);padd
 .cmp th:last-child{background:var(--mark);color:#2a0a10;padding-left:10px}.cmp td:last-child{padding-left:10px;border-left:3px solid var(--mark)}
 .leak{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:20px 56px;margin-top:52px}
 .leak ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 32px}.leak li b{display:block}.leak li{color:var(--soft);font-size:15.5px}.leak li b{color:var(--ink);font-size:17px;margin-bottom:4px}
-footer{background:var(--red);color:#fff;font-size:15px}footer .in{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:16px 56px}footer b{font-size:19px}
+footer{background:var(--red);color:#fff;font-size:15px}footer .in{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:16px 48px}footer b{font-size:19px}
 
 @media(max-width:900px){
 .hero,.banks,.qa,.steps>li,.limits,footer .in,.kit,.skills,.alt{grid-template-columns:minmax(0,1fr)}
@@ -174,7 +174,7 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
 <body>
 
 <div class="bar" id="bar"><nav class="in" aria-label="Page sections">
-<b><a href="#top"><svg width="24" height="28" viewBox="0 0 24 28" aria-hidden="true"><path d="M0 0h17l7 7v21H0z" fill="#fff"/><path d="M17 0v7h7z" fill="#eab9be"/><path d="M4 13h16v5H4z" fill="#ffd83d"/><path d="M4 8h9v2H4zM4 21h12v2H4z" fill="#c4162a"/></svg>Canadian finance</a></b>
+<b><a href="#top"><svg width="24" height="28" viewBox="0 0 24 28" aria-hidden="true"><path d="M0 0h17l7 7v21H0z" fill="#fff"/><path d="M17 0v7h7z" fill="#eab9be"/><path d="M4 13h16v5H4z" fill="#ffd83d"/><path d="M4 8h9v2H4zM4 21h12v2H4z" fill="#c4162a"/></svg>finance-ca</a></b>
 <a href="#in">What goes in</a><a href="#out">What comes out</a><a href="#mcp">How it works</a><a href="#kit">Plugin and skills</a><a href="#privacy">Privacy</a><a href="#setup" class="go">Setup</a>
 </nav></div>
 
@@ -408,7 +408,7 @@ anything else       receipts, bills, photos</pre></div></li>
 </div></section>
 </main>
 
-<footer class="band" style="padding-block:40px"><div class="in"><b>Canadian finance</b><div><p>finance-ca, MIT licence. Not affiliated with Anthropic, any bank, or the Canada Revenue Agency. All sample people, accounts and amounts on this page are made up.</p>
+<footer class="band" style="padding-block:40px"><div class="in"><b>finance-ca</b><div><p>MIT licence. Not affiliated with Anthropic, any bank, or the Canada Revenue Agency. All sample people, accounts and amounts on this page are made up.</p>
 <p id="disclaimer" style="margin-top:12px"><b style="font-size:inherit">Disclaimer.</b> finance-ca is provided “as is”, without warranty of any kind, and you use it at your own risk. It is not financial, tax, investment or legal advice. Its results can be wrong or incomplete, and answers written by an AI model can misstate them: check them against your statements and your CRA account before you act on them. To the fullest extent permitted by law, the author and contributors are not liable for any loss arising from its use or from reliance on its results.</p></div></div></footer>
 
 <script>{
