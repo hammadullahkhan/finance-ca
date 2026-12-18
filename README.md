@@ -1,10 +1,13 @@
 # finance-ca
 
-An MCP (Model Context Protocol) server that gives an AI assistant structured,
-read-only access to **your own** Canadian financial data — bank and credit card
-statements, bills, mortgage terms, and registered-account room — so the
-assistant can answer questions like *"where is my money actually going?"* or
-*"how much RESP grant room is left this year?"*
+A Claude Desktop extension and Claude Code plugin that let Claude work with **your own**
+Canadian financial data — bank and credit card statements, bills, T4 slips, mortgage terms
+and registered-account room — so it can answer questions like *"where is my money actually
+going?"* or *"how much RESP grant room is left this year?"*
+
+Inside both is the same MCP (Model Context Protocol) server: a small program on your
+computer that reads your files, stores them and does the arithmetic, and that Claude calls
+for every figure.
 
 The server does **not** give advice. It parses, normalizes, stores and reports
 numbers. The reasoning happens in the model, and the decisions stay with you.
@@ -16,8 +19,8 @@ and a release-gating test enforces that.
 
 | Package | For | What it holds |
 |---|---|---|
-| [Claude Desktop extension](#as-an-extension-one-file-no-nodejs-needed) (`.mcpb`) | Claude Desktop | The MCP server and everything it needs, Node.js included, in one file |
-| [Claude Code plugin](#as-a-claude-code-plugin) | Claude Code | The MCP server plus 12 skills: ready-made workflows you run as slash commands (`/finance-ca:monthly-review`, `/finance-ca:tax-season`, …) |
+| [Claude Desktop extension](#as-an-extension-one-file-no-nodejs-needed) (`.mcpb`) | Claude Desktop | The MCP server and everything it needs, Node.js included, in one file, plus the 12 workflows in the chat's **+** menu |
+| [Claude Code plugin](#as-a-claude-code-plugin) | Claude Code | The MCP server plus 12 skills: ready-made workflows you run as slash commands (`/finance-ca:monthly-review`, `/finance-ca:tax-season`, …). It downloads the server from npm on first start, so it works once the npm package is published |
 | [npm package](#install) | Any MCP client | The MCP server alone (`npx finance-ca`) |
 
 The server has 30 tools (listed under [Tools](#tools)). Every figure in an answer
