@@ -54,6 +54,9 @@ describe('where the inbox is', () => {
     // A data folder chosen and the field left as it was: that folder's own inbox.
     const chosen = loadConfig(home, env);
     expect([chosen.inboxDir, chosen.pathsBase, chosen.inboxChosen]).toEqual([join(home, 'inbox'), home, false]);
+    // A client that passes the default on without filling in ${DOCUMENTS}: the same Documents inbox, not a refusal to start.
+    const unfilled = loadConfig(home, { [INBOX_ENV]: '${DOCUMENTS}/finance-ca/inbox' }, files);
+    expect(unfilled.inboxDir).toBe(join(files, 'inbox'));
   });
 
   it('a chosen inbox that does not exist yet is made on first start', () => {

@@ -122,7 +122,8 @@ export function loadConfig(home: string, env: Readonly<Record<string, string | u
   const inboxGiven = (env[INBOX_ENV] ?? '').trim();
   let inbox: string | null = null;
   if (inboxGiven !== '' && !/^\$\{user_config\.[\w]+\}$/i.test(inboxGiven)) {
-    const p = expandHome(inboxGiven);
+    // The extension's default is ${DOCUMENTS}/finance-ca/inbox; a client that passes it on unfilled still gets Documents.
+    const p = expandHome(inboxGiven.replace(/^\$\{DOCUMENTS\}(?=[\\/]|$)/, () => documentsFolder(env)));
     if (/^(%\w+%|\$\w+|\$\{[\w.]+\})/.test(p) || !isAbsolute(p)) {
       throw new ConfigError(`the Inbox folder setting (${INBOX_ENV}) is "${inboxGiven.slice(0, 80)}": give the full path of a folder (or start it with ~ for your home folder)`); // not-a-figure: characters shown
     }
