@@ -15,7 +15,8 @@ The tax year is `$ARGUMENTS` if given, else the previous calendar year.
 2. `list_potential_deductions` for the year: the user's spending in categories that commonly
    map to a deduction or credit (childcare, medical, moving, union dues, home office,
    donations, tuition), with totals and the CRA line, and the receipts on file for each
-   (receipts the user has go in with `ingest_statement` `document`). Eligibility is for the
+   (receipts the user has go in with `ingest_statement` `document`; `include_receipts` lists
+   them, for checking against what the user has on paper). Eligibility is for the
    user, or their tax preparer, to confirm.
 3. `get_registered_room` for `rrsp`, `tfsa` and `fhsa`, and `get_resp_status` if an RESP is on
    file. Where the answer has `requires_user_input`, ask the user for the figure from their CRA

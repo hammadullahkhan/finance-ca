@@ -46,8 +46,8 @@ const documentInput = z.object({
   payee: z.string().trim().min(1).max(80), // not-a-figure: character count
   amount_cents: centsInput.describe('Total paid (receipt) or due (bill), positive.'),
   due_date: isoDateSchema.optional(),
-  category: categoryNameInput.optional().describe('Default: from the payee, as for a transaction.'),
-  pages: z.array(pathInput).min(1).max(MAX_TRANSCRIPTION_FILES).optional().describe('The files read; leave out when shown in the conversation.'),
+  category: categoryNameInput.optional(),
+  pages: z.array(pathInput).min(1).max(MAX_TRANSCRIPTION_FILES).optional().describe('The files read.'),
 });
 
 /** A statement read from pictures by the assistant (src/ingest/transcription.ts). */
@@ -78,7 +78,7 @@ export const ingestStatementTool = defineTool({
     'all_pending: true loads every waiting file and returns a summary: dates stored per account, files that need a decision, ' +
     'balance breaks left. While next_cursor is not null, call again with it as cursor. ' +
     'A photo, screenshot or scanned PDF (no text) is read by you: pass its figures as transcription, signed (money out and a card balance owed are negative), every row; stored only if opening + rows = closing to the cent. ' +
-    'A picture path returns needs_reading with the picture. A T4 or notice of assessment PDF returns tax_document: figures read, stored on a second call with payer (T4) or account_id (RRSP). A receipt or bill: document.',
+    'A picture returns needs_reading with it; a T4 or notice of assessment PDF, tax_document (stored on a second call with payer or account_id); a receipt or bill goes in as document.',
   inputSchema: {
     path: pathInput
       .optional()

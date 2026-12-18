@@ -131,6 +131,15 @@ describe('receipts and bills', () => {
     expect(await pending(h)).toEqual([]);
     const d = (await h.call('list_potential_deductions', { tax_year: 2025 })) as { potential_deductions: { key: string; receipt_count: number; receipts_total_cents: number }[] };
     expect(d.potential_deductions.find((x) => x.receipt_count > 0)).toMatchObject({ receipt_count: 1, receipts_total_cents: 25000 });
+    // Listed on request; the dentist's name only when health detail is asked for.
+    type Listed = { potential_deductions: { receipts?: { payee: string | null; amount_cents: number; paid_by: unknown }[] }[] };
+    const plain = (await h.call('list_potential_deductions', { tax_year: 2025 })) as Listed;
+    expect(plain.potential_deductions.every((x) => x.receipts === undefined)).toBe(true);
+    const hidden = (await h.call('list_potential_deductions', { tax_year: 2025, include_receipts: true })) as Listed;
+    expect(hidden.potential_deductions.flatMap((x) => x.receipts ?? [])).toEqual([expect.objectContaining({ payee: null, amount_cents: 25000, paid_by: expect.objectContaining({ date: '2025-03-10' }) })]);
+    expect(JSON.stringify(hidden)).not.toMatch(/Faketown/i);
+    const shown = (await h.call('list_potential_deductions', { tax_year: 2025, include_receipts: true, include_sensitive_detail: true })) as Listed;
+    expect(shown.potential_deductions.flatMap((x) => x.receipts ?? []).map((r) => r.payee)).toEqual(['Faketown Dental']);
     // The same receipt again is one receipt.
     await h.call('ingest_statement', { document: { kind: 'receipt', date: '2025-03-10', payee: 'Faketown Dental', amount_cents: 25000, category: 'Dental' } });
     expect(h.ctx.db.prepare('SELECT COUNT(*) FROM documents').pluck().get()).toBe(1);

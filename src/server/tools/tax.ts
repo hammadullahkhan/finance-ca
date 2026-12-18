@@ -6,8 +6,9 @@ import { roundRatio } from '../../money.js';
 import { rulesMeta } from '../../rules/loader.js';
 import { estimate, payrollRelief, type TaxInput } from '../../rules/tax.js';
 import { defineTool, ToolError } from '../tool.js';
-import { centsInput, coverageWarning, display } from './shared.js';
-import { localDate } from '../../ingest/dates.js';
+import { centsInput, coverageWarning, display, redactor, sensitiveInput } from './shared.js';
+import { paidBy, type StoredDocument } from '../../facts/documents.js';
+import { addDays, localDate } from '../../ingest/dates.js';
 
 /** The probe behind marginal_savings_per_1000_rrsp_cents: one thousand dollars, in cents. */
 const RRSP_PROBE_CENTS = 100000; // not-a-figure: the unit the output field is named for, not a policy figure
@@ -120,10 +121,19 @@ export const listPotentialDeductionsTool = defineTool({
     'tuition, union dues, home office, moving), each with its total, CRA line and CRA page. Medical is one total, less ' +
     'claims an insurer paid into the account. uncategorized is money out with no category: more may be in there. It says ' +
     'nothing about eligibility, which depends on facts the server does not have. Defaults to the previous calendar year. ' +
-    'receipt_count and receipts_total_cents count receipts stored with ingest_statement document in its categories.',
-  inputSchema: { tax_year: taxYearInput.optional() },
+    'receipt_count, receipts_total_cents: receipts stored with ingest_statement document; include_receipts lists them.',
+  inputSchema: {
+    tax_year: taxYearInput.optional(),
+    include_receipts: z.boolean().default(false).describe('Also list the receipts.'),
+    ...sensitiveInput,
+  },
   handler: (ctx, a) => {
     const year = a.tax_year ?? Number(localDate(ctx.clock()).slice(0, 4)) - 1;
+    const redact = redactor(ctx, a.include_sensitive_detail);
+    const receiptRows = ctx.db.prepare(
+      `SELECT * FROM documents WHERE kind = 'receipt' AND doc_date BETWEEN ? AND ? AND category IN (SELECT value FROM json_each(?))
+       ORDER BY doc_date, document_id`,
+    );
     const data = ctx.rules.get(year);
     const from = `${year}-01-01`;
     const to = `${year}-12-31`;
@@ -151,6 +161,14 @@ export const listPotentialDeductionsTool = defineTool({
           txn_count: r.n,
           receipt_count: rc.n,
           receipts_total_cents: rc.total,
+          ...(a.include_receipts
+            ? {
+                receipts: (receiptRows.all(from, to, JSON.stringify(counted)) as StoredDocument[]).map((doc) => {
+                  const r = redact(doc.category);
+                  return { document_id: doc.document_id, date: doc.doc_date, payee: r.hideText ? null : doc.payee, category: r.category, amount_cents: doc.amount_cents, paid_by: paidBy(ctx.db, doc, addDays) };
+                }),
+              }
+            : {}),
           cra_line: d.cra_line,
           url: d.url,
         };

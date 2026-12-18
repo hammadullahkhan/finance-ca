@@ -992,7 +992,11 @@ to the relevant CRA line number.
 
 Each item also has `receipt_count` and `receipts_total_cents`: receipts stored
 with `ingest_statement` `document` dated in the year in its categories. An item
-with receipts and no transactions is listed too.
+with receipts and no transactions is listed too. **Input:** `tax_year?`,
+`include_receipts` (default false: then each item lists `receipts`, each with
+`document_id`, `date`, `payee`, `category`, `amount_cents` and `paid_by`, the
+payment found or null), `include_sensitive_detail` (default false: a health
+receipt's `payee` is null and its category is the group's).
 
 It returns *data and line numbers*, not "you should claim this." Eligibility
 is a question for the model and ultimately for an accountant.
