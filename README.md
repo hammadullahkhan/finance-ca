@@ -201,6 +201,8 @@ Claude Desktop open Settings → Desktop app → Extensions → Manage (in some 
 Extensions row), drag the file onto that page, choose Install, and pick your data folder (one you
 already use keeps all its data, or leave it blank for the defaults in "Where your files go"). The Plugins page refuses it: an extension is not a plugin. If the server is already in
 `claude_desktop_config.json`, take that entry out, or Claude sees every tool twice.
+The plugin's workflows come with it as prompts: in a chat, the **+** menu lists them under finance-ca
+(Monthly review, Year review, Tax season and the rest), each with an optional detail such as a month.
 A new version installs the same way, over the old one; the extension's description ends with the date and commit it was built from.
 Versions built before the name changed were called `mcp-canadian-finance`: remove that extension
 first, or Claude sees every tool twice. Your data folder carries over as it is.

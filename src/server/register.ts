@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import type { AppContext } from './context.js';
 import { INSTRUCTIONS } from './instructions.js';
+import { registerPrompts } from './prompts.js';
 import { OUTDATED_NOTICE, watchProgram } from './freshness.js';
 import { ToolError, type ToolDef } from './tool.js';
 import { ALL_TOOLS } from './tools/index.js';
@@ -116,5 +117,6 @@ export function createServer(app: AppContext | (() => AppContext), tools: readon
       },
     );
   }
+  registerPrompts(server);
   return server;
 }

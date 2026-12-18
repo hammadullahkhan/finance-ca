@@ -1134,6 +1134,15 @@ mortgages, cards and investments paid but not stored, so not in the total.
 
 ---
 
+## Prompts
+
+Each plugin skill (`plugin/skills/<name>/SKILL.md`) is also an MCP prompt of the same name, for clients
+without the plugin (Claude Desktop shows them in a chat's + menu). Title: the skill's heading;
+description: its frontmatter `description`; one optional argument, `details` (a month, a year, a scenario,
+at most 200 characters), which replaces `$ARGUMENTS` in the skill text, or "(none given)". The text is the
+skill's body, sent as one user message. The build copies the skills to `dist/skills/`
+(`scripts/copy-rules-data.mjs`); from source they are read from `plugin/skills/`.
+
 ## Tool count discipline
 
 v1 has **30 tools** (sections A–H above). The ceiling is **30**: beyond

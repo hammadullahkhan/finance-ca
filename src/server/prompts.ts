@@ -1,0 +1,58 @@
+/**
+ * The plugin's skills (plugin/skills/<name>/SKILL.md) served as MCP prompts, so a client without the plugin, such as
+ * Claude Desktop with the extension, offers the same workflows (in its + menu). One source: the build copies the
+ * skill files to dist/skills; run from source, they are read from plugin/skills.
+ */
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
+
+export interface Skill {
+  name: string;
+  title: string;
+  description: string;
+  body: string;
+}
+
+const SKILL_DIRS = [new URL('../skills/', import.meta.url), new URL('../../plugin/skills/', import.meta.url)].map((u) => fileURLToPath(u));
+
+/** Reads every SKILL.md under the first folder that exists; a file without name and description is skipped. */
+export function loadSkills(dirs: readonly string[] = SKILL_DIRS): Skill[] {
+  const dir = dirs.find((d) => existsSync(d));
+  if (dir === undefined) return [];
+  const skills: Skill[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const file = join(dir, entry.name, 'SKILL.md');
+    if (!entry.isDirectory() || !existsSync(file)) continue;
+    const text = readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+    const m = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text);
+    const name = /^name: (.+)$/m.exec(m?.[1] ?? '')?.[1]?.trim();
+    const description = /^description: (.+)$/m.exec(m?.[1] ?? '')?.[1]?.trim();
+    if (m === null || name === undefined || description === undefined) continue;
+    const body = (m[2] ?? '').trim();
+    skills.push({ name, title: /^# (.+)$/m.exec(body)?.[1]?.trim() ?? name, description, body });
+  }
+  return skills.sort((a, b) => (a.name < b.name ? -1 : 1));
+}
+
+/** The skill's text as one user message; `$ARGUMENTS` becomes what the user gave, or says nothing was. */
+export function promptText(skill: Skill, details: string | undefined): string {
+  const given = details?.trim() ?? '';
+  return skill.body.replaceAll('$ARGUMENTS', given === '' ? '(none given)' : given);
+}
+
+export function registerPrompts(server: McpServer, skills: readonly Skill[] = loadSkills()): void {
+  for (const skill of skills) {
+    server.registerPrompt(
+      skill.name,
+      {
+        title: skill.title,
+        description: skill.description,
+        argsSchema: { details: z.string().max(200).optional().describe('Optional: a month (YYYY-MM), a year, or a scenario in plain words.') }, // not-a-figure: characters
+      },
+      ({ details }) => ({ messages: [{ role: 'user' as const, content: { type: 'text' as const, text: promptText(skill, details) } }] }),
+    );
+  }
+}

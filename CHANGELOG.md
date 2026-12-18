@@ -169,6 +169,7 @@ First public version. Local only: no network access at runtime.
 - Inbox folder setting (extension and plugin; `CANADIAN_FINANCE_INBOX`): downloads are read from a folder the user picks while the database and exports stay in the data folder. Paths are shown from that folder's parent.
 - Skill `year-review`: a year against the one before, from cash flow by year and quarter, spending by year and category, top merchants, recurring costs and net worth.
 - T4 boxes 20 (pension plan contributions) and 44 (union dues): stored on slips (`rpp_cents`, `union_dues_cents`, schema migration 15), read from a T4 PDF, totalled by `get_income_and_tax_summary`, and taken off income by `estimate_tax` `other_deductions_cents`.
+- The twelve plugin skills are also served as MCP prompts, so Claude Desktop with the extension lists them in a chat's + menu. One source: `plugin/skills`, copied to `dist/skills` by the build.
 - The project page and README invite contributions: adding or checking a bank, reporting a misread layout.
 - PDF statements from any bank: a general reader (`general-chequing-pdf`, `general-credit-card-pdf`) reads a PDF no dedicated parser knows and keeps it only when opening + every row = closing, to the cent; otherwise nothing is stored and the message gives the figures. Warning `general_pdf_reader`.
 - `ingest_statement` `all_pending`: every file waiting in the inbox in one call, answered with a summary (per account, the files needing a decision, the balance breaks left), a time budget and a cursor.

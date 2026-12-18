@@ -101,6 +101,9 @@ describe('the Claude Desktop extension', () => {
     await client.connect(transport);
     expect(client.getServerVersion()).toMatchObject({ version: manifest.version });
     expect((await client.listTools()).tools).toHaveLength(ALL_TOOLS.length);
+    // The skills ride along as prompts: Claude Desktop has no plugin to bring them.
+    const skills = readdirSync(join(ROOT, 'plugin', 'skills')).sort();
+    expect((await client.listPrompts()).prompts.map((p) => p.name)).toEqual(skills);
 
     const call = async (name: string, a: Record<string, unknown> = {}): Promise<Record<string, unknown>> => {
       const res = await (client as Client).callTool({ name, arguments: a });
