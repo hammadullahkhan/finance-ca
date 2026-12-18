@@ -369,12 +369,12 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
 <h2>Get started in six steps</h2>
 <p class="lead">You need the Claude desktop app. The extension file will be offered for download with version 0.1; until then it is built from the source code with <code>npm run build:extension</code>.</p>
 <ol class="steps">
-<li><div><h3>Install the extension</h3><p>In Claude, open Settings, then Extensions, and drag the finance-ca .mcpb file onto the page. Choose Install. Set your province, which provincial tax and RESP grants depend on. Leave the data folder blank to use the defaults below, or pick an Inbox folder of your own for your downloads; the database stays put either way.</p></div><div class="code"><pre id="c1">finance-ca-0.1.0-win32.mcpb</pre></div></li>
+<li><div><h3>Install the extension</h3><p>In Claude, open Settings, then Extensions, and drag the finance-ca .mcpb file onto the page. Choose Install. Set your province, which provincial tax and RESP grants depend on. Leave the folder fields blank to use the defaults below.</p></div><div class="code"><pre id="c1">finance-ca-0.1.0-win32.mcpb</pre></div></li>
 <li><div><h3>Download your files</h3><p>From your bank’s website, download statements for each account and card: CSV, OFX, QFX or PDF. From CRA My Account, your T4 slips and notices of assessment. Receipts, bills and photos of them can go in too.</p></div><div class="code"><pre>chequing, savings   CSV, OFX, QFX or PDF
 credit cards        CSV, OFX, QFX or PDF
 CRA My Account      T4 slips, notices of assessment
 anything else       receipts, bills, photos</pre></div></li>
-<li><div><h3>Put them in the inbox</h3><p>The first start makes this folder in your Documents. Put everything in its inbox, every year mixed together, in folders if you like. The year comes from the dates inside each file, and each file is read once, so adding one twice is safe. The database goes in a separate folder that cloud sync doesn’t touch.</p></div><div class="code"><pre id="c2">Documents/finance-ca/
+<li><div><h3>Put them in the inbox</h3><p>The first start makes this folder in your Documents. Put everything in its inbox, every year mixed together, in folders if you like. The year comes from the dates inside each file, and each file is read once, so adding one twice is safe. The database goes in a separate folder that cloud sync doesn’t touch.</p><p><b>Rather keep your downloads somewhere else?</b> In Settings, Extensions, finance-ca, set <b>Inbox folder</b> to any folder, a synced one included. Files are then read from there, and the database stays where it is.</p></div><div class="code"><pre id="c2">Documents/finance-ca/
   inbox/       your downloads go here
     2024/      folders by year, if you like
   exports/     spreadsheets you ask for</pre></div></li>
