@@ -54,6 +54,9 @@ async function sweep(h: H, secret: RegExp): Promise<string[]> {
 
     // A user rule whose pattern is the pharmacy's name: list_categories with include_rules must not show it. And one to remove.
     await h.call('set_category_rule', { match_type: 'merchant_contains', pattern: 'REXALL', category: 'Pharmacy', apply_to_existing: false });
+    // A pharmacy receipt and bill stored as documents: the receipts and bills listings must hide the name too.
+    await h.call('ingest_statement', { document: { kind: 'receipt', date: '2026-03-05', payee: 'REXALL #1234 TORONTO ON', amount_cents: 4250, category: 'Pharmacy' } });
+    await h.call('ingest_statement', { document: { kind: 'bill', date: '2026-04-01', due_date: '2026-04-20', payee: 'REXALL #1234 TORONTO ON', amount_cents: 4250, category: 'Pharmacy' } });
     const removable = (await h.call('set_category_rule', { match_type: 'merchant_exact', pattern: 'NO SUCH SHOP', category: 'Groceries', apply_to_existing: false })) as { rule_id: string };
 
     const overrides: Record<string, Record<string, unknown>> = {
@@ -72,7 +75,7 @@ async function sweep(h: H, secret: RegExp): Promise<string[]> {
       recategorize: { dry_run: true },
       remove_category_rule: { rule_id: removable.rule_id, apply_to_existing: false },
       estimate_tax: { tax_year: 2026, employment_income_cents: 3600000 },
-      list_potential_deductions: { tax_year: 2026 },
+      list_potential_deductions: { tax_year: 2026, include_receipts: true },
       upsert_account_facts: { account_id: acct, facts: {} },
       record_income_slip: { tax_year: 2026, payer: 'Acme', kind: 't4', employment_income_cents: 3600000, income_tax_deducted_cents: 500000 },
       remove_income_slip: { tax_year: 2026, payer: 'Acme' },
@@ -111,6 +114,11 @@ describe('no tool reveals a sensitive merchant by default', () => {
     expect(recurring.recurring).toContainEqual(expect.objectContaining({ category: 'Health', redacted: true }));
     const anomalies = (await h.call('find_anomalies', range)) as { anomalies: { reason: string; redacted: boolean }[] };
     expect(anomalies.anomalies.filter((x) => x.redacted).map((x) => x.reason).sort()).toEqual(['possible_duplicate_charge', 'recurring_amount_jump']);
+    // ...and the pharmacy receipt and bill were listed, without the name.
+    const bills = (await h.call('get_bills', range)) as { bills_on_file: { payee: string | null; category: string }[] };
+    expect(bills.bills_on_file).toEqual([expect.objectContaining({ payee: null, category: 'Health' })]);
+    const deductions = (await h.call('list_potential_deductions', { tax_year: 2026, include_receipts: true })) as { potential_deductions: { receipts?: { payee: string | null }[] }[] };
+    expect(deductions.potential_deductions.flatMap((d) => d.receipts ?? [])).toEqual([expect.objectContaining({ payee: null })]);
     // ...and the failed pharmacy line is withheld by default but shown on request, with its line number either way.
     const batch = (h.ctx.db.prepare('SELECT batch_id FROM ingest_batches').get() as { batch_id: string }).batch_id;
     const quiet = (await h.call('get_ingest_report', { batch_id: batch })) as { failed_rows: { line: number; raw: string | null; redacted: boolean }[] };
