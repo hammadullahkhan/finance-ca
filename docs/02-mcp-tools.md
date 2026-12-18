@@ -198,6 +198,13 @@ the year not found, refuses the store, and the error says to read the document w
 (Claude Desktop) can still read it. Other picture types, and larger files, return `needs_reading` with a message to
 attach it to the chat. With `paths`, pictures are not attached.
 
+**Other PDFs.** A PDF with text that no statement format fits confidently (below 0.6), with no `bank` or
+`format` given, is likely not a statement: a bill, a receipt, a T5. It returns `needs_reading` with `text`
+(its lines, long numbers masked to the last 4, at most 200 lines or 12,000 characters, `text_truncated`), and
+any weak `candidates`. The message says where each kind goes: `document`, `record_income_slip`, or
+`transcription` for a statement from another bank. With `paths` and `all_pending`, the text and candidates are
+left out and the message says to call with that file as `path`.
+
 `status` ∈ `ok` | `already_ingested` (same content hash; nothing written) |
 `tax_document` | `needs_reading` | `already_stored` (a file stored before as a T4, notice or receipt) |
 `period_overlap` (nothing written; see below) | `matches_other_account`

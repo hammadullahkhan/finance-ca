@@ -43,6 +43,7 @@ because users will reasonably ask:
 | Account masks (last 4) | Yes | Yes |
 | T4 slips and notices of assessment (PDF) | The figures, once the user says whose; the file itself is only hashed | The figures read; **never** the name, address or SIN beside them |
 | Pictures (photos, screenshots, scans) | Only what the model reads and passes back, checked; the file is only hashed | **Yes, the whole picture**, as any chat attachment is: the server has no OCR |
+| Other PDFs with text (bills, receipts, slips other than a T4) | Only what the model reads and passes back; the file is only hashed | **Yes, their text**, with long numbers masked to the last 4; names and addresses on them are not removed |
 | Receipts and bills | Kind, date, payee (long numbers masked), amount, category, due date | Yes, when listed; a health payee only with `include_sensitive_detail` |
 | SIN | **Never stored**: a SIN written 123-456-789 is masked to its last 4 like an account number | No |
 
@@ -73,8 +74,8 @@ provides:
   before; the `finance.db.pre-v5.bak` it leaves holds the old text.
 - A file stored as a T4, notice, receipt or bill is recorded by its content hash and masked
   path (`document_files`), so it leaves the inbox list; its contents are not kept.
-- A picture is sent to the model only when `ingest_statement` is called with its path (or the
-  user attaches it). The README tells the user to cover anything on it they would rather the
+- A picture, or the text of a PDF no statement format fits, is sent to the model only when
+  `ingest_statement` is called with its path (or the user attaches it). The README tells the user to cover anything on it they would rather the
   model did not see.
 - A `redact_merchants` setting replaces merchant names with category labels in
   tool output, for users who want category-level analysis only.

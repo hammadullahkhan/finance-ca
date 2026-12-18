@@ -26,7 +26,7 @@ import { addDays, localDate } from './dates.js';
 import { maskLongNumbers, maskParseResult } from './mask.js';
 import { monthEndBalances } from './month-ends.js';
 import { resolveStatementPath } from './paths.js';
-import { FORMATS_FOR_KIND, PARSERS, resolveParser } from './registry.js';
+import { FORMATS_FOR_KIND, MIN_CONFIDENCE, PARSERS, resolveParser } from './registry.js';
 import { extractPdfLayout, isPdf } from './pdf/layout.js';
 import { MAX_STATEMENT_BYTES, type ParseResult, type ParserInput, type ParserWarning, type StatementParser } from './types.js';
 import { findMatchingAccount, MATCH_WINDOW_DAYS, type AccountMatch } from './cross-account.js';
@@ -59,6 +59,9 @@ interface OverlapInfo {
   source_path: string;
 }
 
+/** A parser that might fit, and how sure its detection is. */
+type Candidate = { parser_id: string; institution: Institution; format: StatementFormat; confidence: number };
+
 export type IngestResult =
   | {
       status: 'ok';
@@ -85,7 +88,7 @@ export type IngestResult =
   | {
       status: 'needs_bank';
       message: string;
-      candidates: { parser_id: string; institution: Institution; format: StatementFormat; confidence: number }[];
+      candidates: Candidate[];
     }
   | {
       status: 'period_overlap';
@@ -100,8 +103,11 @@ export type IngestResult =
   | ({ status: 'matches_other_account'; account_id: string; message: string } & AccountMatch)
   /** A T4 or notice of assessment: read, not stored. The tool stores it once it knows whose (payer, account_id). */
   | { status: 'tax_document'; reading: TaxDocumentReading; message: string }
-  /** A picture: the server has no OCR, so the assistant reads it; `picture` is handed to it when it can view one. */
-  | { status: 'needs_reading'; message: string; picture?: { mime_type: string; base64: string } }
+  /**
+   * For the assistant to read: a picture (the server has no OCR; `picture` is handed over when it can view one), or a
+   * PDF with text that no statement format fits, such as a bill, a receipt or a slip other than a T4 (`text`).
+   */
+  | { status: 'needs_reading'; message: string; picture?: { mime_type: string; base64: string }; text?: string[]; text_truncated?: boolean; candidates?: readonly Candidate[] }
   /** Stored before as something other than a statement (a T4, a receipt). */
   | { status: 'already_stored'; stored_as: string; message: string }
   | {
@@ -252,6 +258,30 @@ const TAX_DOCUMENT_NEXT: Record<TaxDocumentReading['document'], string> = {
     'A notice of assessment: figures read, nothing stored yet. Call again with account_id, the RRSP account (upsert_account_facts create_account makes one), to store rrsp_deduction_limit_cents as its cra_reported_room_cents for limit_year. unused_rrsp_contributions_cents are not room: say so if not zero.',
 };
 
+/** Lines of a PDF's text handed over, and characters: a bill or a slip is a page or two; more is a statement. */
+const MAX_TEXT_LINES = 200; // not-a-figure: lines
+const MAX_TEXT_CHARS = 12_000; // not-a-figure: characters
+
+export const PDF_TEXT_NEXT =
+  'No statement format fits this PDF, so nothing was stored; its text is in text (long numbers masked). A receipt or bill: ' +
+  'call again with document, this file in pages. A pay stub or slip: record_income_slip. A statement from another bank: ' +
+  'its rows as transcription, this file in pages, or bank and format if one of candidates is it. Anything else: tell the user it is not stored.';
+
+function pdfToRead(lines: readonly string[], candidates: readonly Candidate[]): IngestResult {
+  // A weak match is kept: it may be a statement after all, and bank and format then read it.
+  const weak = candidates.length > 0 ? { candidates } : {};
+  const text: string[] = [];
+  let chars = 0;
+  for (const line of lines) {
+    const shown = maskLongNumbers(line).trim();
+    if (shown === '') continue;
+    if (text.length >= MAX_TEXT_LINES || chars + shown.length > MAX_TEXT_CHARS) return { status: 'needs_reading', message: PDF_TEXT_NEXT, text, text_truncated: true, ...weak };
+    text.push(shown);
+    chars += shown.length;
+  }
+  return { status: 'needs_reading', message: PDF_TEXT_NEXT, text, text_truncated: false, ...weak };
+}
+
 /** Kinds of picture the model can view, and the largest one handed over (encoded, it grows by a third). */
 const VIEWABLE: Readonly<Record<string, string>> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
 export const MAX_PICTURE_BYTES = 3_500_000; // not-a-figure: byte count
@@ -388,6 +418,9 @@ function storeStatement(
       );
       const resolution = resolveParser(input, { bank: req.bank, format: req.format }, pool);
       if (resolution.kind === 'needs_bank') {
+        // A PDF that no format fits confidently, and no bank named: likely not a statement at all (a bill, a receipt, a slip).
+        const unsure = req.bank === undefined && req.format === undefined && resolution.candidates.every((c) => c.confidence < MIN_CONFIDENCE);
+        if (unsure && input.pdf) return pdfToRead(input.pdf.lines.map((l) => l.text), resolution.candidates);
         return {
           status: 'needs_bank',
           message:

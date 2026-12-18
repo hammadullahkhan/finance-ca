@@ -24,8 +24,8 @@ export const estimateTaxTool = defineTool({
     'Estimates federal and provincial income tax of one person for a year (a couple is two calls, never one with both ' +
     'incomes): taxable income (employment + other − enhanced CPP − other deductions − RRSP deduction), tax per level with credits, surtax and ' +
     'health premium, total, average and marginal rate, and marginal_savings_per_1000_rrsp_cents (tax that one thousand ' +
-    'dollars more RRSP deduction would remove). Give the CPP, CPP2 and EI paid, and the slips\' pension contributions and ' +
-    'union dues as other_deductions_cents (from the T4, or get_income_and_tax_summary): without them the estimate is too high. Capital gains, dividends, self-employment, foreign ' +
+    'dollars more RRSP deduction would remove). Give the CPP, CPP2 and EI paid, and pension contributions and union dues as ' +
+    'other_deductions_cents (T4, or get_income_and_tax_summary): without them the estimate is too high. Capital gains, dividends, self-employment, foreign ' +
     'and pension income are not modelled: they are listed in `unsupported` and left out, as are provincial low-income ' +
     'reductions.',
   inputSchema: {

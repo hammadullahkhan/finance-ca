@@ -20,8 +20,8 @@ Go step by step and ask one topic at a time. Skip a step that does not apply to 
    `next_cursor` until none is left). Only `ok` wrote anything; `already_ingested` and
    `already_stored` were stored before. Work through `needs_attention`: for each pass on its message, ask the user for what
    it needs, and call again for that file. A `tax_document` (a T4 or notice of assessment) is
-   stored by calling again with `payer` or the RRSP `account_id`; a `needs_reading` picture you
-   read (the `ingest-statements` skill says how). Say plainly when a statement did not
+   stored by calling again with `payer` or the RRSP `account_id`; a `needs_reading` picture or PDF
+   you read (the `ingest-statements` skill says how). Say plainly when a statement did not
    add up (`balance_reconciles` false).
 4. **Facts no statement holds.** Ask about each that applies; store answers with
    `upsert_account_facts`, using `create_account` for an account with no statements:

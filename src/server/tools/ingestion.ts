@@ -77,8 +77,8 @@ export const ingestStatementTool = defineTool({
     'confirms it is a different account), account_unclear (account_id). Those follow-ups are for one file: pass it as path. ' +
     'all_pending: true loads every waiting file and returns a summary: dates stored per account, files that need a decision, ' +
     'balance breaks left. While next_cursor is not null, call again with it as cursor. ' +
-    'A photo, screenshot or scanned PDF (no text) is read by you: pass its figures as transcription, signed (money out and a card balance owed are negative), every row; stored only if opening + rows = closing to the cent. ' +
-    'A picture returns needs_reading with it; a T4 or notice of assessment PDF, tax_document (stored on a second call with payer or account_id); a receipt or bill goes in as document.',
+    'A photo or scanned PDF (no text) is read by you: pass its figures as transcription, signed (money out and a card balance owed are negative), every row; stored only if opening + rows = closing to the cent. ' +
+    'A picture, or a PDF that is no statement, returns needs_reading with it or its text; a T4 or notice of assessment PDF, tax_document (stored when called again with payer or account_id); a receipt or bill: document.',
   inputSchema: {
     path: pathInput
       .optional()
@@ -195,9 +195,18 @@ export const ingestStatementTool = defineTool({
   },
 });
 
+/** For a list of results: no picture, and no PDF text, which the file's own call (path) returns. */
+const PDF_TEXT_BRIEF = 'No statement format fits this PDF (a bill, a receipt, a slip?); nothing stored. ingest_statement with it as path returns its text to read.';
+
 const withoutPicture = <T extends object>(r: T): Omit<T, 'picture'> => {
-  const rest = { ...r } as T & { picture?: unknown };
+  const rest = { ...r } as T & { picture?: unknown; text?: unknown; text_truncated?: unknown; candidates?: unknown; message?: unknown };
   delete rest.picture;
+  if (rest.text !== undefined) {
+    delete rest.text;
+    delete rest.text_truncated;
+    delete rest.candidates;
+    rest.message = PDF_TEXT_BRIEF;
+  }
   return rest;
 };
 
@@ -338,7 +347,7 @@ async function ingestAllPending(ctx: AppContext, cursor: string | undefined): Pr
     count(r.status);
     if (r.status === 'already_ingested' || r.status === 'already_stored') continue;
     if (r.status !== 'ok') {
-      const { status, ...rest } = r;
+      const { status, ...rest } = withoutPicture(r);
       attention.push({ path: file.path, status, ...rest });
       continue;
     }

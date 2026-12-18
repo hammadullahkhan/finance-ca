@@ -15,8 +15,9 @@ description: Load new bank, credit card, mortgage or investment statements into 
    its message, which says what is needed (a bank or format to name, an account to pick, a
    statement that overlaps one already stored). Ask the user for that, then call
    `ingest_statement` again for that file with the answer.
-4. A `needs_reading` entry is a photo or screenshot, and a scanned PDF errors with "no text
-   layer": the server has no OCR. Open the picture (or use one the user attached), read every
+4. A `needs_reading` entry with `text` is a PDF that is not a bank statement it knows (a bill,
+   a receipt, a slip): follow its message. Otherwise it is a photo or screenshot, and a scanned
+   PDF errors with "no text layer": the server has no OCR. Open the picture (or use one the user attached), read every
    row, and call `ingest_statement` with `transcription`: kind, bank, last 4 digits, period,
    opening and closing balance and rows, all signed (money out, and a card balance owed, are
    negative), with `pages` listing the files in order. Pages of one statement go in one call.

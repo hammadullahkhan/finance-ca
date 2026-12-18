@@ -158,6 +158,27 @@ describe('pictures', () => {
 });
 
 describe('receipts and bills', () => {
+  // A PDF bill: text the server cannot file itself. Synthetic; the account number is made up.
+  const BILL = makePdf(['@40 Faketown Hydro', '@40 Account number 4417 2290 1188 3305', '@40 Bill date 2025-04-02', '@40 Amount due @300 182.40', '@40 Due date 2025-04-23'].join('\n'));
+
+  it('a PDF no statement format fits hands its text over, masked, and goes in as a document', async () => {
+    const h = await createHarness();
+    const path = h.putStatement('inbox/hydro.pdf', BILL);
+    const r = (await h.call('ingest_statement', { path })) as { status: string; text: string[]; text_truncated: boolean; message: string };
+    expect(r).toMatchObject({ status: 'needs_reading', text_truncated: false, message: expect.stringMatching(/nothing was stored.*document/) });
+    expect(r.text).toEqual(['Faketown Hydro', 'Account number …3305', 'Bill date 2025-04-02', 'Amount due 182.40', 'Due date 2025-04-23']);
+    expect(await pending(h)).toEqual([path]);
+    // In a batch, a short note instead of the text: one file's own call returns it.
+    const all = (await h.call('ingest_statement', { all_pending: true })) as { needs_attention: Record<string, unknown>[] };
+    expect(all.needs_attention).toEqual([{ path, status: 'needs_reading', message: expect.stringMatching(/as path returns its text/) }]);
+    const many = (await h.call('ingest_statement', { paths: [path] })) as { results: Record<string, unknown>[] };
+    expect(many.results[0]).not.toHaveProperty('text');
+    const stored = (await h.call('ingest_statement', { document: { kind: 'bill', date: '2025-04-02', payee: 'Faketown Hydro', amount_cents: 18240, due_date: '2025-04-23', pages: [path] } })) as { status: string };
+    expect(stored.status).toBe('ok');
+    expect(await pending(h)).toEqual([]);
+    expect(((await h.call('ingest_statement', { path })) as { status: string }).status).toBe('already_stored');
+  });
+
   it('a receipt counts toward its deduction category and is matched to the payment', async () => {
     const h = await createHarness();
     await h.call('ingest_statement', { path: h.putStatement('inbox/a.csv', '03/10/2025,FAKETOWN DENTAL,250.00,,750.00\n'), bank: 'TD', format: 'chequing_csv' });
