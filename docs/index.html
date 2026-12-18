@@ -81,6 +81,17 @@ td:first-child{font-weight:600}.hl{background:var(--mark);color:var(--pink);padd
 .q{background:var(--red);color:#fff;border-radius:16px 16px 16px 4px;padding:13px 18px;font-size:18px;font-weight:600;line-height:1.35;width:fit-content}
 .bars li{display:grid;grid-template-columns:128px minmax(0,1fr) 92px;gap:12px;align-items:center;padding:5px 0;font-size:16px}
 .bars i{display:block;height:20px;background:var(--bar)}.bars span:last-child{text-align:end}
+.pie{display:grid;grid-template-columns:minmax(180px,260px) minmax(0,1fr);gap:16px 40px;align-items:center}
+.pie-fig{position:relative;max-width:260px;width:100%}
+a.by{white-space:nowrap}a.by img{width:24px;height:24px;border-radius:50%;vertical-align:-6px;margin-right:6px;border:1.5px solid #fff;background:#fff}.pie-fig svg{display:block;width:100%;height:auto}
+.pie path{stroke:var(--tint);stroke-width:2;transition:opacity .15s}.pie.hl path:not(.on){opacity:.3}
+#pie-mid{position:absolute;inset:0;display:grid;place-content:center;text-align:center;margin:0;pointer-events:none}
+#pie-mid b{font-size:22px}#pie-mid span{font-size:14px;color:var(--soft)}
+#pie-key{list-style:none;padding:0;margin:0;display:grid;gap:4px}
+#pie-key li{display:grid;grid-template-columns:14px minmax(0,1fr) auto 52px;gap:10px;align-items:center;padding:5px 6px;border-radius:6px;font-size:16px;cursor:default}
+#pie-key li.on{background:var(--bg)}#pie-key i{width:14px;height:14px;border-radius:4px}#pie-key em{font-style:normal;color:var(--soft);text-align:end}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.s1{--c:light-dark(#257de0,#338ced)}.s2{--c:light-dark(#f47230,#e76624)}.s3{--c:light-dark(#00b894,#00a888)}.s4{--c:light-dark(#f2a600,#d28e05)}.s5{--c:light-dark(#ee7fac,#e24d8b)}
 .flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,3vw,36px)}
 .flow .cols{height:210px;display:flex;align-items:flex-end;gap:8px;border-bottom:2px solid var(--ink)}
 .flow .cols i{flex:1;position:relative;background:var(--bar)}.flow .cols i:first-child{background:light-dark(#e9b3b9,#74404a)}
@@ -158,7 +169,7 @@ td:first-child{font-weight:600}.hl{background:var(--mark);color:var(--pink);padd
 footer{background:var(--red);color:#fff;font-size:15px}footer .in{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:16px 48px}footer b{font-size:19px}
 
 @media(max-width:900px){
-.hero,.banks,.qa,.steps>li,.limits,footer .in,.kit,.skills,.alt{grid-template-columns:minmax(0,1fr)}
+.pie,.hero,.banks,.qa,.steps>li,.limits,footer .in,.kit,.skills,.alt{grid-template-columns:minmax(0,1fr)}
 .how,.why,.tools{grid-template-columns:repeat(2,minmax(0,1fr))}.leak,.leak ul{grid-template-columns:minmax(0,1fr)}
 nav{gap:4px 18px}nav a[href="#in"],nav a[href="#privacy"]{display:none}
 .files{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -185,7 +196,7 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
 <h1>Know where every dollar goes</h1>
 <p>Drop your bank and card statements in a folder, add your pay, mortgage and CRA figures in the chat, and ask Claude anything about your money in plain English. The files stay on your computer, and every figure is calculated from them, not guessed by the AI.</p>
 <div class="btns"><a href="#out">See sample answers</a><a href="#setup">How to set it up</a></div>
-<p class="state">A Claude plugin and Claude Desktop extension, built on an MCP server. Use it from your phone too, through <a href="#phone">Remote Control</a>, while the files stay on your computer. Free, under the MIT licence, by <a href="#developer">Hammad Khan</a>. Version 0.1, in testing before its first public release.</p>
+<p class="state">A Claude plugin and Claude Desktop extension, built on an MCP server. Use it from your phone too, through <a href="#phone">Remote Control</a>, while the files stay on your computer. Free, under the MIT licence, by <a href="#developer" class="by"><img src="https://github.com/hammadullahkhan.png?size=64" alt="" width="24" height="24" onerror="this.remove()">Hammad Khan</a>. Version 0.1, in testing before its first public release.</p>
 </div>
 <div class="scene" role="img" aria-label="A credit card statement with three grocery lines highlighted, and a chat where Claude answers how much was spent on groceries in November: $379.58.">
 <div class="sheet mono"><header><span>Credit card, November</span><span>CAD</span></header><ul id="lines"></ul></div>
@@ -231,6 +242,8 @@ table{font-size:14px}th,td{padding-right:8px}.flow .cols span{font-size:11.5px}.
 <p class="lead">These figures are real output from the tool, run on a made-up household’s statements for September to November 2026. Claude words the answer its own way each time, and can draw charts like these if you ask.</p>
 
 <article class="qa"><div><p class="q" style="color:#fff;margin:0">Where did my money go in November?</p><p>$3,751.76 in total. The $674.21 credit card payment isn’t counted, because the purchases it paid for already are.</p><p>One shop wasn’t recognized. Say “Luna Pizzeria is a restaurant” and it’s filed that way from then on.</p></div><ul class="bars num" id="spend"></ul></article>
+
+<article class="qa"><div><p class="q" style="color:#fff;margin:0">Show November as a pie chart.</p><p>Claude draws it from the same figures, so the slices add up to the same $3,751.76. The six smallest categories share one slice, so every slice stays big enough to read.</p></div><div class="pie num"><div class="pie-fig"><svg id="pie" viewBox="0 0 200 200" role="img" aria-labelledby="pie-cap"></svg><p id="pie-mid"><b></b><span>November</span></p></div><ul id="pie-key"></ul><p id="pie-cap" class="sr">November spending by category; the list beside it gives every amount.</p></div></article>
 
 <article class="qa"><div><p class="q" style="color:#fff;margin:0">Am I spending less than I earn?</p><p>Yes, in all three months. November kept the least, $1,619.04, after a $899.99 purchase at Best Buy.</p></div><div class="flow num" id="flow"></div></article>
 
@@ -414,7 +427,18 @@ anything else       receipts, bills, photos</pre></div></li>
 <script>{
 const $=id=>document.getElementById(id),f=n=>'$'+n.toLocaleString('en-CA',{minimumFractionDigits:2,maximumFractionDigits:2});
 $('lines').innerHTML=[['Nov 02','NETFLIX.COM',20.99],['Nov 03','LOBLAWS #1032 TORONTO',161.34,1],['Nov 08','PRESTO AUTO LOAD',40],['Nov 11','METRO #221 TORONTO',90.34,1],['Nov 13','SHELL C01234',65.4],['Nov 16','LUNA PIZZERIA',56.4],['Nov 19','LOBLAWS #1032 TORONTO',127.9,1],['Nov 22','CANADIAN TIRE #88',89.99],['Nov 27','BEST BUY #962 TORONTO',899.99]].map(([d,t,a,h])=>`<li${h?' class="hit"':''}><span>${d}</span><span>${t}</span><span>${a.toFixed(2)}</span></li>`).join('');
-$('spend').innerHTML=[['Rent',1950],['Shopping',989.98],['Groceries',379.58],['Utilities',198.55],['Fuel',65.4],['Not recognized',56.4],['Transit',40],['Subscriptions',33.68],['Health',23.87],['Coffee',14.3]].map(([n,a])=>`<li><span>${n}</span><i style="width:${Math.max(a/19.5,.6)}%"></i><span>${f(a)}</span></li>`).join('');
+const nov=[['Rent',1950],['Shopping',989.98],['Groceries',379.58],['Utilities',198.55],['Fuel',65.4],['Not recognized',56.4],['Transit',40],['Subscriptions',33.68],['Health',23.87],['Coffee',14.3]];
+{const top=nov.slice(0,4),rest=nov.slice(4),total=nov.reduce((t,[,a])=>t+a,0);
+const slices=[...top,['Everything else',Math.round(rest.reduce((t,[,a])=>t+a,0)*100)/100]];
+const pt=(r,t)=>[100+r*Math.sin(t),100-r*Math.cos(t)].map(v=>v.toFixed(2)).join(' ');
+let t0=0;const paths=[],rows=[];
+slices.forEach(([n,a],i)=>{const t1=t0+a/total*2*Math.PI,big=t1-t0>Math.PI?1:0,pc=(a/total*100).toFixed(1);
+paths.push(`<path class="s${i+1}" data-i="${i}" style="fill:var(--c)" d="M${pt(96,t0)}A96 96 0 ${big} 1 ${pt(96,t1)}L${pt(58,t1)}A58 58 0 ${big} 0 ${pt(58,t0)}Z"><title>${n}: ${f(a)} (${pc}%)</title></path>`);
+rows.push(`<li class="s${i+1}" data-i="${i}"><i style="background:var(--c)"></i><span>${n}</span><span>${f(a)}</span><em>${pc}%</em></li>`);t0=t1;});
+$('pie').innerHTML=paths.join('');$('pie-key').innerHTML=rows.join('');$('pie-mid').firstChild.textContent=f(total);
+const box=$('pie').closest('.pie'),hl=i=>{box.classList.toggle('hl',i!=null);box.querySelectorAll('[data-i]').forEach(e=>e.classList.toggle('on',e.dataset.i===i));};
+box.addEventListener('pointerover',e=>{const d=e.target.closest('[data-i]');hl(d?d.dataset.i:null);});box.addEventListener('pointerleave',()=>hl(null));}
+$('spend').innerHTML=nov.map(([n,a])=>`<li><span>${n}</span><i style="width:${Math.max(a/19.5,.6)}%"></i><span>${f(a)}</span></li>`).join('');
 $('flow').innerHTML=[['September',5370.8,2771.15,2599.65],['October',5370.8,2811.46,2559.34],['November',5370.8,3751.76,1619.04]].map(([m,i,o,k])=>`<div><div style="padding-top:26px"><div class="cols"><i style="height:100%"><span>In ${f(i)}</span></i><i style="height:${o/i*100}%"><span>Out ${f(o)}</span></i></div></div><b>${m}</b><p>Kept ${f(k)}</p></div>`).join('');
 $('rec').innerHTML=[['Rent e-transfer','Rent',1950,23400],['Rogers','Utilities',84.75,1017],['PRESTO','Transit',40,480],['Name hidden','Health',23.87,286.44],['Netflix','Subscription',20.99,251.88],['Spotify','Subscription',12.69,152.28]].map(([n,t,a,y])=>`<tr><td>${n}</td><td>${t}</td><td style="text-align:end">${f(a)}</td><td style="text-align:end;padding-right:0">${f(y)}</td></tr>`).join('');
 const bar=$('bar'),sh=()=>bar.classList.toggle('scrolled',scrollY>8);addEventListener('scroll',sh,{passive:true});sh();
