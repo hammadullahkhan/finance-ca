@@ -17,7 +17,7 @@ and a release-gating test enforces that.
 | Package | For | What it holds |
 |---|---|---|
 | [Claude Desktop extension](#as-an-extension-one-file-no-nodejs-needed) (`.mcpb`) | Claude Desktop | The MCP server and everything it needs, Node.js included, in one file |
-| [Claude Code plugin](#as-a-claude-code-plugin) | Claude Code | The MCP server plus 11 skills: ready-made workflows you run as slash commands (`/finance-ca:monthly-review`, `/finance-ca:tax-season`, …) |
+| [Claude Code plugin](#as-a-claude-code-plugin) | Claude Code | The MCP server plus 12 skills: ready-made workflows you run as slash commands (`/finance-ca:monthly-review`, `/finance-ca:tax-season`, …) |
 | [npm package](#install) | Any MCP client | The MCP server alone (`npx finance-ca`) |
 
 The server has 30 tools (listed under [Tools](#tools)). Every figure in an answer
@@ -225,6 +225,7 @@ slash commands, and Claude also picks them up when you ask in your own words:
 |---|---|
 | `/finance-ca:ingest-statements` | Loads the files in the inbox and reports each one |
 | `/finance-ca:monthly-review [YYYY-MM]` | A month's spending by category against the months before, top merchants, unusual charges |
+| `/finance-ca:year-review [YYYY]` | A year against the one before: in, out and kept, categories that grew or shrank, top merchants, recurring costs, net worth |
 | `/finance-ca:bills-and-pay` | Bills and subscriptions due before the next pay deposit |
 | `/finance-ca:subscriptions` | Recurring charges, yearly cost, price changes, ones that stopped |
 | `/finance-ca:net-worth` | Assets, debts and the total, month by month |
