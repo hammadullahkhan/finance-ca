@@ -74,6 +74,22 @@ describe('plugin skills', () => {
     expect(named).toBeGreaterThan(20);
   });
 
+  it('name only inputs, fields and values the server has: every backticked snake_case name is in its source', () => {
+    const source = (dir: string): string =>
+      readdirSync(dir, { withFileTypes: true })
+        .map((e) => (e.isDirectory() ? source(join(dir, e.name)) : e.name.endsWith('.ts') ? readFileSync(join(dir, e.name), 'utf8') : ''))
+        .join('\n');
+    const src = source(join(ROOT, 'src'));
+    const unknown: string[] = [];
+    for (const s of SKILLS) {
+      for (const m of skill(s).matchAll(/`([a-z][a-z0-9]*(?:_[a-z0-9]+)+)`/g)) {
+        const name = m[1] ?? '';
+        if (!new RegExp(`\\b${name}\\b`).test(src)) unknown.push(`${s}: ${name}`);
+      }
+    }
+    expect(unknown).toEqual([]);
+  });
+
   it('hold no dollar figure and never estimate contribution room (CLAUDE.md rules 6 and 7)', () => {
     for (const s of SKILLS) expect(skill(s), s).not.toMatch(/\$\s?\d/);
     // Every skill that handles room says it, not only the tax one.
