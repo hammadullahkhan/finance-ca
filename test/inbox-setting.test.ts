@@ -9,7 +9,6 @@ import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { ConfigError, INBOX_ENV, loadConfig } from '../src/config.js';
-import { defaultFilesFolder, documentsFolder } from '../src/default-folders.js';
 import { createHarness } from './helpers/harness.js';
 
 const tmp = (prefix: string): string => mkdtempSync(join(tmpdir(), prefix));
@@ -42,21 +41,6 @@ describe('where the inbox is', () => {
     writeFileSync(join(home, 'config', 'settings.json'), JSON.stringify({ inbox_dir: './elsewhere', statements_dir: './elsewhere' }));
     const inbox = tmp('mcf-inbox-');
     expect(loadConfig(home, { [INBOX_ENV]: inbox }).inboxDir).toBe(inbox);
-  });
-
-  it("the extension's prefilled Documents inbox is the default: used with no data folder, set aside for a chosen one", () => {
-    const home = tmp('mcf-inbox-home-');
-    const env = { [INBOX_ENV]: join(defaultFilesFolder(documentsFolder({})), 'inbox') };
-    // No data folder: home is the app folder and the files are in Documents/finance-ca, so the field changes nothing.
-    const files = defaultFilesFolder(documentsFolder({}));
-    const none = loadConfig(home, env, files);
-    expect([none.inboxDir, none.pathsBase]).toEqual([join(files, 'inbox'), files]);
-    // A data folder chosen and the field left as it was: that folder's own inbox.
-    const chosen = loadConfig(home, env);
-    expect([chosen.inboxDir, chosen.pathsBase, chosen.inboxChosen]).toEqual([join(home, 'inbox'), home, false]);
-    // A client that passes the default on without filling in ${DOCUMENTS}: the same Documents inbox, not a refusal to start.
-    const unfilled = loadConfig(home, { [INBOX_ENV]: '${DOCUMENTS}/finance-ca/inbox' }, files);
-    expect(unfilled.inboxDir).toBe(join(files, 'inbox'));
   });
 
   it('a chosen inbox that does not exist yet is made on first start', () => {

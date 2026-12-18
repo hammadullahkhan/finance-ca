@@ -162,8 +162,7 @@ home folder; variables such as `%USERPROFILE%` are not expanded, so write the fu
 instead. An unknown or misspelt option stops the server rather than guessing a folder.
 `--help` and `--version` print and exit.
 
-**Choosing only the inbox** (the Inbox folder field of the extension, which shows
-`Documents\finance-ca\inbox` until you change it, the same field of the plugin, or the
+**Choosing only the inbox** (the Inbox folder field of the extension or plugin, or the
 `CANADIAN_FINANCE_INBOX` environment variable, a full path): your downloads are read from that folder,
 synced or not, while the database and exports stay where they were. Paths in answers then start with
 that folder's name (`Finance inbox/2026/td.csv`). It overrides `inbox_dir` and `statements_dir` in

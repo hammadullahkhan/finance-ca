@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { z } from 'zod';
-import { defaultFilesFolder, documentsFolder, syncWarning } from './default-folders.js';
+import { syncWarning } from './default-folders.js';
 import { decodeText } from './ingest/parsers/shared/decode.js';
 
 /**
@@ -122,16 +122,11 @@ export function loadConfig(home: string, env: Readonly<Record<string, string | u
   const inboxGiven = (env[INBOX_ENV] ?? '').trim();
   let inbox: string | null = null;
   if (inboxGiven !== '' && !/^\$\{user_config\.[\w]+\}$/i.test(inboxGiven)) {
-    // The extension's default is ${DOCUMENTS}/finance-ca/inbox; a client that passes it on unfilled still gets Documents.
-    const p = expandHome(inboxGiven.replace(/^\$\{DOCUMENTS\}(?=[\\/]|$)/, () => documentsFolder(env)));
+    const p = expandHome(inboxGiven);
     if (/^(%\w+%|\$\w+|\$\{[\w.]+\})/.test(p) || !isAbsolute(p)) {
       throw new ConfigError(`the Inbox folder setting (${INBOX_ENV}) is "${inboxGiven.slice(0, 80)}": give the full path of a folder (or start it with ~ for your home folder)`); // not-a-figure: characters shown
     }
     inbox = resolve(p);
-    // The extension shows Documents/finance-ca/inbox in the field, the default. With a data folder chosen, that
-    // folder's own inbox is the one meant, unless the user typed another.
-    const fold = (f: string): string => (process.platform === 'win32' ? resolve(f).toLowerCase() : resolve(f));
-    if (filesDir === home && fold(inbox) === fold(join(defaultFilesFolder(documentsFolder(env)), INBOX))) inbox = null;
   }
   return {
     home,
