@@ -1141,7 +1141,8 @@ without the plugin (Claude Desktop shows them in a chat's + menu). Title: the sk
 description: its frontmatter `description`; one optional argument, `details` (a month, a year, a scenario,
 at most 200 characters), which replaces `$ARGUMENTS` in the skill text, or "(none given)". The text is the
 skill's body, sent as one user message. The build copies the skills to `dist/skills/`
-(`scripts/copy-rules-data.mjs`); from source they are read from `plugin/skills/`.
+(`scripts/copy-rules-data.mjs`); from source they are read from `plugin/skills/`. The Claude Code plugin sets
+`CANADIAN_FINANCE_PROMPTS=off`: it has the same workflows as skills, and Claude Code would list each twice.
 
 ## Tool count discipline
 

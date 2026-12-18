@@ -43,7 +43,11 @@ export function promptText(skill: Skill, details: string | undefined): string {
   return skill.body.replaceAll('$ARGUMENTS', given === '' ? '(none given)' : given);
 }
 
-export function registerPrompts(server: McpServer, skills: readonly Skill[] = loadSkills()): void {
+/** Set to "off" by the Claude Code plugin, which brings the same workflows as skills: one list, not two. */
+export const PROMPTS_ENV = 'CANADIAN_FINANCE_PROMPTS';
+
+export function registerPrompts(server: McpServer, skills: readonly Skill[] = loadSkills(), env: Readonly<Record<string, string | undefined>> = process.env): void {
+  if (env[PROMPTS_ENV]?.trim().toLowerCase() === 'off') return;
   for (const skill of skills) {
     server.registerPrompt(
       skill.name,

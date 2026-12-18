@@ -6,7 +6,7 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loadSkills } from '../src/server/prompts.js';
+import { loadSkills, PROMPTS_ENV, registerPrompts } from '../src/server/prompts.js';
 import { createHarness } from './helpers/harness.js';
 
 const SKILLS = readdirSync(join(import.meta.dirname, '..', 'plugin', 'skills')).sort();
@@ -32,6 +32,21 @@ describe('skills as prompts', () => {
     expect(text).not.toMatch(/^---/); // no frontmatter
     const none = await h.client.getPrompt({ name: 'year-review', arguments: {} });
     expect((none.messages[0]?.content as { text: string }).text).toContain('(none given)');
+  });
+
+  it('offers none when the Claude Code plugin, which has them as skills, turns them off', async () => {
+    const { McpServer } = await import('@modelcontextprotocol/sdk/server/mcp.js');
+    const server = new McpServer({ name: 't', version: '0' });
+    const seen: string[] = [];
+    const spy = server.registerPrompt.bind(server);
+    server.registerPrompt = ((name: string, ...rest: Parameters<typeof spy> extends [string, ...infer R] ? R : never) => {
+      seen.push(name);
+      return spy(name, ...rest);
+    }) as typeof server.registerPrompt;
+    registerPrompts(server, loadSkills(), { [PROMPTS_ENV]: 'off' });
+    expect(seen).toEqual([]);
+    registerPrompts(server, loadSkills(), {});
+    expect(seen).toHaveLength(SKILLS.length);
   });
 
   it('reads nothing when no skills folder exists, rather than failing to start', () => {

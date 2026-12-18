@@ -6,6 +6,7 @@
       "env": {
         "CANADIAN_FINANCE_HOME": "${user_config.data_folder}",
         "CANADIAN_FINANCE_INBOX": "${user_config.inbox_folder}",
+        "CANADIAN_FINANCE_PROMPTS": "off",
         "CANADIAN_FINANCE_PROVINCE": "${user_config.province}"
       }
     }

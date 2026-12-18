@@ -38,7 +38,11 @@ describe('plugin manifest and marketplace', () => {
     const server = mcp.mcpServers[pkg.name];
     expect(server?.command).toBe('node');
     expect(server?.args).toEqual(['${CLAUDE_PLUGIN_ROOT}/server/launch.mjs']);
-    for (const [k, v] of Object.entries(server?.env ?? {})) expect(extensionEnv, k).toContain(`${k}: '${v}'`);
+    // The plugin brings the workflows as skills, so it turns the server's copies (prompts) off; the extension keeps them.
+    const { CANADIAN_FINANCE_PROMPTS: prompts, ...shared } = server?.env ?? {};
+    expect(prompts).toBe('off');
+    expect(extensionEnv).not.toContain('CANADIAN_FINANCE_PROMPTS');
+    for (const [k, v] of Object.entries(shared)) expect(extensionEnv, k).toContain(`${k}: '${v}'`);
     expect(Object.keys(manifest.userConfig).sort()).toEqual(['data_folder', 'inbox_folder', 'province']);
     for (const k of ['data_folder', 'inbox_folder']) expect(manifest.userConfig[k], k).toMatchObject({ type: 'directory', required: false });
   });
