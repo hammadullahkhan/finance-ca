@@ -1,0 +1,64 @@
+/**
+ * The Inbox folder setting (CANADIAN_FINANCE_INBOX): downloads are read from a folder the user picks, while the
+ * database and exports stay in the data folder. Paths in tool input and output are relative to the folder holding
+ * that inbox ("Finance inbox/a.csv"), never "../../".
+ */
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ConfigError, INBOX_ENV, loadConfig } from '../src/config.js';
+import { createHarness } from './helpers/harness.js';
+
+const tmp = (prefix: string): string => mkdtempSync(join(tmpdir(), prefix));
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe('where the inbox is', () => {
+  it('a chosen folder is the inbox and the statements folder; the database stays in the data folder', () => {
+    const home = tmp('mcf-inbox-home-');
+    const inbox = join(tmp('mcf-inbox-'), 'Finance inbox');
+    const c = loadConfig(home, { [INBOX_ENV]: inbox });
+    expect([c.inboxDir, c.statementsDir, c.pathsBase]).toEqual([inbox, inbox, dirname(inbox)]);
+    expect(c.dbPath).toBe(join(home, 'data', 'finance.db'));
+    expect(c.filesDir).toBe(home);
+  });
+
+  it('blank, or a placeholder the client left unfilled, means the inbox in the data folder', () => {
+    const home = tmp('mcf-inbox-home-');
+    for (const v of ['', '  ', '${user_config.inbox_folder}']) {
+      const c = loadConfig(home, { [INBOX_ENV]: v });
+      expect([c.inboxDir, c.pathsBase]).toEqual([join(home, 'inbox'), home]);
+    }
+  });
+
+  it('wins over the settings file', () => {
+    const home = tmp('mcf-inbox-home-');
+    mkdirSync(join(home, 'config'));
+    writeFileSync(join(home, 'config', 'settings.json'), JSON.stringify({ inbox_dir: './elsewhere', statements_dir: './elsewhere' }));
+    const inbox = tmp('mcf-inbox-');
+    expect(loadConfig(home, { [INBOX_ENV]: inbox }).inboxDir).toBe(inbox);
+  });
+
+  it('refuses a relative path or an unexpanded variable, naming the setting', () => {
+    const home = tmp('mcf-inbox-home-');
+    for (const v of ['inbox', '%USERPROFILE%\\Finance', '$HOME/finance']) {
+      expect(() => loadConfig(home, { [INBOX_ENV]: v })).toThrow(ConfigError);
+      expect(() => loadConfig(home, { [INBOX_ENV]: v })).toThrow(/Inbox folder setting \(CANADIAN_FINANCE_INBOX\).*full path/);
+    }
+  });
+});
+
+it('files in the chosen inbox are listed and ingested with paths from its parent folder; files elsewhere are refused', async () => {
+  const inbox = join(tmp('mcf-inbox-'), 'Finance inbox');
+  mkdirSync(join(inbox, '2026'), { recursive: true });
+  writeFileSync(join(inbox, '2026', 'a.csv'), '11/02/2026,FAKE SHOP,5.00,,95.00\n');
+  vi.stubEnv(INBOX_ENV, inbox);
+  const h = await createHarness();
+  const listed = (await h.call('list_pending_statements')) as { pending: { path: string }[] };
+  expect(listed.pending.map((p) => p.path)).toEqual(['Finance inbox/2026/a.csv']);
+  expect(await h.call('ingest_statement', { path: 'Finance inbox/2026/a.csv', bank: 'TD', format: 'chequing_csv' })).toMatchObject({ status: 'ok' });
+  expect(await h.callError('ingest_statement', { path: h.putStatement('inbox/b.csv', 'x'), bank: 'TD', format: 'chequing_csv' })).toMatch(/outside the statements directory/);
+});

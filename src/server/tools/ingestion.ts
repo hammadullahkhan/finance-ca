@@ -470,7 +470,7 @@ function inboxFiles(ctx: AppContext): { pending: PendingFile[]; already: number;
   const others = walked.filter((f) => !isRead(f));
   let already = 0;
   const pending = walked.filter(isRead).flatMap((full): PendingFile[] => {
-    const path = relative(ctx.config.filesDir, full).split(sep).join('/');
+    const path = relative(ctx.config.pathsBase, full).split(sep).join('/');
     const picture = PICTURE_FILE.test(full);
     // One file locked by another program, or removed meanwhile, must not hide the others.
     const unreadable: PendingFile[] = [{ path, full, size: null, problem: 'the file could not be opened (open in another program, or removed)', tooLarge: false, bytes: null, picture }];
@@ -514,7 +514,7 @@ export const listPendingStatementsTool = defineTool({
     limit: z.number().int().min(1).max(1000).default(100), // not-a-figure: files listed per call
   },
   handler: (ctx, a) => {
-    const problem = inboxProblem(ctx.config.filesDir, ctx.config.inboxDir, ctx.config.statementsDir);
+    const problem = inboxProblem(ctx.config.pathsBase, ctx.config.inboxDir, ctx.config.statementsDir);
     const { pending: files, already, others, walked } = inboxFiles(ctx);
     const pending = files.map((p): Record<string, unknown> => {
       if (p.bytes === null) {
@@ -539,7 +539,7 @@ export const listPendingStatementsTool = defineTool({
       pending_total: pending.length,
       truncated: pending.length > a.limit,
       already_ingested_count: already,
-      other_files: others.slice(0, MAX_OTHER_LISTED).map((f) => relative(ctx.config.filesDir, f).split(sep).join('/')),
+      other_files: others.slice(0, MAX_OTHER_LISTED).map((f) => relative(ctx.config.pathsBase, f).split(sep).join('/')),
       other_files_count: others.length,
       // The walk stops after MAX_FILES files (an inbox pointed at a large folder by mistake). Folders nested deeper
       // than MAX_DEPTH are not walked; real inboxes are one or two levels.

@@ -39,8 +39,8 @@ describe('plugin manifest and marketplace', () => {
     expect(server?.command).toBe('node');
     expect(server?.args).toEqual(['${CLAUDE_PLUGIN_ROOT}/server/launch.mjs']);
     for (const [k, v] of Object.entries(server?.env ?? {})) expect(extensionEnv, k).toContain(`${k}: '${v}'`);
-    expect(Object.keys(manifest.userConfig).sort()).toEqual(['data_folder', 'province']);
-    expect(manifest.userConfig['data_folder']).toMatchObject({ type: 'directory', required: false });
+    expect(Object.keys(manifest.userConfig).sort()).toEqual(['data_folder', 'inbox_folder', 'province']);
+    for (const k of ['data_folder', 'inbox_folder']) expect(manifest.userConfig[k], k).toMatchObject({ type: 'directory', required: false });
   });
 });
 

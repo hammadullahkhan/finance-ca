@@ -61,7 +61,7 @@ const manifest = {
     mcp_config: {
       command: 'node',
       args: ['${__dirname}/dist/index.js'],
-      env: { CANADIAN_FINANCE_HOME: '${user_config.data_folder}', CANADIAN_FINANCE_PROVINCE: '${user_config.province}' },
+      env: { CANADIAN_FINANCE_HOME: '${user_config.data_folder}', CANADIAN_FINANCE_INBOX: '${user_config.inbox_folder}', CANADIAN_FINANCE_PROVINCE: '${user_config.province}' },
     },
   },
   // The tool list belongs to the server: clients ask it at start.
@@ -72,6 +72,14 @@ const manifest = {
       type: 'directory',
       title: 'Data folder',
       description: 'Optional. Left blank, statements go in Documents\\finance-ca and the database in a local folder that OneDrive, Dropbox and iCloud do not sync. A folder you already use keeps all its data; a synced one is reported.',
+      required: false,
+      default: '',
+    },
+    inbox_folder: {
+      type: 'directory',
+      title: 'Inbox folder',
+      description:
+        'Optional. The folder you put downloaded statements, T4s, receipts and bills in, if not the inbox inside the data folder. The database and exports stay where they are. It can be a synced folder.',
       required: false,
       default: '',
     },

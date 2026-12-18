@@ -31,7 +31,8 @@ async function main(): Promise<void> {
     const ctx = action.home === null ? createApp(defaultHome(), { filesDir: defaultFilesFolder() }) : createApp(action.home);
     process.exitCode = 0;
     const files = ctx.config.filesDir === ctx.config.home ? '' : `, files: ${ctx.config.filesDir}`;
-    console.error(`finance-ca ready (home: ${ctx.config.home}${files})`);
+    const inbox = ctx.config.pathsBase === ctx.config.filesDir ? '' : `, inbox: ${ctx.config.inboxDir}`;
+    console.error(`finance-ca ready (home: ${ctx.config.home}${files}${inbox})`);
     if (ctx.config.storageWarning !== null) console.error(`finance-ca: warning: ${ctx.config.storageWarning}`);
     return ctx;
   };

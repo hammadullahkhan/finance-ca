@@ -21,7 +21,7 @@ export const sourceFileInput = z
 /** Checks the file can be read, before anything is stored; returns its hash and shown path. */
 export function readSourceFile(ctx: AppContext, path: string): { hash: string; shown: string } {
   try {
-    const { abs, display } = resolveStatementPath(path, ctx.config.filesDir, ctx.config.statementsDir);
+    const { abs, display } = resolveStatementPath(path, ctx.config.pathsBase, ctx.config.statementsDir);
     return { hash: sha256(readFileSync(abs)), shown: maskLongNumbers(display) };
   } catch (err) {
     if (err instanceof PathError) throw new ToolError(err.message);

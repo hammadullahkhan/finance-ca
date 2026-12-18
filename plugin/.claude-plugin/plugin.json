@@ -17,6 +17,13 @@
       "required": false,
       "default": ""
     },
+    "inbox_folder": {
+      "type": "directory",
+      "title": "Inbox folder",
+      "description": "Optional. The folder you put downloaded statements, T4s, receipts and bills in, if not the inbox inside the data folder. The database and exports stay where they are. It can be a synced folder.",
+      "required": false,
+      "default": ""
+    },
     "province": {
       "type": "string",
       "title": "Province",

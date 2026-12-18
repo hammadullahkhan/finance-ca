@@ -177,7 +177,7 @@ export async function ingestStatement(
   enricher?: Enricher,
   parsers: readonly StatementParser[] = PARSERS,
 ): Promise<IngestResult> {
-  const { abs, display } = resolveStatementPath(req.path, ctx.config.filesDir, ctx.config.statementsDir);
+  const { abs, display } = resolveStatementPath(req.path, ctx.config.pathsBase, ctx.config.statementsDir);
   const size = statSync(abs).size;
   if (size > MAX_STATEMENT_BYTES) {
     throw new IngestError(`${basename(abs)} is ${size} bytes; files over ${MAX_STATEMENT_BYTES} bytes are not read (a statement export is far smaller)`);
@@ -232,7 +232,7 @@ export async function ingestStatement(
 
 /** A T4 or notice of assessment read from a PDF's text, with the file's hash and shown path; null for any other file. */
 export async function readTaxDocumentFile(ctx: AppContext, path: string): Promise<{ reading: TaxDocumentReading; hash: string; shown: string } | null> {
-  const { abs, display } = resolveStatementPath(path, ctx.config.filesDir, ctx.config.statementsDir);
+  const { abs, display } = resolveStatementPath(path, ctx.config.pathsBase, ctx.config.statementsDir);
   if (!/\.pdf$/i.test(abs) || statSync(abs).size > MAX_STATEMENT_BYTES) return null;
   const bytes = readFileSync(abs);
   if (!isPdf(bytes)) return null;
@@ -303,7 +303,7 @@ export async function ingestTranscription(ctx: AppContext, req: TranscriptionReq
   const shown: string[] = [];
   const hashes: string[] = [];
   for (const f of req.files) {
-    const { abs, display } = resolveStatementPath(f, ctx.config.filesDir, ctx.config.statementsDir);
+    const { abs, display } = resolveStatementPath(f, ctx.config.pathsBase, ctx.config.statementsDir);
     if (statSync(abs).size > MAX_STATEMENT_BYTES) throw new IngestError(`${basename(abs)} is over ${MAX_STATEMENT_BYTES} bytes and is not read`);
     let bytes: Buffer;
     try {

@@ -60,12 +60,16 @@ export interface ResolvedConfig {
   dbPath: string;
   statementsDir: string;
   inboxDir: string;
+  /** File paths in tool input and output are relative to this: filesDir, or the folder holding a chosen inbox. */
+  pathsBase: string;
   settings: Settings;
   provinceSource: ProvinceSource;
 }
 
 /** Set by the Claude Desktop extension from its Province field; empty when the field is left blank. */
 export const PROVINCE_ENV = 'CANADIAN_FINANCE_PROVINCE';
+/** The Inbox folder setting: statements and documents are read from it, while the database and exports stay put. */
+export const INBOX_ENV = 'CANADIAN_FINANCE_INBOX';
 
 /** For an answer that rests on a province nobody set. */
 export const provinceAssumed = (province: string): string =>
@@ -112,13 +116,24 @@ export function loadConfig(home: string, env: Readonly<Record<string, string | u
     return isAbsolute(p) ? p : resolve(filesDir, p);
   };
   const dbPath = join(home, 'data', 'finance.db');
+  // The Inbox folder setting wins over the settings file. Blank, or a client's unsubstituted placeholder, means none.
+  const inboxGiven = (env[INBOX_ENV] ?? '').trim();
+  let inbox: string | null = null;
+  if (inboxGiven !== '' && !/^\$\{user_config\.[\w]+\}$/i.test(inboxGiven)) {
+    const p = expandHome(inboxGiven);
+    if (/^(%\w+%|\$\w+|\$\{[\w.]+\})/.test(p) || !isAbsolute(p)) {
+      throw new ConfigError(`the Inbox folder setting (${INBOX_ENV}) is "${inboxGiven.slice(0, 80)}": give the full path of a folder (or start it with ~ for your home folder)`); // not-a-figure: characters shown
+    }
+    inbox = resolve(p);
+  }
   return {
     home,
     filesDir,
     storageWarning: syncWarning(dirname(dbPath), env),
     dbPath,
-    statementsDir: abs(settings.statements_dir),
-    inboxDir: abs(settings.inbox_dir),
+    statementsDir: inbox ?? abs(settings.statements_dir),
+    inboxDir: inbox ?? abs(settings.inbox_dir),
+    pathsBase: inbox !== null ? dirname(inbox) : filesDir,
     settings,
     provinceSource,
   };
