@@ -295,7 +295,9 @@ limit statement, not from a real file: it stays PROVISIONAL until checked agains
 - **T4:** each box number on a line is followed by its amount before the next box number ("14 Employment income
   65,000.00 22 Income tax deducted 12,345.67"). Boxes 14, 16/17, 16A/17A, 18, 22, 55 fill `record_income_slip`;
   20, 44, 46, 52 are reported. The same box with two different amounts (two slips in one file) is a problem, not
-  a guess. The year comes from a "Year" label.
+  a guess. The year comes from a "Year" label. A box number inside an amount is not a box: French slips
+  group thousands with a space, so "16 500,00" is one amount, not box 16. A box printed straight before
+  its amount with no label ("14 120,000.00") is then ambiguous and left unread, rather than guessed.
 - **Notice:** the RRSP statement names two years; the latest is the one stated. The gate is the statement's own
   arithmetic: deduction limit - unused contributions = available contribution room.
 - Only figures leave the server; the name, address and SIN printed beside them never do (rule 8). A SIN written

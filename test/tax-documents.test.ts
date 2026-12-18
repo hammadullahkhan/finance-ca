@@ -91,6 +91,46 @@ describe('notices of assessment', () => {
   });
 });
 
+describe('in French (wording and amounts as the reader expects them; PROVISIONAL like the English)', () => {
+  const NBSP = '\u00a0';
+  it('reads a T4 whose amounts group thousands with a space, never taking a group for a box number', () => {
+    const r = readTaxDocument([
+      'T4 État de la rémunération payée',
+      'Année 2025',
+      `14 Revenus d'emploi 16 500,00 22 Impôt sur le revenu retenu 2${NBSP}345,67`,
+      "16 Cotisations de l'employé au RPC 900,00 18 Cotisations de l'employé à l'AE 270,60",
+      '44 Cotisations syndicales 20 000,00',
+    ]);
+    expect(r).toMatchObject({
+      document: 't4',
+      tax_year: 2025,
+      figures: { employment_income_cents: 1650000, income_tax_deducted_cents: 234567, cpp_cents: 90000, ei_cents: 27060 },
+      not_found: [],
+    });
+    // "20 000,00" is an amount, not box 20; the gate then catches dues above income as a misread.
+    expect(r?.figures['rpp_cents']).toBeUndefined();
+    expect(r?.figures['union_dues_cents']).toBe(2000000);
+    expect(r?.problem).toMatch(/more than box 14/);
+  });
+
+  it('reads an avis de cotisation, and checks its arithmetic the same way', () => {
+    const lines = [
+      'Avis de cotisation 2025',
+      'Maximum déductible au titre des REER pour 2026 26 700,00',
+      `Moins : Cotisations à un REER inutilisées et disponibles à déduire pour 2026 1${NBSP}200,00`,
+      'Droits de cotisation disponibles pour 2026 25 500,00',
+    ];
+    expect(readTaxDocument(lines)).toMatchObject({
+      document: 'notice_of_assessment',
+      tax_year: 2025,
+      limit_year: 2026,
+      figures: { rrsp_deduction_limit_cents: 2670000, unused_rrsp_contributions_cents: 120000, available_contribution_room_cents: 2550000 },
+      problem: null,
+    });
+    expect(readTaxDocument(lines.map((l) => l.replace('25 500,00', '25 050,00')))?.problem).toMatch(/available contribution room/);
+  });
+});
+
 describe('pictures', () => {
   it('a picture path is handed to the model to read, with what to do next', async () => {
     const h = await createHarness();

@@ -64,7 +64,12 @@ const BOX = /(?:^|\s)(?:box\s*|case\s*)?(16A|17A|14|16|17|18|20|22|44|46|52|55)(
 function readT4(lines: readonly string[]): TaxDocumentReading {
   const seen = new Map<string, Set<number>>();
   for (const line of lines) {
-    const hits = [...line.matchAll(BOX)];
+    // A French amount groups thousands with a space ("16 500,00"): its first group is not box 16.
+    const amounts = [...line.matchAll(new RegExp(AMOUNT, 'g'))].map((m) => [m.index, m.index + m[0].length] as const);
+    const hits = [...line.matchAll(BOX)].filter((h) => {
+      const at = (h.index ?? 0) + h[0].length - (h[1] ?? '').length;
+      return !amounts.some(([from, to]) => at >= from && at < to);
+    });
     hits.forEach((h, i) => {
       const box = (h[1] ?? '').toUpperCase();
       // The amount between this box number and the next one on the line: a slip prints "14 Employment income 65,000.00".
